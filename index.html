@@ -15968,7 +15968,7 @@ text: st
 : cands.length
 ? "Lay a pet's body in it (drag it in, or pick one here) and the bloom closes round it. It comes back with " + REVIVE_ENERGY + "% energy."
 : "Bring a pet's body to Kepler — carried by a pet, or in a ship's hold — and the bloom can bring it back.",
-buttons: st ? [] : cands.slice(0, 6).map(cd => ({
+buttons: st ? r64Btn({ kind: "revive", planetId }) : cands.slice(0, 6).map(cd => ({
 label: "Revive the " + corpseName(cd.pet) + " (" + cd.where + ") · " + REVIVE_COST + " " + COIN_ICON_HTML,
 primary: true,
 disabled: getTotalAvailableCoins(planetId) < REVIVE_COST,
@@ -16832,7 +16832,7 @@ text: stage === "growing"
 : st.lily
 ? "A lily bud has grown on it. Drag a pet's body onto it and the lily will bring the pet back to life."
 : "A carnivorous plant. It only eats one thing: drag a pet's body onto it and it'll bloom, then grow something on its stem — the pet's favourite food, coins, or for a licensed pilot, an asteroid material." + (kepler ? " Feed this one a Chrono Crystal first and it grows a lily that revives the pet instead." : ""),
-buttons: []
+buttons: stage === "growing" ? r64Btn({ kind: "trap", planetId, st }) : []
 });
 }
 function worldDrawCarried__r34(c, pet, x, y, size, isRoamer) {
@@ -18049,6 +18049,11 @@ else {
 const len = .5 + .5 * ul;
 Y3x = -nx / ul * len;
 Y3y = ny / ul * len;
+}
+{
+const yl = Math.hypot(Y3x, Y3y) || 1;
+X3x = Y3y / yl;
+X3y = -Y3x / yl;
 }
 const k = r20K;
 const a = hx + (X3x - hx) * k, b = hy + (X3y - hy) * k;
@@ -22840,6 +22845,8 @@ text = crew.length
 ? "More builders, faster build. When it's done they're free for the next job."
 : (job.rebuild ? "Destroyed. " : "") + "Press Build to put a builder on it.";
 }
+if (mode !== "pick" && typeof r64Btn === "function")
+buttons.unshift(...r64Btn({ kind: "job", planetId, key }));
 worldShowBubble({
 x, y,
 iconHtml: r30JobIcon(job),
@@ -22852,12 +22859,12 @@ buttons
 function siteBubble(planetId, structureId, x, y) {
 r30BuildBubble(planetId, getSiteJob(planetId, structureId), x, y);
 }
-function r30TimeHtml(job) {
+function r30TimeHtml__r64(job) {
 if (!(job.lastN || 0))
 return '<span>paused — ' + Math.round(siteFraction(job) * 100) + '% done</span>';
 return '<span class="live-timer" data-start="' + job.startedAt + '" data-duration="' + job.durationSeconds + '">' + formatRemainingText(job) + '</span>';
 }
-function r30BarHtml(job) {
+function r30BarHtml__r64(job) {
 const pct = Math.round(siteFraction(job) * 1000) / 10;
 if (!(job.lastN || 0))
 return '<div class="live-bar"><div class="live-bar-fill" style="width:' + pct + '%"></div></div>';
@@ -41711,7 +41718,7 @@ launchPendingMission(pid, ship.id);
 r44CtlState(pid).pick = false;
 });
 }
-function r44CtlFeed(c, R, pid, e, t, push) {
+function r44CtlFeed__r64(c, R, pid, e, t, push) {
 const m = e.mission;
 let seed = 0;
 String(m.startedAt).split("").forEach(ch => { seed += ch.charCodeAt(0); });
@@ -49833,7 +49840,7 @@ vy = wy;
 vz = wz;
 }
 const phi = Math.atan2(vx * Nx + vy * Ny + vz * Nz, vx * ex + vy * ey + vz * ez);
-return { phi, ul: Math.sqrt(q), cx, R };
+return { phi, ul: Math.sqrt(q), cx, R, E: [ex, ey, ez], N: [Nx, Ny, Nz], n: [nx, ny, nz] };
 }
 function r63HomeView() {
 return !roamingActive && !roomState && typeof r20K === "number" && Math.abs(r20K - (typeof R57_HOME_K === "number" ? R57_HOME_K : 0)) < .01;
@@ -49959,39 +49966,45 @@ F.push(Object.assign({ sprite: draw, at: [x, y, z], g: api.g }, o));
 return api;
 }
 function r63Render(c, x, y, unit, key, mode, build, opts) {
-opts = opts || {};
 const T = c.getTransform();
 const M = r20Matrix(x, y, "radial");
-const detM = Math.abs(M.a * M.d - M.b * M.c) || 1;
-const detT = Math.abs(T.a * T.d - T.b * T.c) || 1;
-const k = Math.sqrt(detT / detM);
-let ux = -T.c, uy = -T.d;
+const inv = M.inv;
+const B = [T.a * inv[0] + T.c * inv[1], T.b * inv[0] + T.d * inv[1], T.a * inv[2] + T.c * inv[3], T.b * inv[2] + T.d * inv[3]];
+const fr = r63Frame(x, y);
+const th = r63Facing(key, fr, x, mode);
+const st = Math.sin(th), ct = Math.cos(th);
+const E = fr.E, N = fr.N, n = fr.n;
+const Rm = [-E[0] * st + N[0] * ct, -E[1] * st + N[1] * ct, -E[2] * st + N[2] * ct];
+const Fm = [E[0] * ct + N[0] * st, E[1] * ct + N[1] * st, E[2] * ct + N[2] * st];
+const ul = Math.max(1e-3, fr.ul);
+const lift = (.6 + .4 * ul) / ul;
+const Zm = ul > .02 ? [n[0] * lift, n[1] * lift, n[2]] : [0, .6, n[2]];
+return r63Core(c, T.e, T.f, B, unit, [Rm, Fm, Zm], build, opts);
+}
+function r63RenderRaw(c, Ox, Oy, ux, uy, U, beta, alpha, build, opts) {
+const sb = Math.sin(beta), cb = Math.cos(beta), sa = Math.sin(alpha), ca = Math.cos(alpha);
+const ax = [cb, -sb * sa, sb * ca], ay = [-sb, -cb * sa, cb * ca], az = [0, ca, sa];
+return r63Core(c, Ox, Oy, [1, 0, 0, 1], U, [ax, ay, az], build, opts);
+}
+function r63Core(c, Ox, Oy, B, unit, A, build, opts) {
+opts = opts || {};
+const k = Math.sqrt(Math.abs(B[0] * B[3] - B[1] * B[2])) || 1;
+const U = k * unit;
+const scr = v => [(B[0] * v[0] - B[2] * v[1]) * unit, (B[1] * v[0] - B[3] * v[1]) * unit];
+const sX = scr(A[0]), sY = scr(A[1]), sZ = scr(A[2]);
+let ux = sZ[0], uy = sZ[1];
 const ul = Math.hypot(ux, uy) || 1;
 ux /= ul;
 uy /= ul;
 const hx = -uy, hy = ux;
-const U = k * unit;
-const fr = r63Frame(x, y);
-const th = r63Facing(key, fr, x, mode);
-const beta = fr.phi - th;
-const alpha = Math.max(.27, Math.min(.66, .28 + .38 * (1 - fr.ul)));
-return r63RenderRaw(c, T.e, T.f, ux, uy, U, beta, alpha, build, opts);
-}
-function r63RenderRaw(c, Ox, Oy, ux, uy, U, beta, alpha, build, opts) {
-opts = opts || {};
-const hx = -uy, hy = ux;
-const sb = Math.sin(beta), cb = Math.cos(beta), sa = Math.sin(alpha), ca = Math.cos(alpha);
-const Cr = [cb, -sb, 0], Cu = [-sb * sa, -cb * sa, ca], V = [sb * ca, cb * ca, sa];
+const P = p => [Ox + sX[0] * p[0] + sY[0] * p[1] + sZ[0] * p[2], Oy + sX[1] * p[0] + sY[1] * p[1] + sZ[1] * p[2]];
+const depth = p => A[0][2] * p[0] + A[1][2] * p[1] + A[2][2] * p[2];
+const cam = nm => [A[0][0] * nm[0] + A[1][0] * nm[1] + A[2][0] * nm[2], A[0][1] * nm[0] + A[1][1] * nm[1] + A[2][1] * nm[2], A[0][2] * nm[0] + A[1][2] * nm[1] + A[2][2] * nm[2]];
 const Lc = [-.42, .62, .66];
-const P = p => {
-const sx = p[0] * Cr[0] + p[1] * Cr[1];
-const sy = p[0] * Cu[0] + p[1] * Cu[1] + p[2] * Cu[2];
-return [Ox + (hx * sx + ux * sy) * U, Oy + (hy * sx + uy * sy) * U];
-};
-const depth = p => p[0] * V[0] + p[1] * V[1] + p[2] * V[2];
 const sc = r63Scene();
 const t = performance.now() / 1000;
-build(sc, { t, broken: !!opts.broken, beta, alpha, U, near: (x, y) => x * Math.sin(beta) + y * Math.cos(beta) > 0 });
+const beta = Math.atan2(A[0][2], A[1][2]);
+build(sc, { t, broken: !!opts.broken, beta, U, near: (x, y) => x * A[0][2] + y * A[1][2] > 0 });
 const faces = [];
 sc.F.forEach(f => {
 if (f.sprite) {
@@ -49999,14 +50012,15 @@ const d = depth(f.at) + (f.bias || 0);
 faces.push({ f, d, g: f.free ? (d > 0 ? 99 : -.5) : f.g });
 return;
 }
-const nv = f.n[0] * V[0] + f.n[1] * V[1] + f.n[2] * V[2];
+const nc = cam(f.n);
+const nl = Math.hypot(nc[0], nc[1], nc[2]) || 1;
+const nv = nc[2] / nl;
 if (!f.glass && !f.flat && nv <= .004)
 return;
 let d = 0;
 f.pts.forEach(p => { d += depth(p); });
 d /= f.pts.length;
-const nc = [f.n[0] * Cr[0] + f.n[1] * Cr[1] + f.n[2] * Cr[2], f.n[0] * Cu[0] + f.n[1] * Cu[1] + f.n[2] * Cu[2], nv];
-let b = .74 + .36 * (nc[0] * Lc[0] + nc[1] * Lc[1] + nc[2] * Lc[2]);
+let b = .74 + .36 * ((nc[0] * Lc[0] + nc[1] * Lc[1] + nc[2] * Lc[2]) / nl);
 if (f.flat)
 b = 1;
 faces.push({ f, d: d + (f.bias || 0), g: f.g, b, nv });
@@ -50029,7 +50043,7 @@ c.save();
 c.translate(s[0], s[1]);
 c.transform(hx, hy, -ux, -uy, 0, 0);
 try {
-f.sprite(c, U, t, { beta, alpha });
+f.sprite(c, U, t, { beta });
 }
 catch (error) { }
 c.restore();
@@ -52160,7 +52174,7 @@ world.hits.push({ x: bx, y: by - bh / 2, r: Math.max(bw, bh) * .8, z: 6, onTap: 
 if (ready)
 worldRunAction({ "data-action": "cache-open", "data-target": ruin.id });
 else
-worldShowBubble({ x: bx, y: by - bh, iconHtml: "📦", title: "Supply crate", text: "Empty for now — the supply drones restock it every so often.", buttons: [] });
+worldShowBubble({ x: bx, y: by - bh, iconHtml: "📦", title: "Supply crate", text: "Empty for now — the supply drones restock it every so often.", buttons: typeof r64Btn === "function" ? r64Btn({ kind: "crate", planetId, id: ruin.id }) : [] });
 } });
 } });
 list.push({ v: .3, draw: () => {
@@ -52421,6 +52435,1219 @@ catch (error) { }
 }
 return r;
 }
+function r64Timer(spec) {
+if (!spec || typeof planetSave === "undefined")
+return null;
+const now = Date.now();
+const pid = spec.planetId;
+try {
+if (spec.kind === "job") {
+const job = r30FindJob(pid, spec.key);
+if (!job || job.nemesis)
+return null;
+const left = job.site ? Math.max(0, siteNeedMs(job) - siteProgressMs(job)) : Math.max(0, (job.startedAt + (job.durationSeconds || 0) * 1000) - now);
+const sub = job.type === "ship" ? "ship" : job.type === "satellite" ? "satellite" : "structure";
+return { spec, theme: "build", sub, title: r30JobName(job), left,
+win: sub === "ship" ? "SHIP BUILT!" : sub === "satellite" ? "SATELLITE BUILT!" : "BUILD COMPLETE!",
+done() {
+const j = r30FindJob(pid, spec.key);
+if (!j)
+return;
+if (j.site) {
+j.workMs = siteNeedMs(j);
+j.lastTick = Date.now();
+}
+j.startedAt = Date.now() - (j.durationSeconds || 0) * 1000 - 50;
+savePlanetProgress();
+try {
+r30Tick();
+}
+catch (error) { }
+try {
+resolveBuildQueue(pid);
+}
+catch (error) { }
+} };
+}
+if (spec.kind === "mission") {
+const m = getMissions(pid).find(x => x.startedAt === spec.startedAt);
+if (!m)
+return null;
+const dest = (getPlanet(m.destinationId) || { name: m.destinationId }).name;
+return { spec, theme: "flight", title: "Mission to " + dest, left: Math.max(0, m.startedAt + m.durationSeconds * 1000 - now), win: "MISSION COMPLETE!",
+done() {
+m.startedAt = Date.now() - m.durationSeconds * 1000 - 50;
+savePlanetProgress();
+try {
+resolveMissions(pid);
+}
+catch (error) { }
+} };
+}
+if (spec.kind === "dish") {
+const ks = specialState(pid, spec.id);
+if (!ks.since)
+return null;
+const def = SPECIAL_BUILDINGS[pid];
+const dish = def && EXTRA_ITEMS[def.dish];
+return { spec, theme: "cook", title: "Cooking " + (dish ? dish.name : "the dish"), left: Math.max(0, DISH_COOK_MS - (now - ks.since)), win: "PERFECTLY COOKED!",
+done() {
+ks.since = Date.now() - DISH_COOK_MS - 50;
+savePlanetProgress();
+} };
+}
+if (spec.kind === "bush") {
+const st = exploreState(pid);
+const t = st.picked[spec.id] || 0;
+return { spec, theme: "grow", sub: "bush", title: "Regrowing the berry bush", left: Math.max(0, BUSH_REGROW_MS - (now - t)), win: "BERRIES READY!",
+done() {
+st.picked[spec.id] = 0;
+savePlanetProgress();
+} };
+}
+if (spec.kind === "crate") {
+const st = exploreState(pid);
+const t = st.cache[spec.id] || 0;
+return { spec, theme: "supply", title: "Restocking the supply crate", left: Math.max(0, CACHE_RESTOCK_MS - (now - t)), win: "CRATE RESTOCKED!",
+done() {
+st.cache[spec.id] = 0;
+savePlanetProgress();
+} };
+}
+if (spec.kind === "revive") {
+const st = planetSave.revival && planetSave.revival[pid];
+if (!st)
+return null;
+return { spec, theme: "grow", sub: "bloom", title: "Mending in the Revival Bloom", left: Math.max(0, st.ms - (now - st.startAt)), win: "THE BLOOM OPENS!",
+done() {
+st.startAt = Date.now() - st.ms - 50;
+savePlanetProgress();
+} };
+}
+if (spec.kind === "trap") {
+const st = spec.st;
+if (!st || st.stage !== "growing")
+return null;
+return { spec, theme: "grow", sub: "trap", title: st.revive ? "The lily is mending" : "The snapjaw is growing", left: Math.max(0, st.ms - (now - st.startAt)), win: "RIPE!",
+done() {
+st.startAt = Date.now() - st.ms - 50;
+savePlanetProgress();
+} };
+}
+}
+catch (error) { }
+return null;
+}
+function r64CanPlay(spec) {
+if (typeof activePlanetOwnerId !== "undefined" && activePlanetOwnerId)
+return false;
+const t = r64Timer(spec);
+return !!t && t.left > 500;
+}
+function r64Btn(spec) {
+if (!r64CanPlay(spec))
+return [];
+return [{ label: "🕹 Play minigame", primary: true, action: () => r64Play(spec) }];
+}
+function r64SpecFor(obj) {
+if (!obj || typeof planetSave === "undefined")
+return null;
+for (const pid in planetSave.buildQueue || {}) {
+if ((planetSave.buildQueue[pid] || []).includes(obj))
+return { kind: "job", planetId: pid, key: r30Key(obj) };
+}
+for (const pid in planetSave.missions || {}) {
+if ((planetSave.missions[pid] || []).includes(obj))
+return { kind: "mission", planetId: pid, startedAt: obj.startedAt };
+}
+return null;
+}
+function r64Tag(html, obj) {
+try {
+const spec = r64SpecFor(obj);
+if (!spec || typeof html !== "string")
+return html;
+const enc = JSON.stringify(spec).replace(/"/g, "&quot;");
+return html.replace(/^<(\w+)/, '<$1 data-r64="' + enc + '"');
+}
+catch (error) {
+return html;
+}
+}
+function r30TimeHtml(job) {
+return r64Tag(r30TimeHtml__r64(job), job);
+}
+function r30BarHtml(job) {
+return r64Tag(r30BarHtml__r64(job), job);
+}
+function r64Pop(anchor, spec) {
+let el = document.getElementById("r64Pop");
+if (!el) {
+el = document.createElement("div");
+el.id = "r64Pop";
+el.className = "r64-pop";
+document.body.appendChild(el);
+document.addEventListener("pointerdown", e => {
+if (!e.target.closest("#r64Pop"))
+el.classList.remove("on");
+}, true);
+}
+const t = r64Timer(spec);
+if (!t)
+return;
+const can = r64CanPlay(spec);
+el.innerHTML = '<div class="r64-pop-t">' + t.title + '</div>' +
+'<div class="r64-pop-m">' + (t.left > 0 ? r64Fmt(t.left) + " to go" : "Done") + '</div>' +
+(can ? '<button type="button" class="r64-pop-b">🕹 Play minigame</button>' : '<div class="r64-pop-m">Nearly there!</div>');
+const r = anchor.getBoundingClientRect();
+el.style.left = Math.max(8, Math.min(window.innerWidth - 208, r.left + r.width / 2 - 100)) + "px";
+el.style.top = Math.max(8, r.top - 92) + "px";
+el.classList.add("on");
+const b = el.querySelector(".r64-pop-b");
+if (b)
+b.onclick = e => {
+e.stopPropagation();
+el.classList.remove("on");
+r64Play(spec);
+};
+}
+function r64Fmt(ms) {
+const s = Math.ceil(ms / 1000);
+if (s < 60)
+return s + "s";
+const m = Math.floor(s / 60);
+if (m < 60)
+return m + "m " + (s % 60) + "s";
+return Math.floor(m / 60) + "h " + (m % 60) + "m";
+}
+document.addEventListener("click", e => {
+const el = e.target.closest && e.target.closest("[data-r64]");
+if (!el)
+return;
+let spec = null;
+try {
+spec = JSON.parse(el.getAttribute("data-r64"));
+}
+catch (error) { }
+if (!spec)
+return;
+e.stopPropagation();
+e.preventDefault();
+r64Pop(el, spec);
+}, true);
+function r44CtlFeed(c, R, pid, e, t, push) {
+const r = r44CtlFeed__r64(c, R, pid, e, t, push);
+try {
+const spec = { kind: "mission", planetId: pid, startedAt: e.mission.startedAt };
+if (r64CanPlay(spec))
+r44CtlBtn(c, push, R.x + R.w / 2, R.y + R.h - 44, Math.min(170, R.w * .6), 24, "🕹 PLAY MINIGAME", "#ffd25a", true, () => r64Play(spec));
+}
+catch (error) { }
+return r;
+}
+var r64G = null;
+function r64Play(spec) {
+const T = r64Timer(spec);
+if (!T)
+return;
+try {
+worldHideBubble();
+}
+catch (error) { }
+let ov = document.getElementById("r64Ov");
+if (!ov) {
+ov = document.createElement("div");
+ov.id = "r64Ov";
+ov.className = "r64-ov";
+ov.innerHTML = '<div class="r64-card"><div class="r64-top"><div><div class="r64-ttl"></div><div class="r64-sub"></div></div><button type="button" class="r64-x" aria-label="Close">✕</button></div><canvas class="r64-cv"></canvas></div>';
+document.body.appendChild(ov);
+ov.querySelector(".r64-x").addEventListener("click", e => {
+e.stopPropagation();
+r64Close();
+});
+const cv = ov.querySelector("canvas");
+const pt = e => {
+const r = cv.getBoundingClientRect();
+return { x: e.clientX - r.left, y: e.clientY - r.top };
+};
+cv.addEventListener("pointerdown", e => {
+e.preventDefault();
+if (r64G)
+r64Input(r64G, "down", pt(e));
+});
+cv.addEventListener("pointermove", e => {
+if (r64G)
+r64Input(r64G, "move", pt(e));
+});
+window.addEventListener("pointerup", e => {
+if (r64G)
+r64Input(r64G, "up", pt(e));
+});
+}
+const names = { build: "Laser Stack", flight: "Flight Run", cook: "Berry Bake", supply: "Supply Catch", grow: "Water It" };
+ov.querySelector(".r64-ttl").textContent = names[T.theme] || "Minigame";
+ov.querySelector(".r64-sub").textContent = T.title + " · " + r64Fmt(T.left) + " to go";
+ov.classList.add("on");
+const cv = ov.querySelector("canvas");
+const w = cv.clientWidth, h = cv.clientHeight;
+const dpr = Math.min(2, window.devicePixelRatio || 1);
+cv.width = Math.round(w * dpr);
+cv.height = Math.round(h * dpr);
+r64G = { spec, T, theme: T.theme, sub: T.sub, cv, c: cv.getContext("2d"), W: w, H: h, dpr, state: "intro", t: 0, last: performance.now(), fx: [] };
+r64Reset(r64G);
+try {
+sound("click");
+}
+catch (error) { }
+const loop = () => {
+const G = r64G;
+if (!G)
+return;
+const now = performance.now();
+const dt = Math.min(.05, (now - G.last) / 1000);
+G.last = now;
+G.t += dt;
+try {
+r64Step(G, dt);
+r64Draw(G);
+}
+catch (error) { }
+G.raf = requestAnimationFrame(loop);
+};
+r64G.raf = requestAnimationFrame(loop);
+}
+function r64Close() {
+const ov = document.getElementById("r64Ov");
+if (ov)
+ov.classList.remove("on");
+if (r64G)
+cancelAnimationFrame(r64G.raf);
+r64G = null;
+try {
+if (typeof renderPlanetFocus === "function")
+renderPlanetFocus();
+}
+catch (error) { }
+}
+function r64Win(G) {
+if (G.state !== "play")
+return;
+G.state = "win";
+G.endAt = G.t;
+try {
+G.T.done();
+}
+catch (error) { }
+for (let i = 0; i < 70; i++)
+G.fx.push({ x: G.W / 2, y: G.H * .45, vx: (Math.random() - .5) * 520, vy: -Math.random() * 520 - 80, life: 1.6, col: ["#ffd25a", "#7dffb0", "#5ff3ff", "#ff9fcf", "#ffffff"][i % 5], r: 2 + Math.random() * 3, g: 1 });
+try {
+sound("arrival");
+}
+catch (error) { }
+try {
+r57Buzz([30, 40, 60]);
+}
+catch (error) { }
+}
+function r64Lose(G) {
+if (G.state !== "play")
+return;
+G.state = "lose";
+G.endAt = G.t;
+try {
+sound("hit");
+}
+catch (error) { }
+}
+function r64Input(G, type, p) {
+G.px = p.x;
+G.py = p.y;
+if (type === "down") {
+if (G.state === "intro") {
+G.state = "play";
+G.t0 = G.t;
+return;
+}
+if (G.state === "win") {
+if (G.t - G.endAt > .8)
+r64Close();
+return;
+}
+if (G.state === "lose") {
+if (G.t - G.endAt > .5) {
+r64Reset(G);
+G.state = "play";
+G.t0 = G.t;
+}
+return;
+}
+G.down = true;
+r64Tap(G, p);
+}
+else if (type === "up")
+G.down = false;
+}
+function r64Reset(G) {
+G.fx = [];
+G.down = false;
+const W = G.W, H = G.H;
+if (G.theme === "build") {
+const bw = W * .56;
+G.layers = [{ x: (W - bw) / 2, w: bw }];
+G.goal = 8;
+G.lives = 3;
+G.cam = 0;
+G.cut = [];
+r64NewSlab(G);
+}
+else if (G.theme === "flight") {
+G.sy = H * .45;
+G.vy = 0;
+G.rocks = [];
+G.dist = 0;
+G.goal = 14;
+G.shield = 2;
+G.inv = 0;
+G.nextRock = .6;
+}
+else if (G.theme === "cook" || G.theme === "supply") {
+G.cx = W / 2;
+G.items = [];
+G.got = 0;
+G.goal = 8;
+G.lives = 3;
+G.nextItem = .4;
+G.px = W / 2;
+}
+else if (G.theme === "grow") {
+G.round = 0;
+G.goal = 3;
+G.fails = 0;
+G.level = 0;
+G.pour = false;
+G.judged = false;
+r64NewBand(G);
+}
+}
+function r64NewSlab(G) {
+const top = G.layers[G.layers.length - 1];
+const n = G.layers.length;
+G.slab = { x: Math.random() < .5 ? -top.w * .2 : G.W - top.w * .8, w: top.w, dir: Math.random() < .5 ? 1 : -1, v: 150 + n * 22 };
+}
+function r64Tap(G, p) {
+if (G.theme === "build") {
+const s = G.slab, top = G.layers[G.layers.length - 1];
+const l = Math.max(s.x, top.x), r = Math.min(s.x + s.w, top.x + top.w);
+const y = r64LayerY(G, G.layers.length);
+if (r <= l + 2) {
+G.lives--;
+G.cut.push({ x: s.x, y, w: s.w, vy: 0, rot: 0, vr: (Math.random() - .5) * 3, col: r64LayerCol(G, G.layers.length) });
+try {
+sound("hit");
+}
+catch (error) { }
+if (G.lives <= 0)
+r64Lose(G);
+else
+r64NewSlab(G);
+return;
+}
+const perfect = Math.abs(s.x - top.x) < 5;
+if (perfect) {
+G.layers.push({ x: top.x, w: top.w, perfect: 1 });
+G.fx.push({ text: "PERFECT", x: top.x + top.w / 2, y, life: .9, col: "#ffd25a" });
+}
+else {
+if (s.x < l)
+G.cut.push({ x: s.x, y, w: l - s.x, vy: 0, rot: 0, vr: -1.5, col: r64LayerCol(G, G.layers.length) });
+if (s.x + s.w > r)
+G.cut.push({ x: r, y, w: s.x + s.w - r, vy: 0, rot: 0, vr: 1.5, col: r64LayerCol(G, G.layers.length) });
+G.layers.push({ x: l, w: r - l });
+G.laser = { x: s.x < l ? l : r, y, life: .3 };
+for (let i = 0; i < 14; i++)
+G.fx.push({ x: G.laser.x, y: y + Math.random() * 24, vx: (Math.random() - .5) * 240, vy: -Math.random() * 200, life: .5, col: "#9ff6ff", r: 1.5, g: 1 });
+}
+try {
+sound("click", 1 + G.layers.length * .06);
+}
+catch (error) { }
+if (G.layers.length - 1 >= G.goal)
+r64Win(G);
+else
+r64NewSlab(G);
+}
+else if (G.theme === "flight") {
+G.vy = -340;
+try {
+sound("click", 1.4);
+}
+catch (error) { }
+}
+else if (G.theme === "grow") {
+if (!G.judged)
+G.pour = true;
+}
+}
+function r64LayerY(G, i) {
+return G.H * .86 - i * 26 + G.cam;
+}
+function r64LayerCol(G, i) {
+if (G.sub === "ship")
+return ["#c9d3e3", "#aeb9cc", "#e2463c", "#c9d3e3", "#aeb9cc", "#3a7bd5", "#c9d3e3", "#aeb9cc", "#e6ecf6"][i % 9];
+if (G.sub === "satellite")
+return ["#e6ecf6", "#ffcc4d", "#c9d3e3", "#ffcc4d", "#e6ecf6", "#3a7bd5", "#ffcc4d", "#e6ecf6", "#c9d3e3"][i % 9];
+return ["#ddd5c7", "#f9c74f", "#e2463c", "#f9c74f", "#46b5e5", "#f9c74f", "#e2463c", "#f9c74f", "#46b5e5"][i % 9];
+}
+function r64NewBand(G) {
+const k = G.round;
+const w = .2 - k * .04;
+const mid = .45 + Math.random() * .3;
+G.band = [mid - w / 2, mid + w / 2];
+G.level = 0;
+G.rate = .32 + k * .1;
+G.judged = false;
+G.pour = false;
+}
+function r64Step(G, dt) {
+G.fx = G.fx.filter(f => {
+f.life -= dt;
+if (f.vx != null) {
+f.x += f.vx * dt;
+f.y += f.vy * dt;
+if (f.g)
+f.vy += 700 * dt;
+}
+else
+f.y -= 30 * dt;
+return f.life > 0;
+});
+if (G.state !== "play")
+return;
+const W = G.W, H = G.H;
+if (G.theme === "build") {
+const s = G.slab;
+s.x += s.dir * s.v * dt;
+if (s.x < -s.w * .35) {
+s.x = -s.w * .35;
+s.dir = 1;
+}
+if (s.x + s.w > W + s.w * .35) {
+s.x = W + s.w * .35 - s.w;
+s.dir = -1;
+}
+G.cut.forEach(p => {
+p.vy += 900 * dt;
+p.y += p.vy * dt;
+p.rot += p.vr * dt;
+});
+G.cut = G.cut.filter(p => p.y < H + 200);
+const want = Math.max(0, (G.layers.length - 1) * 26 - H * .42);
+G.cam += (want - G.cam) * Math.min(1, dt * 4);
+if (G.laser) {
+G.laser.life -= dt;
+if (G.laser.life <= 0)
+G.laser = null;
+}
+}
+else if (G.theme === "flight") {
+G.vy += 900 * dt;
+G.sy += G.vy * dt;
+G.dist += dt;
+if (G.inv > 0)
+G.inv -= dt;
+G.nextRock -= dt;
+if (G.nextRock <= 0 && G.dist < G.goal - 1.2) {
+G.nextRock = 1.25 - Math.min(.45, G.dist * .03);
+const gap = H * (.36 - Math.min(.1, G.dist * .007));
+const gy = H * .18 + Math.random() * (H * .64 - gap);
+G.rocks.push({ x: W + 40, top: gy, bot: gy + gap, seed: Math.random() * 99 });
+}
+const sp = W * .55;
+G.rocks.forEach(r => { r.x -= sp * dt; });
+G.rocks = G.rocks.filter(r => r.x > -80);
+const shipX = W * .26;
+let hit = G.sy < 14 || G.sy > H - 14;
+G.rocks.forEach(r => {
+if (Math.abs(r.x - shipX) < 30 && (G.sy < r.top + 10 || G.sy > r.bot - 10))
+hit = true;
+});
+if (hit && G.inv <= 0) {
+G.shield--;
+G.inv = 1.1;
+G.vy = -200;
+G.sy = Math.max(30, Math.min(H - 30, G.sy));
+for (let i = 0; i < 16; i++)
+G.fx.push({ x: shipX, y: G.sy, vx: (Math.random() - .5) * 300, vy: (Math.random() - .5) * 300, life: .5, col: "#ffb46b", r: 2 });
+try {
+sound("hit");
+}
+catch (error) { }
+if (G.shield < 0)
+r64Lose(G);
+}
+if (G.dist >= G.goal)
+r64Win(G);
+}
+else if (G.theme === "cook" || G.theme === "supply") {
+G.cx += ((G.px == null ? G.cx : G.px) - G.cx) * Math.min(1, dt * 14);
+G.nextItem -= dt;
+if (G.nextItem <= 0) {
+const hard = Math.min(1, G.got / G.goal);
+G.nextItem = .7 - hard * .25;
+const bad = Math.random() < .28 + hard * .1;
+G.items.push({ x: 30 + Math.random() * (W - 60), y: -20, vy: 150 + Math.random() * 80 + hard * 90, bad, rot: Math.random() * 6, vr: (Math.random() - .5) * 3 });
+}
+const cy = H * .86;
+G.items.forEach(it => {
+it.y += it.vy * dt;
+it.rot += it.vr * dt;
+if (!it.done && it.y > cy - 18 && it.y < cy + 10 && Math.abs(it.x - G.cx) < W * .12) {
+it.done = true;
+if (it.bad) {
+G.lives--;
+G.fx.push({ text: G.theme === "cook" ? "BURNT!" : "JUNK!", x: it.x, y: cy - 40, life: .8, col: "#ff8a7a" });
+try {
+sound("hit");
+}
+catch (error) { }
+if (G.lives <= 0)
+r64Lose(G);
+}
+else {
+G.got++;
+for (let i = 0; i < 8; i++)
+G.fx.push({ x: it.x, y: cy - 10, vx: (Math.random() - .5) * 160, vy: -Math.random() * 180, life: .45, col: G.theme === "cook" ? "#9fb4ff" : "#ffd25a", r: 2, g: 1 });
+try {
+sound("click", 1 + G.got * .08);
+}
+catch (error) { }
+if (G.got >= G.goal)
+r64Win(G);
+}
+}
+});
+G.items = G.items.filter(it => !it.done && it.y < H + 30);
+}
+else if (G.theme === "grow") {
+if (G.pour && !G.judged) {
+if (G.down)
+G.level += G.rate * dt;
+else {
+G.judged = true;
+const ok = G.level >= G.band[0] && G.level <= G.band[1];
+r64Judge(G, ok);
+}
+if (G.level >= 1) {
+G.level = 1;
+G.judged = true;
+r64Judge(G, false);
+}
+}
+}
+}
+function r64Judge(G, ok) {
+G.pour = false;
+if (ok) {
+G.round++;
+G.fx.push({ text: "JUST RIGHT!", x: G.W / 2, y: G.H * .3, life: 1, col: "#7dffb0" });
+try {
+sound("click", 1.3 + G.round * .15);
+}
+catch (error) { }
+if (G.round >= G.goal) {
+setTimeout(() => {
+if (r64G === G)
+r64Win(G);
+}, 500);
+return;
+}
+}
+else {
+G.fails++;
+G.fx.push({ text: G.level >= G.band[1] ? "TOO MUCH!" : "NOT ENOUGH!", x: G.W / 2, y: G.H * .3, life: 1, col: "#ff8a7a" });
+try {
+sound("hit");
+}
+catch (error) { }
+if (G.fails >= 3) {
+setTimeout(() => {
+if (r64G === G)
+r64Lose(G);
+}, 500);
+return;
+}
+}
+setTimeout(() => {
+if (r64G === G && G.state === "play")
+r64NewBand(G);
+}, 800);
+}
+function r64Draw(G) {
+const c = G.c, W = G.W, H = G.H;
+c.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+c.clearRect(0, 0, W, H);
+if (G.theme === "build")
+r64DrawBuild(G, c, W, H);
+else if (G.theme === "flight")
+r64DrawFlight(G, c, W, H);
+else if (G.theme === "cook" || G.theme === "supply")
+r64DrawCatch(G, c, W, H);
+else
+r64DrawGrow(G, c, W, H);
+G.fx.forEach(f => {
+c.globalAlpha = Math.max(0, Math.min(1, f.life * 2));
+if (f.text) {
+c.font = "900 18px system-ui,sans-serif";
+c.textAlign = "center";
+c.lineWidth = 4;
+c.strokeStyle = "rgba(0,0,0,.6)";
+c.strokeText(f.text, f.x, f.y);
+c.fillStyle = f.col;
+c.fillText(f.text, f.x, f.y);
+}
+else {
+c.fillStyle = f.col;
+c.beginPath();
+c.arc(f.x, f.y, f.r || 2, 0, Math.PI * 2);
+c.fill();
+}
+c.globalAlpha = 1;
+});
+if (G.state !== "play") {
+c.fillStyle = G.state === "win" ? "rgba(4,10,20,.45)" : "rgba(4,8,18,.62)";
+c.fillRect(0, 0, W, H);
+c.textAlign = "center";
+c.textBaseline = "middle";
+let big, small, col;
+if (G.state === "intro") {
+big = "TAP TO START";
+col = "#5ff3ff";
+small = { build: "Tap to drop each layer. The laser trims what hangs over — stack " + G.goal + " to finish the build.",
+flight: "Tap to thrust. Weave through the asteroids to the end of the run.",
+cook: "Slide to catch " + G.goal + " berries in the pie dish. Dodge the burnt bits!",
+supply: "Slide to catch " + G.goal + " crates from the supply drone. Dodge the junk!",
+grow: "Hold to water, let go inside the green band. Get it right 3 times." }[G.theme];
+}
+else if (G.state === "win") {
+big = G.T.win;
+col = "#7dffb0";
+small = "Tap to carry on";
+}
+else {
+big = "SO CLOSE!";
+col = "#ffb46b";
+small = "Tap to try again";
+}
+c.font = "900 26px system-ui,sans-serif";
+c.lineWidth = 6;
+c.strokeStyle = "rgba(0,0,0,.55)";
+c.strokeText(big, W / 2, H * .42);
+c.fillStyle = col;
+c.fillText(big, W / 2, H * .42);
+c.font = "600 14px system-ui,sans-serif";
+c.fillStyle = "#dce8f7";
+r64Wrap(c, small, W / 2, H * .52, W * .8, 19);
+}
+}
+function r64Wrap(c, text, x, y, maxW, lh) {
+const words = text.split(" ");
+let line = "", lines = [];
+words.forEach(w => {
+const t = line ? line + " " + w : w;
+if (c.measureText(t).width > maxW && line) {
+lines.push(line);
+line = w;
+}
+else
+line = t;
+});
+if (line)
+lines.push(line);
+lines.forEach((l, i) => c.fillText(l, x, y + i * lh));
+}
+function r64Hud(c, W, text, right) {
+c.save();
+c.font = "900 13px system-ui,sans-serif";
+c.textBaseline = "middle";
+const pill = (x, w) => {
+c.fillStyle = "rgba(8,12,26,.72)";
+c.beginPath();
+if (c.roundRect)
+c.roundRect(x, 8, w, 24, 12);
+else
+c.rect(x, 8, w, 24);
+c.fill();
+};
+const tw = c.measureText(text).width + 20;
+pill(8, tw);
+c.textAlign = "left";
+c.fillStyle = "#eafcff";
+c.fillText(text, 18, 20.5);
+if (right) {
+const rw = c.measureText(right).width + 20;
+pill(W - 8 - rw, rw);
+c.textAlign = "right";
+c.fillStyle = "#ff6b8a";
+c.fillText(right, W - 18, 20.5);
+}
+c.restore();
+}
+function r64DrawBuild(G, c, W, H) {
+c.fillStyle = "#0c2346";
+c.fillRect(0, 0, W, H);
+c.strokeStyle = "rgba(120,190,255,.12)";
+c.lineWidth = 1;
+for (let x = 0; x < W; x += 20) {
+c.beginPath();
+c.moveTo(x, 0);
+c.lineTo(x, H);
+c.stroke();
+}
+for (let y = (G.cam % 20); y < H; y += 20) {
+c.beginPath();
+c.moveTo(0, y);
+c.lineTo(W, y);
+c.stroke();
+}
+const drawLayer = (x, y, w, col, i, top) => {
+c.fillStyle = col;
+c.fillRect(x, y, w, 24);
+c.fillStyle = "rgba(255,255,255,.25)";
+c.fillRect(x, y, w, 4);
+c.fillStyle = "rgba(0,0,0,.15)";
+c.fillRect(x, y + 18, w, 6);
+if (G.sub === "ship") {
+c.fillStyle = "rgba(27,34,66,.45)";
+for (let k = x + 8; k < x + w - 4; k += 16) {
+c.beginPath();
+c.arc(k, y + 12, 1.6, 0, Math.PI * 2);
+c.fill();
+}
+}
+else if (G.sub === "satellite") {
+if (i % 3 === 1) {
+c.fillStyle = "#2a4a8a";
+for (let k = x + 4; k < x + w - 10; k += 14)
+c.fillRect(k, y + 5, 10, 14);
+}
+}
+else {
+if (i % 2 === 1) {
+c.fillStyle = "#f6f1e6";
+for (let k = x + 18; k < x + w - 10; k += 34) {
+c.beginPath();
+c.arc(k, y + 12, 7, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = "#3d4f86";
+c.beginPath();
+c.arc(k, y + 12, 5, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = "#f6f1e6";
+}
+}
+}
+c.strokeStyle = "#1b2242";
+c.lineWidth = 2;
+c.strokeRect(x, y, w, 24);
+};
+const b = G.layers[0];
+const by = r64LayerY(G, 0);
+c.fillStyle = "#3b4366";
+c.fillRect(b.x - 14, by, b.w + 28, H - by + 40);
+c.strokeStyle = "#5ff3ff";
+c.lineWidth = 2;
+c.strokeRect(b.x - 14, by, b.w + 28, H - by + 40);
+for (let i = 1; i < G.layers.length; i++) {
+const L = G.layers[i];
+drawLayer(L.x, r64LayerY(G, i), L.w, r64LayerCol(G, i), i);
+}
+const top = G.layers[G.layers.length - 1];
+const ty = r64LayerY(G, G.layers.length - 1);
+c.setLineDash([4, 6]);
+c.strokeStyle = "rgba(95,243,255,.35)";
+c.lineWidth = 1;
+[top.x, top.x + top.w].forEach(x => {
+c.beginPath();
+c.moveTo(x, ty);
+c.lineTo(x, ty - 80);
+c.stroke();
+});
+c.setLineDash([]);
+if (G.state === "play" || G.state === "intro") {
+const s = G.slab;
+const sy = r64LayerY(G, G.layers.length);
+drawLayer(s.x, sy, s.w, r64LayerCol(G, G.layers.length), G.layers.length);
+c.fillStyle = "#56627c";
+c.fillRect(0, sy - 70, W, 8);
+c.fillStyle = "#ffcc4d";
+c.fillRect(s.x + s.w / 2 - 14, sy - 74, 28, 16);
+c.strokeStyle = "#1b2242";
+c.strokeRect(s.x + s.w / 2 - 14, sy - 74, 28, 16);
+c.strokeStyle = "rgba(95,243,255,.6)";
+c.lineWidth = 2;
+[s.x, s.x + s.w].forEach(x => {
+c.beginPath();
+c.moveTo(s.x + s.w / 2, sy - 58);
+c.lineTo(x, sy);
+c.stroke();
+});
+}
+if (G.laser) {
+c.save();
+c.globalCompositeOperation = "lighter";
+c.strokeStyle = "rgba(120,240,255," + G.laser.life * 3 + ")";
+c.lineWidth = 5;
+c.beginPath();
+c.moveTo(G.laser.x, 0);
+c.lineTo(G.laser.x, G.laser.y + 24);
+c.stroke();
+c.restore();
+}
+G.cut.forEach(p => {
+c.save();
+c.translate(p.x + p.w / 2, p.y + 12);
+c.rotate(p.rot);
+c.fillStyle = p.col;
+c.fillRect(-p.w / 2, -12, p.w, 24);
+c.strokeStyle = "#1b2242";
+c.lineWidth = 2;
+c.strokeRect(-p.w / 2, -12, p.w, 24);
+c.restore();
+});
+r64Hud(c, W, "LAYER " + Math.min(G.goal, G.layers.length - 1) + " / " + G.goal, "♥".repeat(Math.max(0, G.lives)));
+}
+function r64DrawFlight(G, c, W, H) {
+c.fillStyle = "#050a1c";
+c.fillRect(0, 0, W, H);
+for (let i = 0; i < 60; i++) {
+const sp = 20 + (i % 3) * 40;
+const x = ((r33Hash(i) * W - G.t * sp) % W + W) % W;
+c.fillStyle = "rgba(255,255,255," + (.3 + (i % 3) * .25) + ")";
+c.fillRect(x, r33Hash(i * 7) * H, 1.5, 1.5);
+}
+const rock = (x, y, r, seed) => {
+c.fillStyle = "#6a5a4e";
+c.strokeStyle = "#2a221c";
+c.lineWidth = 2;
+c.beginPath();
+for (let k = 0; k < 9; k++) {
+const a = k / 9 * Math.PI * 2, rr = r * (.8 + .25 * r33Hash(seed + k));
+c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+}
+c.closePath();
+c.fill();
+c.stroke();
+c.fillStyle = "rgba(0,0,0,.2)";
+c.beginPath();
+c.arc(x + r * .25, y + r * .1, r * .25, 0, Math.PI * 2);
+c.fill();
+};
+G.rocks.forEach(r => {
+for (let y = r.top - 14; y > -30; y -= 34)
+rock(r.x + Math.sin(y + r.seed) * 6, y, 20, r.seed + y);
+for (let y = r.bot + 14; y < H + 30; y += 34)
+rock(r.x + Math.sin(y + r.seed) * 6, y, 20, r.seed + y * 2);
+});
+const sx = W * .26;
+if (!(G.inv > 0 && Math.floor(G.t * 12) % 2)) {
+try {
+r38DrawShip(c, sx, G.sy, Math.max(-.45, Math.min(.45, G.vy / 700)), "#6ee7ff", null, r59CurRaw(), .85);
+}
+catch (error) {
+c.fillStyle = "#6ee7ff";
+c.beginPath();
+c.arc(sx, G.sy, 10, 0, Math.PI * 2);
+c.fill();
+}
+}
+if (G.down || G.vy < -100) {
+c.fillStyle = "rgba(255,170,80,.7)";
+c.beginPath();
+c.moveTo(sx - 18, G.sy - 5);
+c.lineTo(sx - 34 - Math.random() * 8, G.sy);
+c.lineTo(sx - 18, G.sy + 5);
+c.fill();
+}
+const k = Math.min(1, G.dist / G.goal);
+c.fillStyle = "rgba(255,255,255,.12)";
+c.fillRect(14, H - 16, W - 28, 5);
+c.fillStyle = "#7dffb0";
+c.fillRect(14, H - 16, (W - 28) * k, 5);
+r64Hud(c, W, "FLIGHT " + Math.round(k * 100) + "%", "◆".repeat(Math.max(0, G.shield + 1)));
+}
+function r64DrawCatch(G, c, W, H) {
+const cook = G.theme === "cook";
+if (cook) {
+c.fillStyle = "#f2d2c0";
+c.fillRect(0, 0, W, H);
+for (let x = 0; x < W; x += 24)
+for (let y = 0; y < H * .6; y += 24) {
+c.fillStyle = ((x + y) / 24) % 2 ? "rgba(255,255,255,.4)" : "rgba(255,179,198,.35)";
+c.fillRect(x, y, 24, 24);
+}
+c.fillStyle = "#b07a4a";
+c.fillRect(0, H * .9, W, H * .1);
+}
+else {
+const g = c.createLinearGradient(0, 0, 0, H);
+g.addColorStop(0, "#5aa8e8");
+g.addColorStop(1, "#bfe8ff");
+c.fillStyle = g;
+c.fillRect(0, 0, W, H);
+const dx = W / 2 + Math.sin(G.t * 1.3) * W * .3;
+c.fillStyle = "#3b4366";
+c.fillRect(dx - 26, 22, 52, 14);
+c.strokeStyle = "#1b2242";
+c.lineWidth = 2;
+c.strokeRect(dx - 26, 22, 52, 14);
+c.fillStyle = "rgba(255,255,255,.6)";
+[-30, 30].forEach(o => {
+c.beginPath();
+c.ellipse(dx + o, 18, 16, 3, 0, 0, Math.PI * 2);
+c.fill();
+});
+c.fillStyle = "#7dc36a";
+c.fillRect(0, H * .9, W, H * .1);
+}
+G.items.forEach(it => {
+c.save();
+c.translate(it.x, it.y);
+c.rotate(it.rot);
+if (cook) {
+if (it.bad) {
+c.fillStyle = "#2a221c";
+c.beginPath();
+c.arc(0, 0, 11, 0, Math.PI * 2);
+c.fill();
+c.strokeStyle = "rgba(120,120,120,.6)";
+c.beginPath();
+c.moveTo(0, -11);
+c.quadraticCurveTo(5, -20, 0, -28);
+c.stroke();
+}
+else {
+c.fillStyle = "#4a5fd0";
+c.beginPath();
+c.arc(0, 0, 11, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = "#7d8cff";
+c.beginPath();
+c.arc(-3, -3, 4, 0, Math.PI * 2);
+c.fill();
+c.strokeStyle = "#1f2a6a";
+c.lineWidth = 1.5;
+c.beginPath();
+c.moveTo(-3, -8);
+c.lineTo(0, -5);
+c.lineTo(3, -8);
+c.stroke();
+}
+}
+else {
+if (it.bad) {
+c.fillStyle = "#6a5a4e";
+c.beginPath();
+for (let k = 0; k < 7; k++) {
+const a = k / 7 * Math.PI * 2;
+c.lineTo(Math.cos(a) * 12 * (.8 + .3 * r33Hash(k)), Math.sin(a) * 12 * (.8 + .3 * r33Hash(k * 3)));
+}
+c.closePath();
+c.fill();
+}
+else {
+c.fillStyle = "#c98d55";
+c.fillRect(-13, -11, 26, 22);
+c.strokeStyle = "#6a3e1c";
+c.lineWidth = 2;
+c.strokeRect(-13, -11, 26, 22);
+c.beginPath();
+c.moveTo(-13, -11);
+c.lineTo(13, 11);
+c.stroke();
+c.fillStyle = "#e2463c";
+c.fillRect(-2, -11, 4, 22);
+}
+}
+c.restore();
+});
+const cy = H * .86, cw = W * .24;
+if (cook) {
+c.fillStyle = "#f6f1e6";
+c.beginPath();
+c.ellipse(G.cx, cy, cw / 2 + 6, 14, 0, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = "#d9893a";
+c.beginPath();
+c.ellipse(G.cx, cy - 2, cw / 2 - 4, 10, 0, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = "#4a5fd0";
+for (let i = 0; i < G.got; i++) {
+const a = i / G.goal * Math.PI * 2;
+c.beginPath();
+c.arc(G.cx + Math.cos(a) * cw * .28, cy - 4 + Math.sin(a) * 5, 4.5, 0, Math.PI * 2);
+c.fill();
+}
+c.strokeStyle = "#1b2242";
+c.lineWidth = 2;
+c.beginPath();
+c.ellipse(G.cx, cy, cw / 2 + 6, 14, 0, 0, Math.PI * 2);
+c.stroke();
+}
+else {
+c.fillStyle = "#3b4366";
+c.fillRect(G.cx - cw / 2, cy - 6, cw, 14);
+c.fillStyle = "#ffcc4d";
+for (let x = G.cx - cw / 2; x < G.cx + cw / 2 - 8; x += 16)
+c.fillRect(x, cy - 6, 8, 4);
+c.strokeStyle = "#1b2242";
+c.lineWidth = 2;
+c.strokeRect(G.cx - cw / 2, cy - 6, cw, 14);
+for (let i = 0; i < Math.min(G.got, 8); i++) {
+c.fillStyle = "#c98d55";
+c.fillRect(G.cx - cw / 2 + 4 + (i % 4) * (cw / 4 - 1), cy - 18 - Math.floor(i / 4) * 11, cw / 4 - 6, 10);
+}
+}
+r64Hud(c, W, (cook ? "BERRIES " : "CRATES ") + G.got + " / " + G.goal, "♥".repeat(Math.max(0, G.lives)));
+}
+function r64DrawGrow(G, c, W, H) {
+const g = c.createLinearGradient(0, 0, 0, H);
+g.addColorStop(0, "#bfe8ff");
+g.addColorStop(1, "#e8f6d8");
+c.fillStyle = g;
+c.fillRect(0, 0, W, H);
+c.fillStyle = "#7dc36a";
+c.fillRect(0, H * .84, W, H * .16);
+const px = W / 2, pw = W * .34, ph = H * .36, py = H * .84 - ph;
+c.fillStyle = "#c65a3c";
+c.beginPath();
+c.moveTo(px - pw / 2, py);
+c.lineTo(px + pw / 2, py);
+c.lineTo(px + pw * .38, py + ph);
+c.lineTo(px - pw * .38, py + ph);
+c.closePath();
+c.fill();
+c.strokeStyle = "#5a2414";
+c.lineWidth = 3;
+c.stroke();
+c.fillStyle = "#8f3423";
+c.fillRect(px - pw / 2 - 6, py - 8, pw + 12, 14);
+c.strokeRect(px - pw / 2 - 6, py - 8, pw + 12, 14);
+const gx = W * .84, gy = H * .18, gh = H * .6, gw = 22;
+c.fillStyle = "rgba(255,255,255,.6)";
+c.fillRect(gx - gw / 2, gy, gw, gh);
+c.fillStyle = "rgba(125,255,176,.55)";
+c.fillRect(gx - gw / 2 - 6, gy + gh * (1 - G.band[1]), gw + 12, gh * (G.band[1] - G.band[0]));
+c.strokeStyle = "#2c7d58";
+c.lineWidth = 2;
+c.strokeRect(gx - gw / 2 - 6, gy + gh * (1 - G.band[1]), gw + 12, gh * (G.band[1] - G.band[0]));
+const wg = c.createLinearGradient(0, gy, 0, gy + gh);
+wg.addColorStop(0, "#6fd3ff");
+wg.addColorStop(1, "#2f86c4");
+c.fillStyle = wg;
+c.fillRect(gx - gw / 2, gy + gh * (1 - G.level), gw, gh * G.level);
+c.strokeStyle = "#1b2242";
+c.strokeRect(gx - gw / 2, gy, gw, gh);
+const stage = G.round;
+const base = py - 4;
+c.strokeStyle = "#2f8a5e";
+c.lineWidth = 5;
+c.lineCap = "round";
+const sh = 30 + stage * 36 + Math.sin(G.t * 2) * 2;
+c.beginPath();
+c.moveTo(px, base);
+c.quadraticCurveTo(px - 10, base - sh * .5, px, base - sh);
+c.stroke();
+for (let i = 0; i <= stage; i++) {
+const ly = base - 12 - i * 30;
+[-1, 1].forEach(sd => {
+c.fillStyle = "#4caf7d";
+c.beginPath();
+c.ellipse(px + sd * 14, ly, 14, 7, sd * .5, 0, Math.PI * 2);
+c.fill();
+});
+}
+const top = base - sh;
+if (G.sub === "bush") {
+c.fillStyle = "#4a5fd0";
+for (let i = 0; i < stage * 3; i++) {
+c.beginPath();
+c.arc(px + Math.cos(i * 2.1) * 18, top + 12 + Math.sin(i * 2.1) * 14, 5, 0, Math.PI * 2);
+c.fill();
+}
+}
+else if (G.sub === "trap") {
+c.fillStyle = "#7dd35a";
+c.beginPath();
+c.ellipse(px, top, 14 + stage * 5, 9 + stage * 3, 0, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = "#e2463c";
+c.beginPath();
+c.ellipse(px, top, 10 + stage * 4, 4 + stage * 1.5, 0, 0, Math.PI * 2);
+c.fill();
+}
+else {
+const open = stage / G.goal;
+for (let i = 0; i < 6; i++) {
+const a = i / 6 * Math.PI * 2 + G.t * .3;
+c.fillStyle = "#ff9fcf";
+c.beginPath();
+c.ellipse(px + Math.cos(a) * (6 + open * 14), top + Math.sin(a) * (6 + open * 14), 8 + open * 6, 5, a, 0, Math.PI * 2);
+c.fill();
+}
+c.fillStyle = "#ffd25a";
+c.beginPath();
+c.arc(px, top, 6, 0, Math.PI * 2);
+c.fill();
+}
+const cx2 = px - pw * .62, cy2 = H * .2;
+c.save();
+c.translate(cx2, cy2);
+c.rotate(G.down && G.pour ? .55 : 0);
+c.fillStyle = "#46b5e5";
+c.fillRect(-26, -16, 44, 32);
+c.strokeStyle = "#1b2242";
+c.lineWidth = 2;
+c.strokeRect(-26, -16, 44, 32);
+c.fillStyle = "#46b5e5";
+c.beginPath();
+c.moveTo(18, -6);
+c.lineTo(46, -22);
+c.lineTo(48, -16);
+c.lineTo(18, 4);
+c.closePath();
+c.fill();
+c.stroke();
+c.restore();
+if (G.down && G.pour) {
+c.strokeStyle = "rgba(111,211,255,.8)";
+c.lineWidth = 3;
+for (let i = 0; i < 4; i++) {
+c.beginPath();
+c.moveTo(cx2 + 42 + i * 3, cy2 + 4);
+c.quadraticCurveTo(px - 10 + i * 5, cy2 + 30, px - 8 + i * 5, py);
+c.stroke();
+}
+}
+r64Hud(c, W, "WATERED " + G.round + " / " + G.goal, "✕".repeat(Math.max(0, 3 - G.fails)));
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = ".r64-ov{position:fixed;inset:0;z-index:2147483100;display:none;align-items:center;justify-content:center;background:rgba(2,4,12,.72);backdrop-filter:blur(3px);}" +
+".r64-ov.on{display:flex;}" +
+".r64-card{width:min(92vw,440px);border-radius:20px;overflow:hidden;background:#0a1226;border:1px solid rgba(95,243,255,.35);box-shadow:0 20px 60px rgba(0,0,0,.6);}" +
+".r64-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:linear-gradient(180deg,#14224a,#0c1630);}" +
+".r64-ttl{font:900 17px system-ui,sans-serif;color:#ffd25a;letter-spacing:.02em;}" +
+".r64-sub{font:600 11px system-ui,sans-serif;color:#9fb4d6;margin-top:2px;}" +
+".r64-x{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;font:900 15px system-ui;cursor:pointer;flex:0 0 auto;}" +
+".r64-cv{display:block;width:100%;height:min(66vh,520px);touch-action:none;}" +
+".r64-pop{position:fixed;z-index:2147483050;width:200px;padding:10px 12px;border-radius:14px;background:rgba(8,12,26,.97);border:1px solid rgba(255,210,90,.45);box-shadow:0 10px 30px rgba(0,0,0,.5);display:none;}" +
+".r64-pop.on{display:block;}" +
+".r64-pop-t{font:800 12px system-ui,sans-serif;color:#eafcff;}" +
+".r64-pop-m{font:600 11px system-ui,sans-serif;color:#9fb4d6;margin:3px 0 8px;}" +
+".r64-pop-b{width:100%;padding:8px 10px;border-radius:999px;border:1px solid #ffd25a;background:rgba(255,210,90,.16);color:#fff2c8;font:800 12px system-ui,sans-serif;cursor:pointer;}" +
+"[data-r64]{cursor:pointer;text-decoration:underline dotted rgba(255,210,90,.6);text-underline-offset:3px;}";
+document.head.appendChild(st);
+})();
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
@@ -63881,7 +65108,7 @@ iconHtml: SNACK_ICON,
 title: "Glow Berry bush",
 meta: ripe ? "Ripe — berries ready" : "Regrowing · " + Math.ceil(left / 60000) + " min",
 text: "Walk a pet into it to shake the berries loose, then carry them home — any pet eats them.",
-buttons: ripe ? [{ label: "Pick the berries", primary: true, action: () => worldRunAction({ "data-action": "bush-pick", "data-target": bush.id }) }] : []
+buttons: ripe ? [{ label: "Pick the berries", primary: true, action: () => worldRunAction({ "data-action": "bush-pick", "data-target": bush.id }) }] : r64Btn({ kind: "bush", planetId, id: bush.id })
 });
 }
 function exploreRockTap(rock, pt) {
@@ -64579,7 +65806,7 @@ iconHtml: dish.icon,
 title: cooking ? "Cooking…" : "The " + (def.dish === "roast" ? "oven" : "pot"),
 meta: cooking ? Math.ceil((DISH_COOK_MS - (Date.now() - ks.since)) / 1000) + "s to go" : (ks.berries || 0) + "/" + DISH_BERRIES + " berries in",
 text: cooking ? "Tap again when it's done." : "Drop " + SNACK_NAME + " in (from your pet, or straight from the vault).",
-buttons: cooking ? [] : [{ label: "Add a berry from the vault (" + getSnackStock(planetId) + ")", primary: true, disabled: getSnackStock(planetId) < 1, action: () => run({ "data-action": "kitchen-add", "data-from": JSON.stringify({ t: "vault" }) }) }]
+buttons: cooking ? r64Btn({ kind: "dish", planetId, id: b.id }) : [{ label: "Add a berry from the vault (" + getSnackStock(planetId) + ")", primary: true, disabled: getSnackStock(planetId) < 1, action: () => run({ "data-action": "kitchen-add", "data-from": JSON.stringify({ t: "vault" }) }) }]
 });
 } });
 } });
@@ -68973,6 +70200,9 @@ const structureBuild = planetQueue.find(b => b.type ===
 b.structureId ===
 "ship-factory");
 function formatRemaining(build) {
+return r64Tag(formatRemaining__in(build), build);
+}
+function formatRemaining__in(build) {
 if (build && build.site) {
 const view = siteTimerView(build);
 if (view.idle)
@@ -68988,6 +70218,9 @@ formatRemainingText(build) +
 '</span>');
 }
 function progressBarHtml(build) {
+return r64Tag(progressBarHtml__in(build), build);
+}
+function progressBarHtml__in(build) {
 if (build && build.site) {
 const view = siteTimerView(build);
 if (view.idle)
