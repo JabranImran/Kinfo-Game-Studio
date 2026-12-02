@@ -54047,6 +54047,20 @@ pulse: { name: "Pulse", sec: [[0, .35, .4, "Intro"], [.08, .75, .75, "Drop"], [.
 lift: { name: "Long lift", sec: [[0, .2, .25, "Intro"], [.06, .25, .55, "Build"], [.3, .6, .6, "Drop"], [.4, .45, .8, "Build"], [.7, 1, 1, "Drop"], [.88, .55, .35, "Outro"]] }
 };
 const R66_SONG_IDS = Object.keys(R66_SONGS);
+R66_SONGS.overdrive = { name: "Overdrive", fixed: true, sec: [
+[0, .3, .42, "Intro", "Chant intro", { mask: "X..X..X.", motif: [7, 7, 9, 7, 10, 9, 7, 5], hey: true }],
+[.06, .45, .55, "Verse", "Verse 1", { mask: "X.xX..x.", hats: true, motif: [5, 7, 5, 4, 5, 7, 9, 7] }],
+[.17, .5, .82, "Build", "Pre-chorus", { mask: "XxxxXxxx", motif: [7, 8, 9, 10, 11, 12, 13, 14] }],
+[.26, .95, .9, "Drop", "Chorus", { mask: "XxXxXxXx", stabs: true, motif: [12, 12, 10, 12, 14, 12, 10, 9] }],
+[.37, .7, .7, "Verse", "Post-chorus chant", { mask: "X..X..X.X..X....", hey: true, motif: [7, 7, 9, 7, 10, 9, 7, 5] }],
+[.43, .5, .6, "Verse", "Verse 2", { mask: "X.xX..x.", hats: true, motif: [5, 7, 5, 4, 5, 7, 9, 10] }],
+[.54, .55, .86, "Build", "Pre-chorus 2", { mask: "XxxxXxxx", motif: [7, 8, 9, 10, 11, 12, 13, 14] }],
+[.62, 1, .95, "Drop", "Chorus 2", { mask: "XxXxXxXx", stabs: true, motif: [12, 12, 10, 12, 14, 12, 10, 9] }],
+[.73, .35, .45, "Breakdown", "Bridge", { mask: "X.....x.", motif: [4, 5, 7, 5, 4, 2, 4, 5] }],
+[.81, .5, .92, "Build", "Last rise", { mask: "XxxxXxxx", motif: [9, 10, 11, 12, 13, 14, 14, 14] }],
+[.88, 1, 1, "Drop", "Final chorus", { mask: "XxXxXxXx", stabs: true, key: 2, motif: [12, 12, 10, 12, 14, 12, 10, 9] }],
+[.97, .6, .3, "Outro", "Last hit", { mask: "X.......", key: 2 }]
+] };
 const R66_IN = ["Bias", "Level", "Planet ·a", "Planet ·b", "Orbital space", "The Nexus", "Leg progress", "Song intensity", "Pilot skill",
 "Return likelihood", "Difficulty model", "Pace model", "Spawn severity", "Lives", "Combo", "Crowding", "Tempo", "Experience", "Time in session", "Evening", "Morning"];
 const R66_NIN = R66_IN.length;
@@ -54239,6 +54253,10 @@ r66Noise({ ft: "highpass", ff: 5000, d: .12, g: .008, pan });
 else if (role === 0) {
 r66Tone({ f: 150 - wgt * 35 + (1 - y) * 20, f2: 44, type: "sine", a: .004, d: .18 + wgt * .1, g: .055 + wgt * .025, pan: pan * .35 });
 r66Tone({ f: 900, type: "sine", a: .003, d: .012, g: .008, pan: pan * .35 });
+if (r66IsOverdrive()) {
+r66Tone({ f: r66Note(0, -1), f2: r66Note(0, -1) * .92, type: "sine", a: .01, d: .4, g: .05, pan: 0 });
+r66Tone({ f: r66Note(0, -1), type: "sawtooth", a: .01, d: .22, g: .014, pan: 0, lp: 260 });
+}
 }
 else if (role === 1) {
 [0, .011, .022].forEach((dt, i) => r66Noise({ t0: t + dt, ft: "bandpass", ff: 1700 - wgt * 400 + (1 - y) * 400, q: .7, d: i < 2 ? .02 : .09 + wgt * .05, g: .02 + wgt * .008, pan }));
@@ -54354,6 +54372,13 @@ const k = r66ChooseKnobs(r66S.ctx0);
 r66S.knob = k.knob;
 r66S.song = k.song;
 r66S.funPred = k.pred;
+try {
+const sty = getCurrentMusicStyle();
+if (sty.song && R66_SONGS[sty.song])
+r66S.song = sty.song;
+}
+catch (error) { }
+r66ApplyKey(0);
 r66ReturnCredit();
 }
 }
@@ -54437,6 +54462,8 @@ const u = ((knob[id] - lo) / (hi - lo)) * 2 - 1;
 f.push(u, u * u);
 });
 R66_SONG_IDS.forEach(id => f.push(id === song ? 1 : 0));
+if (f.length > R66_NFUN)
+f.length = R66_NFUN;
 return f;
 }
 function r66ChooseKnobs(ctx) {
@@ -54705,20 +54732,22 @@ return ((r66T() / 110000) % 1 + 1) % 1;
 function r66SongAt(songId, p) {
 const song = R66_SONGS[songId];
 if (!song)
-return { I: .18, sec: 0, label: "Home", local: 0 };
+return { I: .18, sec: 0, label: "Home", name: "Home", local: 0, opt: {} };
 const sec = song.sec;
 let i = 0;
 while (i + 1 < sec.length && p >= sec[i + 1][0])
 i++;
 const s = sec[i], end = i + 1 < sec.length ? sec[i + 1][0] : 1;
 const local = Math.max(0, Math.min(1, (p - s[0]) / Math.max(1e-6, end - s[0])));
-return { I: s[1] + (s[2] - s[1]) * local, sec: i, label: s[3], local, next: sec[i + 1] ? sec[i + 1][3] : null, nextAt: end };
+return { I: s[1] + (s[2] - s[1]) * local, sec: i, label: s[3], name: s[4] || s[3], opt: s[5] || {}, local,
+next: sec[i + 1] ? sec[i + 1][3] : null, nextName: sec[i + 1] ? (sec[i + 1][4] || sec[i + 1][3]) : null, nextAt: end };
 }
 function r66DesireNow() {
 if (!r66S || r66S.mode === "planet")
-return { I: .18, sec: 0, label: "Home", local: 0 };
+return { I: .18, sec: 0, label: "Home", name: "Home", local: 0, opt: {} };
 const d = r66SongAt(r66S.song, r66Progress());
 const g = (r66S.knob && r66S.knob.g) || 1;
+if (!(R66_SONGS[r66S.song] || {}).fixed)
 d.I = Math.max(.05, Math.min(1, .5 + (d.I - .5) * g));
 return d;
 }
@@ -54773,15 +54802,27 @@ while (w < 0) {
 w += e;
 st++;
 }
+const mask = r66S && r66S.mode === "field" ? r66DesireNow().opt.mask : null;
+const ok = n => {
+if (!mask)
+return n % res === 0;
+const ch = mask[n % mask.length];
+return ch === "X" || (ch === "x" && res < 4);
+};
 let k = 0;
-while ((st + k) % res !== 0)
+while (!ok(st + k) && k < 32)
 k++;
+if (k >= 32)
+k = 0;
 const pnow = performance.now();
 for (let tries = 0; tries < 6; tries++) {
 const at = pnow + (w + k * e) * 1000;
 if (!r66Q.list.some(q => Math.abs(q.at - at) < e * 500))
 break;
-k += res;
+k++;
+let g2 = 0;
+while (!ok(st + k) && g2++ < 32)
+k++;
 }
 return { w: w + k * e, step: (st + k) % 32 };
 }
@@ -54895,6 +54936,7 @@ return;
 const d = r66DesireNow();
 if (d.sec !== S.sec) {
 const first = S.sec < 0;
+r66ApplyKey(d.opt.key || 0);
 S.sec = d.sec;
 S.riser = -1;
 r66Emit("section", W / 2, H * .2, d.I, d.sec / 8, { silent: true });
@@ -54991,6 +55033,10 @@ r66Drum.step = 0;
 }
 r66Drum.on = true;
 while (r66Drum.next < ac.currentTime + .05) {
+try {
+r66StepFx(r66Drum.step, r66Drum.next);
+}
+catch (error) { }
 r66Drum.next += e;
 r66Drum.step = (r66Drum.step + 1) % 32;
 }
@@ -55087,6 +55133,13 @@ S.stat.onBeat++;
 r66Brain.stats.onBeat++;
 S.streak++;
 try {
+const opt = r66DesireNow().opt || {};
+const pan = (a.x / Math.max(1, W) - .5) * 1.6;
+if (rhythmAudioEnabled && r66Prefs.sfx && opt.stabs)
+r66Stab(pan);
+else if (rhythmAudioEnabled && r66Prefs.sfx && opt.hey)
+r66Hey(pan);
+else
 r66Voice(R66_CODE.hit, a.x / Math.max(1, W), a.y / Math.max(1, H), sp, -1);
 }
 catch (error) { }
@@ -55307,6 +55360,146 @@ r66Pending.push({ kind: "chance", ctx: "mission.survive", yes: k >= lost, at: pe
 }
 catch (error) { }
 return r;
+}
+function r66AddSong() {
+try {
+if (MUSIC_STYLES.some(s => s.name === "overdrive"))
+return;
+MUSIC_STYLES.push({ name: "overdrive", genre: "anthem", rootFreq: 116.54, degrees: [0, 3, 5, 7, 10], baseBeatInterval: 60 / 140, unlockRank: 1, song: "overdrive",
+planetWeights: { nova: 1.6, helios: 1.4 } });
+}
+catch (error) {
+setTimeout(r66AddSong, 50);
+}
+}
+setTimeout(r66AddSong, 0);
+function r66IsOverdrive() {
+try {
+return getCurrentMusicStyle().name === "overdrive";
+}
+catch (error) {
+return false;
+}
+}
+function r66ApplyKey(semi) {
+try {
+MUSIC_STYLES.forEach(st => {
+if (st._root == null)
+st._root = st.rootFreq;
+st.rootFreq = st._root;
+});
+if (semi) {
+const st = getCurrentMusicStyle();
+st.rootFreq = st._root * Math.pow(2, semi / 12);
+}
+}
+catch (error) { }
+}
+function selectRandomMusicStyle(planetId) {
+const r = selectRandomMusicStyle__r66(planetId);
+try {
+r66AddSong();
+if (r66Prefs.pin) {
+const i = MUSIC_STYLES.findIndex(s => s.name === r66Prefs.pin);
+if (i >= 0)
+currentMusicStyleIndex = i;
+}
+}
+catch (error) { }
+return r;
+}
+var r66MotifI = 0;
+function getNextComposedNoteIndex() {
+try {
+if (r66S && r66S.mode === "field" && (R66_SONGS[r66S.song] || {}).fixed) {
+const m = r66DesireNow().opt.motif;
+if (m && m.length) {
+const n = getAsteroidNoteScale().length;
+return Math.max(0, Math.min(n - 1, m[(r66MotifI++) % m.length]));
+}
+}
+}
+catch (error) { }
+return getNextComposedNoteIndex__r66();
+}
+function r66Stab(pan) {
+const out = r66Out();
+if (!out)
+return;
+const ac = audioContext, t = ac.currentTime;
+const bar = Math.floor(r66Drum.step / 8) % 4;
+const root = [0, 3, 4, 2][bar];
+const f = ac.createBiquadFilter();
+f.type = "lowpass";
+f.Q.value = 1.2;
+f.frequency.setValueAtTime(2800, t);
+f.frequency.exponentialRampToValueAtTime(500, t + .2);
+const g = ac.createGain();
+g.gain.setValueAtTime(0, t);
+g.gain.linearRampToValueAtTime(.05, t + .008);
+g.gain.exponentialRampToValueAtTime(.0001, t + .24);
+f.connect(g);
+r66Pan(g, pan * .5).connect(out);
+[0, 2, 4].forEach((dg, i) => {
+[-6, 6].forEach(cents => {
+const o = ac.createOscillator();
+o.type = "sawtooth";
+o.frequency.value = r66Note(root + dg, 1);
+o.detune.value = cents;
+const og = ac.createGain();
+og.gain.value = .22;
+o.connect(og);
+og.connect(f);
+o.start(t);
+o.stop(t + .28);
+});
+});
+}
+function r66Hey(pan) {
+const out = r66Out();
+if (!out)
+return;
+const ac = audioContext, t = ac.currentTime;
+const o = ac.createOscillator();
+o.type = "sawtooth";
+o.frequency.setValueAtTime(175, t);
+o.frequency.exponentialRampToValueAtTime(140, t + .15);
+const g = ac.createGain();
+g.gain.setValueAtTime(0, t);
+g.gain.linearRampToValueAtTime(.045, t + .012);
+g.gain.exponentialRampToValueAtTime(.0001, t + .17);
+[[720, 2.4], [1180, 2.4], [2500, 1.5]].forEach(([fq, q]) => {
+const b = ac.createBiquadFilter();
+b.type = "bandpass";
+b.frequency.value = fq;
+b.Q.value = q;
+o.connect(b);
+b.connect(g);
+});
+r66Pan(g, pan * .6).connect(out);
+o.start(t);
+o.stop(t + .2);
+r66Noise({ ft: "bandpass", ff: 1500, q: .8, d: .08, g: .012, pan: pan * .6 });
+}
+function r66StepFx(step, t) {
+if (!r66S || r66S.mode !== "field" || !rhythmAudioEnabled || !r66Prefs.sfx)
+return;
+const d = r66DesireNow();
+if (!d.opt.hats)
+return;
+const pool = asteroids.filter(a => (a.size || 1) === 1 && a.x > 0 && a.x < W && a.y > 0 && a.y < H);
+if (!pool.length)
+return;
+const e = r66Drum.e;
+const roll = step % 16 >= 14;
+const n = roll ? 3 : 2;
+for (let i = 0; i < n; i++) {
+const a = pool[(step * 3 + i) % pool.length];
+const tt = t + i * e / n;
+a.r66Pulse = performance.now() + (tt - audioContext.currentTime) * 1000;
+a.r66PulseW = .45;
+r66Noise({ t0: tt, ft: "highpass", ff: 7500, d: .022, g: (i === 0 ? .011 : .007) * (roll ? 1.1 : 1), pan: (a.x / Math.max(1, W) - .5) * 1.2 });
+}
 }
 function finishAsteroidSpawn(asteroid) {
 const r = finishAsteroidSpawn__r66(asteroid);
@@ -55714,9 +55907,10 @@ return '<div class="r66">' +
 '<div class="r66-cvwrap"><canvas class="r66-cv" id="r66Cv"></canvas></div>' +
 '<div class="r66-ctl"><button data-z="live">Live</button><button data-z="all">Whole session</button><span></span>' +
 '<button data-t="sfx">Sounds</button><button data-t="song">Rhythm</button></div>' +
+'<div class="r66-pinrow"><span>Song</span><button data-pin="">Brain\'s pick</button><button data-pin="overdrive">Overdrive</button></div>' +
 '<div class="r66-legend" id="r66Legend"></div>' +
 '<div class="r66-chips" id="r66Chips"></div>' +
-'<div class="r66-card"><div class="r66-h">One brain · what it sees and what it turns</div><div id="r66BrainCard"></div></div>' +
+'<div class="r66-card r66-braincard"><div class="r66-h">One brain</div><div id="r66BrainCard"></div></div>' +
 '<div class="r66-card"><div class="r66-h">What it has learned about you</div><div id="r66Learn"></div></div>' +
 '<div class="r66-card"><div class="r66-h">Tapes · tap one to replay its waveforms</div><div class="r66-tapes" id="r66Tapes"></div></div>' +
 '<div class="r66-card"><div class="r66-h">Fair dice · how the AI is tilting chance</div><div id="r66Fate"></div>' +
@@ -55749,6 +55943,14 @@ localStorage.setItem("r66Prefs", JSON.stringify(r66Prefs));
 }
 catch (error) { }
 }
+if (b.dataset.pin !== undefined) {
+r66Prefs.pin = b.dataset.pin || null;
+try {
+localStorage.setItem("r66Prefs", JSON.stringify(r66Prefs));
+}
+catch (error) { }
+r66PinNow();
+}
 if (b.dataset.tape !== undefined) {
 const tapes = r66Tapes();
 r66View.tape = tapes[Number(b.dataset.tape)] || null;
@@ -55765,6 +55967,12 @@ return;
 try {
 r66Draw(el.querySelector("#r66Cv"));
 r66NowText(el);
+const nowMs = performance.now();
+if (!el._bv || nowMs - el._bv > 1000) {
+el._bv = nowMs;
+r66BrainValues(el);
+r66BrainLines(el);
+}
 }
 catch (error) { }
 r66View.raf = requestAnimationFrame(loop);
@@ -55798,12 +56006,13 @@ return;
 }
 const d = r66DesireNow();
 const p = r66Progress();
-now.innerHTML = '<b>' + d.label.toUpperCase() + '</b>' + (d.next ? ' · ' + d.next.toLowerCase() + ' at ' + Math.round(d.nextAt * 100) + '%' : '') +
+now.innerHTML = '<b>' + d.name.toUpperCase() + '</b>' + (d.nextName ? ' · ' + d.nextName.toLowerCase() + ' at ' + Math.round(d.nextAt * 100) + '%' : '') +
 ' · <span>' + Math.round(p * 100) + '% through</span>';
 }
 function r66Fill(el) {
 el.querySelectorAll("[data-z]").forEach(b => b.classList.toggle("on", !r66View.tape && b.dataset.z === r66View.zoom));
 el.querySelectorAll("[data-t]").forEach(b => b.classList.toggle("on", !!r66Prefs[b.dataset.t]));
+el.querySelectorAll("[data-pin]").forEach(b => b.classList.toggle("on", (r66Prefs.pin || "") === b.dataset.pin));
 el.querySelector("#r66Legend").innerHTML = R66_K.map(k => '<span><i style="background:' + k.col + '"></i>' + k.label + '</span>').join("");
 const R = r66Brain.rt, Hh = r66Brain.hp, st = r66Brain.stats;
 const acc = Math.round(Math.exp(-R.err) * 100);
@@ -55840,20 +56049,7 @@ learn.push(["Song shape you enjoy most", R66_SONGS[best].name + " · fun " + Mat
 const N = r66Brain.nudge;
 learn.push(["Patience before a nudge", Math.round(N.idle / 1000) + "s" + (N.sent ? " · " + N.followed + "/" + N.sent + " followed" : "")]);
 el.querySelector("#r66Learn").innerHTML = learn.map(r => '<div class="r66-row"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join("");
-const Sx = r66S, Fw = r66Brain.fun.w;
-let bh = '';
-if (Sx && Sx.mode !== "planet")
-bh += '<div class="r66-row"><span>Fun it expects from this flight</span><b>' + Math.round(Math.max(0, Math.min(1, Sx.funPred || 0)) * 100) + '%</b></div>';
-bh += '<div class="r66-sub2">Turning now</div><div class="r66-knobs">' + R66_KNOBS.map(([id, label, lo, hi]) => {
-const v = Sx && Sx.knob ? Sx.knob[id] : (lo + hi) / 2;
-const u = (v - lo) / (hi - lo);
-return '<div class="r66-knob"><span>' + label + '</span><i><b style="left:' + Math.round(u * 100) + '%"></b></i><em>' + (id === "rise" ? Math.round(v * 100) + "%" : "×" + v.toFixed(2)) + '</em></div>';
-}).join("") + '<div class="r66-knob"><span>Song shape</span><em class="wide">' + ((R66_SONGS[Sx && Sx.song] || {}).name || "Home ambience") + '</em></div></div>';
-const infl = R66_IN.map((n, i) => [n, Fw[i] || 0]).slice(1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 8);
-const mx = Math.max(.02, ...infl.map(r => Math.abs(r[1])));
-bh += '<div class="r66-sub2">What it has found moves your fun' + (r66Brain.fun.n < 4 ? ' · still listening' : '') + '</div>' +
-infl.map(([n, v]) => '<div class="r66-infl"><span>' + n + '</span><i><b class="' + (v >= 0 ? "up" : "dn") + '" style="width:' + Math.round(Math.abs(v) / mx * 50) + '%"></b></i></div>').join("");
-el.querySelector("#r66BrainCard").innerHTML = bh;
+r66BrainMap(el.querySelector("#r66BrainCard"));
 const tapes = r66Tapes();
 el.querySelector("#r66Tapes").innerHTML = tapes.length ? tapes.map((t, i) => '<button data-tape="' + i + '" class="' + (r66View.tape && r66View.tape.wall === t.wall ? "on" : "") + '">' +
 '<b>' + t.label + '</b><small>' + Math.round(t.dur / 1000) + 's · ' + (t.G.length + t.P.length) + ' notes' + (t.fun != null ? ' · fun ' + Math.round(t.fun * 100) + '%' : '') + '</small></button>').join("") :
@@ -56150,15 +56346,230 @@ all.forEach(d => {
 if (d[3] !== prev) {
 prev = d[3];
 const x = X(d[0]);
-if (x < 0 || x > w - 30 || x - lastLabelX < 38)
-return;
-lastLabelX = x;
 c.fillStyle = "rgba(125,255,176,.3)";
+if (x >= 0 && x <= w)
 c.fillRect(x, y0 + 16, 1, laneH - 22);
+const sx = song.sec[d[3]] || [0, 0, 0, ""];
+const txt = String(sx[4] || sx[3]).toUpperCase();
+if (x < 0 || x > w - 20 || x < lastLabelX)
+return;
+lastLabelX = x + c.measureText(txt).width + 8;
 c.fillStyle = "rgba(200,255,220,.85)";
-c.fillText((song.sec[d[3]] || [0, 0, 0, ""])[3].toUpperCase(), x + 3, y0 + 24);
+c.fillText(txt, x + 3, y0 + 24);
 }
 });
+}
+const R66_MAP = {
+m: [
+["m_taps", "Your taps & hits", "Every tap in the field: where, how fast you got the rock, whether it landed."],
+["m_miss", "Misses & escapes", "Taps that hit nothing, and rocks that got past you."],
+["m_beat", "Hits on the beat", "How often your hits land on the song's beat."],
+["m_world", "Planet taps & steps", "Everything you do on a planet: menus, places, walking."],
+["m_back", "Coming back", "When you return for another flight, and how soon."],
+["m_level", "Level & planet", "The level you're playing and the world you're on."],
+["m_mode", "Field · orbit · Nexus", "Which part of the game you're in."],
+["m_prog", "Leg progress", "How far through the flight you are."],
+["m_state", "Lives · combo · crowding", "The state of the field right now."],
+["m_clock", "Time of day & experience", "When you play, how long you've been playing, how many sessions."]
+],
+i: [
+["i_skill", "Pilot skill", "Your long-run skill, built from your taps. Fed back in as an input."],
+["i_diff", "Difficulty model", "The older in-flight difficulty learner. Its output is now an input to the brain."],
+["i_pace", "Pace model", "How often rocks appear, set during the flight. Also an input."],
+["i_sev", "Spawn severity", "Predicts how dangerous the next rocks will be. Also an input."],
+["i_ret", "Return likelihood", "How likely you are to come back. Also an input."],
+["i_ctx", "SHARED CONTEXT", "Every measurement and every intermediate, gathered into one picture of the moment. All predictions read from it."],
+["i_rt", "Reaction forecast", "When it expects you to hit each rock."],
+["i_catch", "Catch forecast", "The chance you'll get each rock before it leaves."],
+["i_act", "Activity forecast", "How soon you'll do something next on a planet."],
+["i_fun", "Fun forecast", "How enjoyable it expects a flight to be, for any setting of the knobs. Trained by each flight's fun score."]
+],
+o: [
+["o_dyn", "Song dynamics", ""], ["o_speed", "Asteroid speed", ""], ["o_pace", "Spawn pace", ""], ["o_gen", "Drop generosity", ""],
+["o_tempo", "Tempo", ""], ["o_rise", "Rise depth", ""], ["o_song", "Song shape", ""],
+["o_slots", "Beat slots & sizes", "Which beat each rock arrives on, and how big it is, so its drum fits."],
+["o_dice", "Fair dice", "Tilts on pets, crates, berries, rocks, missions and drops (×½ to ×2)."],
+["o_pred", "Predicted you", "The purple lane."], ["o_want", "Desired you", "The green lane: where it hopes your hits land."],
+["o_nudge", "Planet nudges", "The soft phrase when you've gone quiet, and how patient it is."]
+]
+};
+const R66_EDGES = [
+["m_taps", "i_skill"], ["m_taps", "i_diff"], ["m_miss", "i_diff"], ["m_taps", "i_pace"], ["m_miss", "i_sev"], ["m_back", "i_ret"], ["m_clock", "i_ret"],
+["m_taps", "i_ctx"], ["m_miss", "i_ctx"], ["m_beat", "i_ctx"], ["m_world", "i_ctx"], ["m_level", "i_ctx"], ["m_mode", "i_ctx"], ["m_prog", "i_ctx"], ["m_state", "i_ctx"], ["m_clock", "i_ctx"],
+["i_skill", "i_ctx"], ["i_diff", "i_ctx"], ["i_pace", "i_ctx"], ["i_sev", "i_ctx"], ["i_ret", "i_ctx"],
+["i_ctx", "i_rt"], ["i_ctx", "i_catch"], ["i_ctx", "i_act"], ["i_ctx", "i_fun"],
+["i_fun", "o_dyn"], ["i_fun", "o_speed"], ["i_fun", "o_pace"], ["i_fun", "o_gen"], ["i_fun", "o_tempo"], ["i_fun", "o_rise"], ["i_fun", "o_song"],
+["i_sev", "o_speed"], ["i_pace", "o_pace"], ["i_catch", "o_pace"], ["i_catch", "o_dice"], ["m_world", "o_dice"],
+["i_rt", "o_pred"], ["i_rt", "o_want"], ["i_act", "o_pred"], ["i_act", "o_nudge"], ["o_song", "o_slots"], ["o_song", "o_want"], ["o_dyn", "o_want"]
+];
+var r66MapSel = null;
+function r66BrainMap(host) {
+if (!host)
+return;
+if (!host.querySelector(".r66-map")) {
+const col = (k, title, sub) => '<div class="r66-col r66-col-' + k + '"><div class="r66-colh">' + title + '<small>' + sub + '</small></div>' +
+R66_MAP[k].map(([id, label]) => '<div class="r66-node r66-' + k + (id === "i_ctx" ? " hub" : "") + '" data-node="' + id + '"><span>' + label + '</span><b data-v="' + id + '"></b></div>').join("") + '</div>';
+host.innerHTML = '<div class="r66-mapkey"><span class="m">Measurement</span><i>→</i><span class="i">Intermediate<small>an output that feeds back in</small></span><i>→</i><span class="o">Output</span></div>' +
+'<div class="r66-map"><svg class="r66-wires"></svg>' + col("m", "MEASURES", "what it hears") + col("i", "THINKS", "one shared model") + col("o", "TURNS", "what it changes") + '</div>' +
+'<div class="r66-mapdesc" id="r66MapDesc">Tap any box to trace what feeds it and what it drives.</div>' +
+'<div class="r66-sub2">What it has found moves your fun<span id="r66InflNote"></span></div><div id="r66Infl"></div>' +
+'<div class="r66-note">After every flight, its fun score (catches, flow, combos, hits on the beat, staying alive, coming back soon) trains the fun forecast. Before the next flight it imagines 40 settings of the knobs and plays the best, with a little curiosity.</div>';
+host.addEventListener("pointerdown", e => {
+const n = e.target.closest("[data-node]");
+if (!n)
+return;
+e.preventDefault();
+e.stopPropagation();
+const id = n.getAttribute("data-node");
+r66MapSel = r66MapSel === id ? null : id;
+const all = [].concat(R66_MAP.m, R66_MAP.i, R66_MAP.o);
+const it = all.find(x => x[0] === id);
+const ins = R66_EDGES.filter(e2 => e2[1] === id).map(e2 => all.find(x => x[0] === e2[0])[1]);
+const outs = R66_EDGES.filter(e2 => e2[0] === id).map(e2 => all.find(x => x[0] === e2[1])[1]);
+const kind = id[0] === "m" ? "Measurement" : id[0] === "i" ? "Intermediate" : "Output";
+host.querySelector("#r66MapDesc").innerHTML = r66MapSel ? '<b>' + it[1] + '</b> · ' + kind + (it[2] ? ' — ' + it[2] : '') +
+(ins.length ? '<br><span class="in">from:</span> ' + ins.join(", ") : '') + (outs.length ? '<br><span class="out">drives:</span> ' + outs.join(", ") : '') : "Tap any box to trace what feeds it and what it drives.";
+r66BrainLines(host.closest(".r66"), true);
+});
+}
+r66BrainValues(host.closest(".r66"));
+requestAnimationFrame(() => r66BrainLines(host.closest(".r66"), true));
+}
+function r66BrainValues(el) {
+if (!el)
+return;
+const S = r66S, R = r66Brain.rt, x = r66Ctx(), st = r66Brain.stats;
+const pct = v => Math.round(Math.max(0, Math.min(1, v)) * 100) + "%";
+const V = {
+m_taps: st.hits + " hits", m_miss: st.misses + " · " + st.escapes, m_beat: st.hits ? pct(st.onBeat / st.hits) : "—", m_world: "",
+m_back: r66Brain.fun.last && r66Brain.fun.last.credited ? "yes" : "", m_level: "Lv " + (function () {
+try {
+return r65PlayLevel();
+}
+catch (error) {
+return 1;
+}
+})(),
+m_mode: S ? S.mode : "", m_prog: S && S.mode === "field" ? pct(r66Progress()) : "", m_state: running ? pct(x[15]) : "", m_clock: st.sessions + " sessions",
+i_skill: pct(x[8]), i_diff: "×" + (function () {
+try {
+return aiModel.difficulty.toFixed(2);
+}
+catch (error) {
+return "1.00";
+}
+})(),
+i_pace: "×" + (function () {
+try {
+return aiModel.pace.toFixed(2);
+}
+catch (error) {
+return "1.00";
+}
+})(),
+i_sev: "×" + (function () {
+try {
+return (spawnOutcomeModel.lastMultiplier || 1).toFixed(2);
+}
+catch (error) {
+return "1.00";
+}
+})(),
+i_ret: pct(x[9]), i_ctx: R66_NIN + " signals", i_rt: Math.round(Math.exp(R.muAvg)) + "ms", i_catch: pct(r66Brain.hp.pAvg),
+i_act: r66Brain.act.n > 12 ? (Math.exp(8.2 + r66Dot(r66Brain.act.w, x)) / 1000).toFixed(1) + "s" : "learning",
+i_fun: S && S.funPred != null ? pct(S.funPred) : "",
+o_song: S ? ((R66_SONGS[S.song] || {}).name || "Ambient") : "", o_slots: r66Drum.on ? "on the beat" : "", o_dice: "×½–×2",
+o_pred: pct(Math.exp(-R.err)) + " acc", o_want: S && S.stat.wants ? pct(S.stat.sync / Math.max(1, S.stat.hits)) + " in sync" : "",
+o_nudge: Math.round(r66Brain.nudge.idle / 1000) + "s"
+};
+R66_KNOBS.forEach(([id, , lo, hi]) => {
+const k = "o_" + id, v = S && S.knob ? S.knob[id] : (lo + hi) / 2;
+V[k] = id === "rise" ? Math.round(v * 100) + "%" : "×" + v.toFixed(2);
+});
+el.querySelectorAll("[data-v]").forEach(b => {
+const t = V[b.getAttribute("data-v")] || "";
+if (b.textContent !== t)
+b.textContent = t;
+});
+const Fw = r66Brain.fun.w;
+const infl = R66_IN.map((n, i) => [n, Fw[i] || 0]).slice(1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 8);
+const mx = Math.max(.02, ...infl.map(r => Math.abs(r[1])));
+const box = el.querySelector("#r66Infl");
+if (box)
+box.innerHTML = infl.map(([n, v]) => '<div class="r66-infl"><span>' + n + '</span><i><b class="' + (v >= 0 ? "up" : "dn") + '" style="width:' + Math.round(Math.abs(v) / mx * 50) + '%"></b></i></div>').join("");
+const note = el.querySelector("#r66InflNote");
+if (note)
+note.textContent = r66Brain.fun.n < 4 ? " · still listening (" + r66Brain.fun.n + " flights)" : "";
+}
+function r66BrainLines(el, force) {
+const map = el && el.querySelector(".r66-map");
+if (!map || !map.offsetWidth)
+return;
+const key = map.offsetWidth + "x" + map.offsetHeight + "|" + r66MapSel;
+if (!force && map._k === key)
+return;
+map._k = key;
+const svg = map.querySelector(".r66-wires");
+const mb = map.getBoundingClientRect();
+svg.setAttribute("width", mb.width);
+svg.setAttribute("height", mb.height);
+svg.setAttribute("viewBox", "0 0 " + mb.width + " " + mb.height);
+const pos = id => {
+const n = map.querySelector('[data-node="' + id + '"]');
+if (!n)
+return null;
+const r = n.getBoundingClientRect();
+return { l: r.left - mb.left, r: r.right - mb.left, y: r.top - mb.top + r.height / 2, t: r.top - mb.top, b: r.bottom - mb.top };
+};
+const sel = r66MapSel;
+let paths = "";
+R66_EDGES.forEach(([a, b]) => {
+const A = pos(a), B = pos(b);
+if (!A || !B)
+return;
+const on = sel && (a === sel || b === sel);
+const dim = sel && !on;
+const col = a[0] === "m" ? "95,243,255" : a[0] === "i" ? "185,140,255" : "125,255,176";
+let d;
+if (a[0] === b[0]) {
+const x = Math.max(A.r, B.r) + 6;
+d = "M" + A.r + " " + A.y + " C" + (x + 14) + " " + A.y + " " + (x + 14) + " " + B.y + " " + B.r + " " + B.y;
+}
+else {
+const mx = (A.r + B.l) / 2;
+d = "M" + A.r + " " + A.y + " C" + mx + " " + A.y + " " + mx + " " + B.y + " " + B.l + " " + B.y;
+}
+paths += '<path d="' + d + '" fill="none" stroke="rgba(' + col + ',' + (on ? .95 : dim ? .06 : .28) + ')" stroke-width="' + (on ? 1.8 : 1) + '"/>';
+});
+svg.innerHTML = paths;
+map.querySelectorAll("[data-node]").forEach(n => {
+const id = n.getAttribute("data-node");
+const lit = !sel || id === sel || R66_EDGES.some(([a, b]) => (a === sel && b === id) || (b === sel && a === id));
+n.classList.toggle("dim", !lit);
+n.classList.toggle("sel", id === sel);
+});
+}
+function r66PinNow() {
+try {
+r66AddSong();
+if (!r66S || r66S.mode === "planet")
+return;
+if (r66Prefs.pin) {
+const i = MUSIC_STYLES.findIndex(s => s.name === r66Prefs.pin);
+if (i >= 0) {
+currentMusicStyleIndex = i;
+r66S.song = MUSIC_STYLES[i].song || r66S.song;
+r66S.sec = -1;
+}
+}
+else if ((R66_SONGS[r66S.song] || {}).fixed) {
+selectRandomMusicStyle__r66(currentPlanetId);
+r66S.song = (r66S.knob && r66S.knob.song) || "classic";
+r66S.sec = -1;
+r66ApplyKey(0);
+}
+}
+catch (error) { }
 }
 function renderAIMetrics() {
 const r = renderAIMetrics__r66();
@@ -56252,6 +56663,28 @@ st.textContent =
 ".r66-tapes button.on{border-color:rgba(125,255,176,.8);background:rgba(125,255,176,.16);}" +
 ".r66-tapes small{font:600 9px system-ui,sans-serif;color:#8fb7a0;}" +
 ".r66-open-row{display:flex;align-items:center;gap:10px;}.r66-open-txt{flex:1;font:600 11px/1.35 system-ui,sans-serif;color:#bcd0ea;}" +
+".r66-pinrow{display:flex;align-items:center;gap:6px;margin:0 0 8px;font:800 10px system-ui,sans-serif;color:#8fa7c7;letter-spacing:.06em;text-transform:uppercase;}" +
+".r66-pinrow button{padding:5px 10px;border-radius:999px;border:1px solid rgba(255,210,90,.35);background:rgba(255,210,90,.06);color:#e8d9a8;font:800 10px system-ui,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0;}" +
+".r66-pinrow button.on{background:rgba(255,210,90,.22);color:#fff3c8;border-color:rgba(255,210,90,.8);}" +
+".r66-mapkey{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;font:800 9px system-ui,sans-serif;}" +
+".r66-mapkey span{padding:3px 8px;border-radius:7px;}.r66-mapkey i{font-style:normal;color:#6b7fa0;}" +
+".r66-mapkey small{display:block;font:600 8px system-ui,sans-serif;opacity:.8;}" +
+".r66-mapkey .m{background:rgba(95,243,255,.12);color:#9ff3ff;border:1px solid rgba(95,243,255,.4);}" +
+".r66-mapkey .i{background:rgba(185,140,255,.12);color:#d8c6ff;border:1px solid rgba(185,140,255,.45);}" +
+".r66-mapkey .o{background:rgba(125,255,176,.12);color:#b8ffd6;border:1px solid rgba(125,255,176,.45);}" +
+".r66-map{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 18px;}" +
+".r66-wires{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}" +
+".r66-col{display:flex;flex-direction:column;gap:4px;position:relative;z-index:1;}" +
+".r66-colh{font:900 9px system-ui,sans-serif;letter-spacing:.1em;color:#8fa7c7;margin-bottom:2px;}.r66-colh small{display:block;font:600 8px system-ui,sans-serif;letter-spacing:0;color:#6b7fa0;}" +
+".r66-node{padding:4px 6px;border-radius:7px;font:700 9px/1.2 system-ui,sans-serif;cursor:pointer;transition:opacity .2s,box-shadow .2s;background:#0b1328;}" +
+".r66-node span{display:block;}.r66-node b{display:block;font:800 9px system-ui,sans-serif;color:#fff;opacity:.85;min-height:0;}" +
+".r66-node.r66-m{border:1px solid rgba(95,243,255,.45);color:#9ff3ff;}" +
+".r66-node.r66-i{border:1px solid rgba(185,140,255,.5);color:#d8c6ff;}" +
+".r66-node.r66-i.hub{background:linear-gradient(180deg,rgba(185,140,255,.28),rgba(95,243,255,.14));border-color:rgba(220,200,255,.9);color:#fff;padding:7px 6px;letter-spacing:.06em;box-shadow:0 0 14px rgba(185,140,255,.35);}" +
+".r66-node.r66-o{border:1px solid rgba(125,255,176,.45);color:#b8ffd6;}" +
+".r66-node.dim{opacity:.28;}.r66-node.sel{box-shadow:0 0 0 2px rgba(255,255,255,.7);}" +
+".r66-mapdesc{margin:8px 0 2px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.04);font:600 10px/1.4 system-ui,sans-serif;color:#bcd0ea;}" +
+".r66-mapdesc b{color:#fff;}.r66-mapdesc .in{color:#9ff3ff;font-weight:800;}.r66-mapdesc .out{color:#b8ffd6;font-weight:800;}" +
 ".r66-sub2{font:800 9px system-ui,sans-serif;letter-spacing:.08em;color:#8fa7c7;text-transform:uppercase;margin:8px 0 4px;}" +
 ".r66-knobs{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;}" +
 ".r66-knob{display:flex;align-items:center;gap:6px;font:600 10px system-ui,sans-serif;color:#9fb4d6;}" +
@@ -78529,7 +78962,7 @@ const rankInfo = getRankInfo();
 return (rankInfo.tierIndex + 1 >=
 (style.unlockRank || 0));
 }
-function selectRandomMusicStyle(planetId) {
+function selectRandomMusicStyle__r66(planetId) {
 const unlocked = MUSIC_STYLES.filter(s => isMusicStyleUnlocked(s));
 if (!unlocked.length)
 return;
@@ -78709,7 +79142,7 @@ clamp(current + step, 0, scaleLength - 1);
 }
 return melody;
 }
-function getNextComposedNoteIndex() {
+function getNextComposedNoteIndex__r66() {
 if (!composedMelody ||
 composedMelodyIndex >=
 composedMelody.length) {
