@@ -53941,7 +53941,7 @@ const items = un[r] || [];
 html += '<div class="r51-step r65-step' + (done ? " done" : "") + (now ? " now" : "") + (done ? " pick" : "") + '" data-lv="' + r + '"><div class="r51-node"><small>LEVEL</small>' + r + '</div><div class="r51-step-body">' +
 '<div class="r51-step-pts">' + (tier && r > 1 ? tier.threshold.toLocaleString() + " PTS" : "START") + (now ? ' · <b class="r65-playing">PLAYING</b>' : done ? " · UNLOCKED" : "") + '</div>' +
 '<div class="r65-chips small">' + r65Chips(r) + '</div>' +
-(items.length ? '<div class="r51-tiles">' + items.map(it => '<div class="r51-tile ' + (done ? "unlocked" : "locked") + '">' + r51Thumb(it) + (done ? "" : '<span class="r51-lock">' + R51_ICONS.lock + '</span>') +
+(items.length ? '<div class="r51-tiles">' + items.map(it => '<div class="r51-tile ' + (done ? "unlocked" : "locked") + '"' + (it.kind === "music" ? ' data-music="' + it.name + '"' : '') + '>' + r51Thumb(it) + (done ? "" : '<span class="r51-lock">' + R51_ICONS.lock + '</span>') +
 '<span>' + it.name + '</span><em>' + (it.kind === "planet" ? "Planet" : it.kind === "music" ? it.genre : it.where) + '</em></div>').join("") + '</div>' : "") +
 '</div></div>';
 }
@@ -54169,7 +54169,7 @@ return p;
 }
 return node;
 }
-function r66Tone(o) {
+function r66Tone__r68(o) {
 const out = r66Out();
 if (!out)
 return;
@@ -54198,7 +54198,7 @@ osc.start(t);
 osc.stop(t + o.a + o.d + .05);
 }
 var r66NoiseBuf = null;
-function r66Noise(o) {
+function r66Noise__r68(o) {
 const out = r66Out();
 if (!out)
 return;
@@ -55120,7 +55120,7 @@ S.want.splice(0, 800);
 if (L)
 L.want = rec;
 }
-function r66OnBeatCheck(a, sp) {
+function r66OnBeatCheck__r68(a, sp) {
 const S = r66S;
 if (!S || !r66Drum.on || !r66Drum.e || !audioContext)
 return;
@@ -55395,7 +55395,7 @@ st.rootFreq = st._root * Math.pow(2, semi / 12);
 }
 catch (error) { }
 }
-function selectRandomMusicStyle(planetId) {
+function selectRandomMusicStyle__r68(planetId) {
 const r = selectRandomMusicStyle__r66(planetId);
 try {
 r66AddSong();
@@ -56009,7 +56009,7 @@ const p = r66Progress();
 now.innerHTML = '<b>' + d.name.toUpperCase() + '</b>' + (d.nextName ? ' · ' + d.nextName.toLowerCase() + ' at ' + Math.round(d.nextAt * 100) + '%' : '') +
 ' · <span>' + Math.round(p * 100) + '% through</span>';
 }
-function r66Fill(el) {
+function r66Fill__r68(el) {
 el.querySelectorAll("[data-z]").forEach(b => b.classList.toggle("on", !r66View.tape && b.dataset.z === r66View.zoom));
 el.querySelectorAll("[data-t]").forEach(b => b.classList.toggle("on", !!r66Prefs[b.dataset.t]));
 el.querySelectorAll("[data-pin]").forEach(b => b.classList.toggle("on", (r66Prefs.pin || "") === b.dataset.pin));
@@ -56605,7 +56605,7 @@ ov.classList.add("hidden");
 ov.classList.remove("hidden");
 r66Mount(ov.querySelector(".r66-ov-body"));
 }
-function r51RenderRank() {
+function r51RenderRank__r68() {
 const r = r51RenderRank__r66();
 try {
 const el = document.getElementById("r51RankTab");
@@ -56699,6 +56699,819 @@ st.textContent =
 ".r66-ov.hidden{display:none;}" +
 ".r66-ov-card{position:relative;width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:20px;border:1px solid rgba(95,243,255,.35);background:linear-gradient(180deg,#0b1328,#070b18);padding:14px 14px 6px;box-shadow:0 20px 60px rgba(0,0,0,.6);}" +
 ".r66-x{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(95,243,255,.35);background:rgba(95,243,255,.08);color:#bff6ff;display:flex;align-items:center;justify-content:center;cursor:pointer;}";
+document.head.appendChild(st);
+})();
+var r68Tap = { raw: AudioNode.prototype.connect, ctx: null, m: null, an: null };
+(function () {
+const raw = r68Tap.raw;
+AudioNode.prototype.connect = function (dest) {
+try {
+if (dest && typeof AudioDestinationNode !== "undefined" && dest instanceof AudioDestinationNode && !this.__r68raw) {
+const m = r68Master(dest.context);
+if (m && m !== this)
+arguments[0] = m;
+}
+}
+catch (error) { }
+return raw.apply(this, arguments);
+};
+})();
+function r68Master(ctx) {
+if (r68Tap.ctx === ctx)
+return r68Tap.m;
+if (r68Tap.ctx)
+return null;
+const m = ctx.createGain();
+m.__r68raw = true;
+const an = ctx.createAnalyser();
+an.__r68raw = true;
+an.fftSize = 2048;
+an.smoothingTimeConstant = 0;
+r68Tap.raw.call(m, ctx.destination);
+r68Tap.raw.call(m, an);
+r68Tap.ctx = ctx;
+r68Tap.m = m;
+r68Tap.an = an;
+r68Tap.fd = new Float32Array(an.frequencyBinCount);
+r68Tap.prev = new Float32Array(an.frequencyBinCount);
+return m;
+}
+var r68Ear = { flux: { m: 0, v: .01 }, lastOnset: 0, frame: 0 };
+function r68NewProf() {
+return { inKey: .7, tight: .5, low: .33, mid: .45, high: .22, busy: 3, cos: 0, sin: 0, n: 0 };
+}
+var r68Live = r68NewProf();
+var r68Ref = (function () {
+try {
+return JSON.parse(localStorage.getItem("r68Ref") || "{}");
+}
+catch (error) {
+return {};
+}
+})();
+var r68PrevProf = r68NewProf();
+const R68_TARGET = { inKey: .8, tight: .7, low: .36, mid: .44, high: .2, busy: 3.2 };
+function r68Grid() {
+if (r68P.on)
+return { next: r68P.next, e: r68P.e };
+if (r66Drum.on && r66Drum.e)
+return { next: r66Drum.next, e: r66Drum.e };
+return null;
+}
+function r68Scale() {
+if (r68P.on && r68P.style)
+return { root: r68P.style.rootFreq, deg: r68P.style.degrees };
+return r66Scale();
+}
+function r68Listen() {
+const an = r68Tap.an, ac = r68Tap.ctx;
+if (!an || !ac || ac.state !== "running")
+return;
+const gameOn = running && !paused && (worldState === "field" || worldState === "orbital");
+if (!gameOn && !r68P.on)
+return;
+const P = r68P.on ? r68PrevProf : r68Live;
+const fd = r68Tap.fd, prev = r68Tap.prev;
+an.getFloatFrequencyData(fd);
+const sr = ac.sampleRate, bin = sr / an.fftSize;
+let flux = 0, lo = 0, mi = 0, hi = 0;
+const chroma = new Float32Array(12);
+const sc = r68Scale();
+for (let i = 1; i < fd.length; i++) {
+const db = fd[i];
+if (!isFinite(db))
+continue;
+const mag = Math.pow(10, db / 20);
+const d = mag - prev[i];
+if (d > 0)
+flux += d;
+prev[i] = mag;
+const f = i * bin;
+const e = mag * mag;
+if (f < 160)
+lo += e;
+else if (f < 2500)
+mi += e;
+else
+hi += e;
+if (f > 90 && f < 2200 && i + 1 < fd.length && db > -75 && db >= fd[i - 1] && db >= fd[i + 1] && db - Math.min(fd[i - 1], fd[i + 1]) > 3) {
+const pc = ((Math.round(12 * Math.log2(f / sc.root)) % 12) + 12) % 12;
+chroma[pc] += e;
+}
+}
+const tot = lo + mi + hi;
+if (tot < 1e-7)
+return;
+const k = .03;
+P.low += k * (lo / tot - P.low);
+P.mid += k * (mi / tot - P.mid);
+P.high += k * (hi / tot - P.high);
+let inS = 0, all = 0;
+for (let pc = 0; pc < 12; pc++) {
+all += chroma[pc];
+if (sc.deg.includes(pc))
+inS += chroma[pc];
+}
+if (all > 1e-8)
+P.inKey += k * (inS / all - P.inKey);
+const F = r68Ear.flux;
+const thr = F.m + 1.15 * Math.sqrt(F.v);
+F.m += .05 * (flux - F.m);
+F.v += .05 * ((flux - F.m) * (flux - F.m) - F.v);
+const now = ac.currentTime;
+if (flux > thr && flux > .0008 && now - r68Ear.lastOnset > .06) {
+const gap = now - r68Ear.lastOnset;
+r68Ear.lastOnset = now;
+if (gap < 4)
+P.busy += .08 * (Math.min(12, 1 / Math.max(.08, gap)) - P.busy);
+const g = r68Grid();
+if (g && g.e) {
+const ph = (((now - g.next) / g.e) % 1 + 1) % 1 * Math.PI * 2;
+P.cos += .06 * (Math.cos(ph) - P.cos);
+P.sin += .06 * (Math.sin(ph) - P.sin);
+P.tight = Math.hypot(P.cos, P.sin);
+}
+P.n++;
+}
+else {
+P.busy *= .9995;
+}
+}
+(function loop() {
+try {
+r68Listen();
+}
+catch (error) { }
+requestAnimationFrame(loop);
+})();
+var r68Mix = { low: 1, mid: 1, high: 1, deco: 1, follow: .25, snap: .035 };
+function r68RefFor(name) {
+return r68Ref[name] || R68_TARGET;
+}
+function r68AdaptMix() {
+if (!(running && !paused && (worldState === "field" || worldState === "orbital")) || r68Live.n < 20)
+return;
+let name = "";
+try {
+name = getCurrentMusicStyle().name;
+}
+catch (error) { }
+const R = r68RefFor(name), L = r68Live;
+const nudge = (k, ratio) => {
+r68Mix[k] = Math.max(.6, Math.min(1.5, r68Mix[k] * Math.pow(Math.max(.5, Math.min(2, ratio)), .12)));
+};
+nudge("low", R.low / Math.max(.02, L.low));
+nudge("mid", R.mid / Math.max(.02, L.mid));
+nudge("high", R.high / Math.max(.02, L.high));
+r68Mix.deco = Math.max(.5, Math.min(1.3, r68Mix.deco * (L.busy > R.busy * 1.3 ? .96 : L.busy < R.busy * .8 ? 1.03 : 1)));
+const loose = Math.max(0, (R.tight - L.tight));
+r68Mix.follow = Math.max(.15, Math.min(.5, .25 + loose * .6));
+r68Mix.snap = Math.max(.025, Math.min(.06, .035 + loose * .05));
+}
+setInterval(() => {
+try {
+r68AdaptMix();
+}
+catch (error) { }
+}, 2000);
+function r66Tone(o) {
+const f = o.f || 200;
+const m = f < 180 ? r68Mix.low : f > 2500 ? r68Mix.high : r68Mix.mid;
+return r66Tone__r68(Object.assign({}, o, { g: o.g * m }));
+}
+function r66Noise(o) {
+const hp = (o.ft === "highpass" && (o.ff || 0) >= 3500);
+const m = hp ? r68Mix.high * r68Mix.deco : (o.ft === "lowpass" && (o.ff || 0) < 1000) ? r68Mix.low : r68Mix.mid;
+return r66Noise__r68(Object.assign({}, o, { g: o.g * m }));
+}
+const R68_PROG = [0, 3, 4, 2];
+function r68BarChord() {
+let step = 0;
+if (r68P.on)
+step = r68P.step;
+else if (r66Drum.on)
+step = r66Drum.step;
+return R68_PROG[Math.floor(step / 8) % 4];
+}
+function r68ChordTones(sc, root) {
+const n = sc.deg.length, out = [];
+for (let oct = 0; oct < 4; oct++) {
+[0, 2, 4].forEach(d => {
+const i = root + d;
+const o = Math.floor(i / n), deg = sc.deg[((i % n) + n) % n];
+out.push(sc.root * Math.pow(2, oct + o + deg / 12));
+});
+}
+return out;
+}
+var r68LastNote = 0;
+function r68Resolve(raw) {
+const sc = r68Scale();
+const tones = r68ChordTones(sc, r68BarChord());
+let best = raw, bv = 1e9;
+tones.forEach(t => {
+const a = Math.abs(Math.log2(t / raw));
+const b = r68LastNote ? Math.abs(Math.log2(t / r68LastNote)) : 0;
+const v = a * .65 + b * .35;
+if (v < bv) {
+bv = v;
+best = t;
+}
+});
+r68LastNote = best;
+return best;
+}
+function r68ToNext16() {
+const g = r68Grid();
+if (!g || !audioContext)
+return null;
+const h = g.e / 2;
+return (((g.next - audioContext.currentTime) % h) + h) % h;
+}
+function r68Crystal(t, freq, pan, size, chain, amp) {
+const out = r66Out();
+if (!out)
+return;
+const ac = audioContext;
+const g = ac.createGain();
+const lp = ac.createBiquadFilter();
+lp.type = "lowpass";
+lp.frequency.value = chain ? 5200 : 3600;
+lp.Q.value = .5;
+const dur = chain ? .16 : .3 + size * .08;
+const peak = amp * r68Mix.mid;
+g.gain.setValueAtTime(0, t);
+g.gain.linearRampToValueAtTime(peak, t + .004);
+g.gain.exponentialRampToValueAtTime(peak * .35, t + .05);
+g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+lp.connect(g);
+r66Pan(g, pan).connect(out);
+[[1, "sine", 1], [2, "triangle", .16], [3, "sine", .05]].forEach(([mul, type, gg], i) => {
+const o = ac.createOscillator();
+o.type = type;
+o.frequency.value = freq * mul;
+const og = ac.createGain();
+og.gain.setValueAtTime(gg, t);
+if (i)
+og.gain.exponentialRampToValueAtTime(.0001, t + dur * (i === 1 ? .6 : .3));
+o.connect(og);
+og.connect(lp);
+o.start(t);
+o.stop(t + dur + .03);
+});
+r66Noise({ t0: t, ft: "lowpass", ff: chain ? 1600 : 900 + size * 100, d: .035, g: amp * .45, pan });
+}
+function computeExpressivePitchMultiplier() {
+return 1;
+}
+function playAsteroidDestructionSound(x, y, vx, vy, intensity, size, isChain, special, noteFreq) {
+if (!audioContext)
+return;
+try {
+const sp = computeSpatialAudioParams(x, y, vx, vy);
+const sz = Math.max(1, Math.min(3, size || 1));
+let f = isChain ? (noteFreq || 440) * 2 : (noteFreq || 260);
+while (f > 900)
+f /= 2;
+while (f < 160)
+f *= 2;
+if (sz >= 3 && f > 330)
+f /= 2;
+f = r68Resolve(f);
+if (isChain)
+f *= 2;
+let t = audioContext.currentTime;
+const w = r68ToNext16();
+if (w != null && w < r68Mix.snap)
+t += w;
+const amp = (isChain ? .035 : .062) * (sp.distanceGain || 1) * (getSpecialMusicGainMultiplier ? getSpecialMusicGainMultiplier(special) : 1);
+r68Crystal(t, f, sp.pan, sz, isChain, amp);
+}
+catch (error) { }
+}
+function playAsteroidDeflectionSound(x, y, vx, vy, intensity, size, special) {
+if (!audioContext)
+return;
+try {
+const sp = computeSpatialAudioParams(x, y, vx, vy);
+let f = r68Resolve(getAsteroidNoteFreqForSpecial(size, x, y, special));
+while (f < 400)
+f *= 2;
+while (f > 1600)
+f /= 2;
+const t = audioContext.currentTime;
+r66Tone({ t0: t, f, type: "sine", a: .003, d: .09, g: .03 * (sp.distanceGain || 1), pan: sp.pan });
+r66Tone({ t0: t, f: f * 1.5, type: "sine", a: .003, d: .06, g: .012 * (sp.distanceGain || 1), pan: sp.pan });
+r66Noise({ t0: t, ft: "highpass", ff: 2400, d: .03, g: .012, pan: sp.pan });
+}
+catch (error) { }
+}
+var r68Follow = { off: 0, n: 0 };
+function r68HearHit() {
+const g = r68Grid();
+if (!g || r68P.on || !audioContext)
+return;
+const B = g.e * 2, cur = audioContext.currentTime;
+let toBeat = (r66Drum.step % 2 === 0 ? g.next : g.next + g.e) - cur;
+toBeat = ((toBeat % B) + B) % B;
+const signed = toBeat < B / 2 ? toBeat : toBeat - B;
+if (Math.abs(signed) > B * .3)
+return;
+r68Follow.off += .2 * (signed - r68Follow.off);
+r68Follow.n++;
+if (r68Follow.n >= 3 && Math.abs(r68Follow.off) > .012) {
+const shift = Math.max(-.01, Math.min(.01, -r68Follow.off * r68Mix.follow));
+r66Drum.next += shift;
+r68Follow.off += shift;
+}
+}
+function r66OnBeatCheck(a, sp) {
+try {
+r68HearHit();
+}
+catch (error) { }
+return r66OnBeatCheck__r68(a, sp);
+}
+function r68Styles() {
+try {
+r66AddSong();
+return MUSIC_STYLES;
+}
+catch (error) {
+return [];
+}
+}
+function r68Title(s) {
+const n = String(s.name || "");
+return n.charAt(0).toUpperCase() + n.slice(1);
+}
+var r68Bag = [];
+function selectRandomMusicStyle(planetId) {
+const r = selectRandomMusicStyle__r68(planetId);
+try {
+if (!r66Prefs.pin) {
+const open = r68Styles().filter(s => isMusicStyleUnlocked(s));
+if (open.length) {
+r68Bag = r68Bag.filter(n => open.some(s => s.name === n));
+if (!r68Bag.length) {
+const last = (MUSIC_STYLES[currentMusicStyleIndex] || {}).name;
+r68Bag = open.map(s => s.name).sort(() => Math.random() - .5);
+if (r68Bag.length > 1 && r68Bag[r68Bag.length - 1] === last)
+r68Bag.unshift(r68Bag.pop());
+}
+const name = r68Bag.pop();
+currentMusicStyleIndex = MUSIC_STYLES.findIndex(s => s.name === name);
+}
+}
+}
+catch (error) { }
+return r;
+}
+const R68_OPT = { Intro: { mask: "X...X..." }, Verse: { mask: "X.xX..x." }, Build: { mask: "X.x.X.x." }, Drop: { mask: "XxXxXxXx" }, Breakdown: { mask: "X.....x." }, Outro: { mask: "X...X..." } };
+var r68P = { on: false, style: null, plan: [], next: 0, step: 0, e: .25, timer: 0, startAt: 0, total: 0, prevIndex: 0, cur: null };
+function r68Plan(style) {
+const song = style.song && R66_SONGS[style.song] ? R66_SONGS[style.song] : R66_SONGS.classic;
+let seed = 0;
+String(style.name).split("").forEach(ch => {
+seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
+});
+const rnd = () => {
+seed = (seed * 9301 + 49297) % 233280;
+return seed / 233280;
+};
+let start = 0;
+return song.sec.map(s => {
+const opt = Object.assign({}, R68_OPT[s[3]] || {}, s[5] || {});
+if (!opt.motif) {
+let cur = 7;
+opt.motif = [];
+for (let i = 0; i < 8; i++) {
+opt.motif.push(cur);
+cur = Math.max(2, Math.min(13, cur + Math.round((rnd() - .5) * 4)));
+}
+}
+if (s[3] === "Drop" && !song.fixed)
+opt.stabs = style.genre !== "ambient";
+const bars = s[3] === "Drop" ? 8 : s[3] === "Intro" || s[3] === "Outro" ? 2 : 4;
+const sec = { name: s[4] || s[3], label: s[3], I0: s[1], I1: s[2], opt, bars, start };
+start += bars * 8;
+return sec;
+});
+}
+function r68PlayTrack(name) {
+r68StopTrack();
+if (running)
+return false;
+if (!audioContext) {
+try {
+initAudio();
+}
+catch (error) { }
+}
+if (!audioContext)
+return false;
+try {
+audioContext.resume();
+}
+catch (error) { }
+const style = r68Styles().find(s => s.name === name);
+if (!style)
+return false;
+r68P.prevIndex = currentMusicStyleIndex;
+currentMusicStyleIndex = MUSIC_STYLES.indexOf(style);
+r68P.style = style;
+r68P.plan = r68Plan(style);
+r68P.total = r68P.plan.reduce((a, s) => a + s.bars * 8, 0);
+r68P.e = style.baseBeatInterval / 2;
+r68P.next = audioContext.currentTime + .12;
+r68P.startAt = r68P.next;
+r68P.step = 0;
+r68P.on = true;
+r68P.rise = { next: [0, 0, 0, 0] };
+r68PrevProf = r68NewProf();
+r68LastNote = 0;
+r68P.timer = setInterval(r68Sched, 25);
+return true;
+}
+function r68StopTrack() {
+if (!r68P.on)
+return;
+clearInterval(r68P.timer);
+r68P.on = false;
+if (r68PrevProf.n >= 12 && r68P.style && audioContext.currentTime - r68P.startAt > 12) {
+const p = r68PrevProf;
+r68Ref[r68P.style.name] = { inKey: p.inKey, tight: p.tight, low: p.low, mid: p.mid, high: p.high, busy: p.busy };
+try {
+localStorage.setItem("r68Ref", JSON.stringify(r68Ref));
+}
+catch (error) { }
+}
+try {
+r66ApplyKey(0);
+currentMusicStyleIndex = r68P.prevIndex;
+}
+catch (error) { }
+r68P.style = null;
+document.querySelectorAll(".r68-playing").forEach(el => el.classList.remove("r68-playing"));
+}
+function r68SecAt(step) {
+const plan = r68P.plan;
+let i = 0;
+while (i + 1 < plan.length && step >= plan[i + 1].start)
+i++;
+return plan[i];
+}
+function r68Sched() {
+if (!r68P.on)
+return;
+if (running) {
+r68StopTrack();
+return;
+}
+const ac = audioContext;
+while (r68P.next < ac.currentTime + .15) {
+if (r68P.step >= r68P.total) {
+const t = r68P.next;
+setTimeout(r68StopTrack, Math.max(0, (t - ac.currentTime) * 1000 + 600));
+r68P.next = Infinity;
+return;
+}
+try {
+r68Step(r68P.step, r68P.next);
+}
+catch (error) { }
+r68P.next += r68P.e;
+r68P.step++;
+}
+}
+function r68N(i, oct) {
+const st = r68P.style, n = st.degrees.length;
+const o = Math.floor(i / n), d = st.degrees[((i % n) + n) % n];
+return st.rootFreq * Math.pow(2, (oct || 0) + o + d / 12);
+}
+function r68Step(step, t) {
+const sec = r68SecAt(step);
+if (sec !== r68P.cur) {
+r68P.cur = sec;
+r66ApplyKey(sec.opt.key || 0);
+if (sec.label === "Drop") {
+r66Tone({ t0: t, f: 96, f2: 36, type: "sine", a: .004, d: .6, g: .085, pan: 0 });
+r66Noise({ t0: t, ft: "lowpass", ff: 1800, ff2: 220, d: .42, g: .03, pan: 0 });
+}
+r68UpdateTiles();
+}
+const inSec = step - sec.start;
+const local = inSec / (sec.bars * 8);
+const I = sec.I0 + (sec.I1 - sec.I0) * local;
+const s = inSec % 8;
+const amb = r68P.style.genre === "ambient";
+const mask = sec.opt.mask || "X...X...";
+const ch = mask[inSec % mask.length];
+const busy = ch === "x" && (I > .55 || sec.label === "Drop" || (sec.label === "Build" && local > .5));
+const pan = ((step * 37) % 11) / 11 - .5;
+if (ch === "X" || busy) {
+const role = s % 4 === 0 ? 0 : s % 2 === 0 ? 1 : 2;
+r68Drum(role, t, pan * .8, amb, ch === "X" ? 1 : .7);
+}
+if (step % 2 === 0 && (ch === "X" || busy || I > .45) && sec.label !== "Outro") {
+const m = sec.opt.motif;
+const raw = r68N(m[(inSec / 2) % m.length], 0);
+let f = raw;
+while (f > 900)
+f /= 2;
+while (f < 160)
+f *= 2;
+r68Crystal(t, r68Resolve(f), -pan, 2, false, .05 * (.6 + .4 * I));
+}
+if (sec.opt.stabs && (s === 2 || s === 6 || (s === 7 && step % 16 === 15)))
+r66Stab(pan * .5, t, R68_PROG[Math.floor(step / 8) % 4]);
+if (sec.opt.hey && s === 6)
+r66Hey(pan, t);
+if (sec.opt.hats) {
+const roll = step % 16 >= 14;
+const n = roll ? 3 : 2;
+for (let i = 0; i < n; i++)
+r66Noise({ t0: t + i * r68P.e / n, ft: "highpass", ff: 7500, d: .022, g: (i === 0 ? .011 : .007) * (roll ? 1.1 : 1), pan: pan * 1.2 });
+}
+if (sec.label === "Build" && local > .4)
+r68Rise(t, Math.min(1, (local - .4) / .3), inSec);
+}
+function r68Drum(role, t, pan, amb, w) {
+const big = w >= 1 ? 1 : .5;
+if (role === 0) {
+r66Tone({ t0: t, f: 140 - big * 20, f2: 44, type: "sine", a: .004, d: .2 + big * .08, g: (amb ? .035 : .07) * w, pan: pan * .35 });
+r66Tone({ t0: t, f: 900, type: "sine", a: .003, d: .012, g: .008, pan: pan * .35 });
+if (r68P.style.name === "overdrive") {
+r66Tone({ t0: t, f: r68N(0, -1), f2: r68N(0, -1) * .92, type: "sine", a: .01, d: .4, g: .05, pan: 0 });
+r66Tone({ t0: t, f: r68N(0, -1), type: "sawtooth", a: .01, d: .22, g: .014, pan: 0, lp: 260 });
+}
+}
+else if (role === 1) {
+if (amb) {
+r66Tone({ t0: t, f: r68N(4, 1), type: "sine", a: .004, d: .12, g: .02 * w, pan });
+}
+else {
+[0, .011, .022].forEach((dt, i) => r66Noise({ t0: t + dt, ft: "bandpass", ff: 1600, q: .7, d: i < 2 ? .02 : .11, g: .024 * w, pan }));
+r66Tone({ t0: t, f: 190, type: "triangle", a: .003, d: .06, g: .015 * w, pan });
+}
+}
+else {
+r66Noise({ t0: t, ft: "highpass", ff: 7000, d: .03, g: (amb ? .006 : .0105) * w, pan });
+}
+}
+function r68Rise(t, amt, inSec) {
+const B = r68P.e * 2, cyc = B * 8;
+const phi = ((inSec * r68P.e) / cyc) % 1;
+for (let j = 0; j < 4; j++) {
+const z = j - 1.5 + phi;
+const w = Math.exp(-z * z / .7) * amt;
+const rate = Math.pow(2, phi) * Math.pow(2, j - 1.5);
+const per = rate * r68P.e / B;
+const acc = (r68P.rise.next[j] || 0) + per;
+const n = Math.floor(acc);
+r68P.rise.next[j] = acc - n;
+if (w < .05)
+continue;
+for (let i = 0; i < n; i++)
+r66Tone({ t0: t + (i / Math.max(1, n)) * r68P.e, f: 330 * Math.pow(2, z), type: "sine", a: .003, d: .06, g: .032 * w, pan: (j - 1.5) * .3 });
+}
+}
+function r66Stab(pan, t, root) {
+const out = r66Out();
+if (!out)
+return;
+const ac = audioContext;
+t = t || ac.currentTime;
+if (root == null)
+root = r68BarChord();
+const sc = r68Scale(), n = sc.deg.length;
+const note = i => {
+const o = Math.floor(i / n), d = sc.deg[((i % n) + n) % n];
+return sc.root * Math.pow(2, 1 + o + d / 12);
+};
+const f = ac.createBiquadFilter();
+f.type = "lowpass";
+f.Q.value = 1.2;
+f.frequency.setValueAtTime(2800, t);
+f.frequency.exponentialRampToValueAtTime(500, t + .2);
+const g = ac.createGain();
+const pk = .05 * r68Mix.mid;
+g.gain.setValueAtTime(0, t);
+g.gain.linearRampToValueAtTime(pk, t + .008);
+g.gain.exponentialRampToValueAtTime(.0001, t + .24);
+f.connect(g);
+r66Pan(g, pan * .5).connect(out);
+[0, 2, 4].forEach(dg => {
+[-6, 6].forEach(cents => {
+const o = ac.createOscillator();
+o.type = "sawtooth";
+o.frequency.value = note(root + dg);
+o.detune.value = cents;
+const og = ac.createGain();
+og.gain.value = .22;
+o.connect(og);
+og.connect(f);
+o.start(t);
+o.stop(t + .28);
+});
+});
+}
+function r66Hey(pan, t) {
+const out = r66Out();
+if (!out)
+return;
+const ac = audioContext;
+t = t || ac.currentTime;
+const o = ac.createOscillator();
+o.type = "sawtooth";
+o.frequency.setValueAtTime(175, t);
+o.frequency.exponentialRampToValueAtTime(140, t + .15);
+const g = ac.createGain();
+const pk = .045 * r68Mix.mid;
+g.gain.setValueAtTime(0, t);
+g.gain.linearRampToValueAtTime(pk, t + .012);
+g.gain.exponentialRampToValueAtTime(.0001, t + .17);
+[[720, 2.4], [1180, 2.4], [2500, 1.5]].forEach(([fq, q]) => {
+const b = ac.createBiquadFilter();
+b.type = "bandpass";
+b.frequency.value = fq;
+b.Q.value = q;
+o.connect(b);
+b.connect(g);
+});
+r66Pan(g, pan * .6).connect(out);
+o.start(t);
+o.stop(t + .2);
+r66Noise({ t0: t, ft: "bandpass", ff: 1500, q: .8, d: .08, g: .012, pan: pan * .6 });
+}
+function r68UpdateTiles() {
+document.querySelectorAll("[data-music]").forEach(el => {
+const on = r68P.on && r68P.style && el.getAttribute("data-music") === r68P.style.name;
+el.classList.toggle("r68-playing", on);
+let cap = el.querySelector(".r68-cap");
+if (on) {
+if (!cap) {
+cap = document.createElement("div");
+cap.className = "r68-cap";
+el.appendChild(cap);
+}
+cap.textContent = r68P.cur ? r68P.cur.name : "";
+}
+else if (cap) {
+cap.remove();
+}
+});
+}
+setInterval(() => {
+if (!r68P.on)
+return;
+const live = [...document.querySelectorAll(".r68-playing")].some(el => el.offsetParent !== null);
+if (!live)
+r68StopTrack();
+else {
+const p = Math.min(1, (r68P.step) / (r68P.total || 1));
+document.querySelectorAll(".r68-playing").forEach(el => el.style.setProperty("--r68p", (p * 100).toFixed(1) + "%"));
+}
+}, 300);
+function r68ToggleTrack(name) {
+if (r68P.on && r68P.style && r68P.style.name === name) {
+r68StopTrack();
+}
+else {
+r68PlayTrack(name);
+}
+r68UpdateTiles();
+}
+function r51RenderRank() {
+const r = r51RenderRank__r68();
+try {
+const el = document.getElementById("r51RankTab");
+if (el && !el._r68) {
+el._r68 = true;
+el.addEventListener("click", e => {
+const t = e.target.closest("[data-music]");
+if (!t)
+return;
+e.stopPropagation();
+e.preventDefault();
+r68ToggleTrack(t.getAttribute("data-music"));
+}, true);
+}
+r68UpdateTiles();
+}
+catch (error) { }
+return r;
+}
+function r68PickerHtml() {
+const st = r68Styles();
+let h = '<div class="r68-pick">' +
+'<button class="r68-tr' + (!r66Prefs.pin ? " on" : "") + '" data-pin=""><div class="r68-art r68-rand"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 7h3c4 0 6 10 10 10h5M3 17h3c1.6 0 2.9-1.5 4-3.4M14 9.4C15 8 16.3 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span>Random</span><em>every track in turn</em></button>';
+st.forEach(s => {
+const open = isMusicStyleUnlocked(s);
+h += '<button class="r68-tr' + (r66Prefs.pin === s.name ? " on" : "") + (open ? "" : " locked") + '" ' + (open ? 'data-pin="' + s.name + '"' : 'disabled') + '><div class="r68-art" data-music="' + s.name + '">' + r51Thumb({ kind: "music", name: s.name, genre: s.genre }) +
+'<i class="r68-play" data-preview="' + s.name + '"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></i></div><span>' + r68Title(s) + '</span><em>' + (open ? r68Title({ name: s.genre }) : "Level " + (s.unlockRank || 1)) + '</em></button>';
+});
+return h + '</div>';
+}
+function r68Bar(label, a, b, fmt) {
+const pa = Math.max(0, Math.min(1, a)), pb = Math.max(0, Math.min(1, b));
+return '<div class="r68-cmp"><span>' + label + '</span><div class="r68-bars"><i class="g" style="width:' + Math.round(pa * 100) + '%"></i><i class="r" style="width:' + Math.round(pb * 100) + '%"></i></div><b>' + fmt(a) + ' <small>/ ' + fmt(b) + '</small></b></div>';
+}
+function r68SoundCheck() {
+let name = "";
+try {
+name = getCurrentMusicStyle().name;
+}
+catch (error) { }
+const R = r68Ref[name], T = R || R68_TARGET, L = r68Live;
+const pc = v => Math.round(v * 100) + "%";
+const match = 1 - (Math.abs(L.inKey - T.inKey) + Math.abs(L.tight - T.tight) + Math.abs(L.low - T.low) + Math.abs(L.mid - T.mid) + Math.abs(L.high - T.high) + Math.min(1, Math.abs(L.busy - T.busy) / 6)) / 3;
+return '<div class="r68-legend"><span><i class="g"></i>Gameplay, as heard</span><span><i class="r"></i>' + (R ? r68Title({ name }) + " played clean" : "Typical well-mixed song") + '</span><b>' + pc(Math.max(0, match)) + ' match</b></div>' +
+r68Bar("In key", L.inKey, T.inKey, pc) +
+r68Bar("Tight rhythm", L.tight, T.tight, pc) +
+r68Bar("Lows", L.low, T.low, pc) + r68Bar("Mids", L.mid, T.mid, pc) + r68Bar("Highs", L.high, T.high, pc) +
+r68Bar("Busyness", L.busy / 10, T.busy / 10, v => (v * 10).toFixed(1) + "/s") +
+'<div class="r66-sub2">What the Conductor is doing about it</div>' +
+'<div class="r68-adj"><span>Kicks ×' + r68Mix.low.toFixed(2) + '</span><span>Notes ×' + r68Mix.mid.toFixed(2) + '</span><span>Hats ×' + r68Mix.high.toFixed(2) + '</span><span>Decorations ×' + r68Mix.deco.toFixed(2) + '</span>' +
+'<span>Following you ' + Math.round(r68Mix.follow * 100) + '%</span><span>Snap window ' + Math.round(r68Mix.snap * 1000) + 'ms</span><span>Lean ' + (r68Follow.off * 1000 >= 0 ? "+" : "") + Math.round(r68Follow.off * 1000) + 'ms</span></div>' +
+(R ? '' : '<div class="r66-note">Play this track from the Level tab (tap its reward tile) to record how it sounds clean. The in-game ear then aims for that.</div>');
+}
+function r66Fill(el) {
+const r = r66Fill__r68(el);
+try {
+const row = el.querySelector(".r66-pinrow");
+if (row) {
+row.className = "r66-pinwrap";
+row.innerHTML = '<div class="r66-sub2">Track</div>' + r68PickerHtml();
+}
+else {
+const w = el.querySelector(".r66-pinwrap");
+if (w)
+w.innerHTML = '<div class="r66-sub2">Track</div>' + r68PickerHtml();
+}
+let card = el.querySelector(".r68-check");
+if (!card) {
+card = document.createElement("div");
+card.className = "r66-card r68-check";
+card.innerHTML = '<div class="r66-h">Sound check · what the mix really sounds like</div><div class="r68-body"></div>';
+const after = el.querySelector(".r66-chips");
+after.parentNode.insertBefore(card, after.nextSibling);
+}
+card.querySelector(".r68-body").innerHTML = r68SoundCheck();
+if (!el._r68) {
+el._r68 = true;
+el.addEventListener("pointerdown", e => {
+const pv = e.target.closest("[data-preview]");
+if (pv) {
+e.preventDefault();
+e.stopPropagation();
+if (running) {
+try {
+showShipToast("Previews play from the menus, not mid-flight");
+}
+catch (error) { }
+return;
+}
+r68ToggleTrack(pv.getAttribute("data-preview"));
+}
+}, true);
+setInterval(() => {
+if (el.isConnected && el.offsetParent !== null) {
+const b = el.querySelector(".r68-body");
+if (b)
+b.innerHTML = r68SoundCheck();
+}
+}, 1000);
+}
+}
+catch (error) { }
+return r;
+}
+(function () {
+const st = document.createElement("style");
+st.textContent =
+".r68-pick{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 6px;margin-bottom:6px;}" +
+".r68-tr{flex:none;width:78px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border-radius:12px;border:1px solid rgba(255,210,90,.25);background:rgba(255,210,90,.04);color:#e8d9a8;cursor:pointer;font:800 10px system-ui,sans-serif;}" +
+".r68-tr em{font:600 8px system-ui,sans-serif;font-style:normal;color:#9f9270;}" +
+".r68-tr.on{border-color:rgba(255,210,90,.9);background:rgba(255,210,90,.16);box-shadow:0 0 12px rgba(255,210,90,.25);}" +
+".r68-tr.locked{opacity:.45;cursor:default;}" +
+".r68-art{position:relative;width:52px;height:40px;border-radius:9px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#0a1226;}" +
+".r68-art svg,.r68-art img{max-width:100%;max-height:100%;}" +
+".r68-rand{color:#ffd25a;}" +
+".r68-play{position:absolute;right:2px;bottom:2px;width:18px;height:18px;border-radius:50%;background:rgba(5,8,22,.85);border:1px solid rgba(255,210,90,.6);color:#ffd25a;display:flex;align-items:center;justify-content:center;}" +
+".r68-playing{position:relative;box-shadow:0 0 0 2px #ffd25a,0 0 16px rgba(255,210,90,.55) !important;animation:r68pulse .9s ease-in-out infinite;}" +
+".r68-playing:after{content:'';position:absolute;left:0;bottom:0;height:3px;width:var(--r68p,0%);background:#ffd25a;border-radius:2px;}" +
+".r68-cap{position:absolute;left:0;right:0;top:0;padding:1px 3px;background:rgba(5,8,22,.8);color:#ffe9a8;font:800 8px system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
+"@keyframes r68pulse{50%{box-shadow:0 0 0 2px #ffd25a,0 0 26px rgba(255,210,90,.8);}}" +
+".r51-tile[data-music]{cursor:pointer;}" +
+".r68-legend{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font:700 9px system-ui,sans-serif;color:#9fb4d6;margin-bottom:6px;}" +
+".r68-legend i{display:inline-block;width:10px;height:4px;border-radius:2px;margin-right:4px;vertical-align:1px;}" +
+".r68-legend b{margin-left:auto;color:#ffe9a8;font-size:11px;}" +
+".r68-legend .g,.r68-bars .g{background:#ff7de0;}.r68-legend .r,.r68-bars .r{background:#7dffb0;}" +
+".r68-cmp{display:grid;grid-template-columns:80px 1fr 78px;gap:8px;align-items:center;font:600 10px system-ui,sans-serif;color:#9fb4d6;padding:2px 0;}" +
+".r68-cmp b{color:#fff;text-align:right;font-size:10px;}.r68-cmp small{color:#7dffb0;font-weight:700;}" +
+".r68-bars{display:flex;flex-direction:column;gap:2px;}.r68-bars i{display:block;height:4px;border-radius:2px;min-width:2px;}" +
+".r68-adj{display:flex;flex-wrap:wrap;gap:4px;}.r68-adj span{padding:2px 7px;border-radius:999px;background:rgba(95,243,255,.08);border:1px solid rgba(95,243,255,.25);color:#bff6ff;font:700 9px system-ui,sans-serif;}";
 document.head.appendChild(st);
 })();
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
@@ -75014,7 +75827,7 @@ function isFieldDensityLow() {
 return (asteroids.length <= 3 ||
 computeSpawnInterval() > .9);
 }
-function playAsteroidDestructionSound(x, y, vx, vy, intensity, size, isChain, special, noteFreq) {
+function playAsteroidDestructionSound__r68(x, y, vx, vy, intensity, size, isChain, special, noteFreq) {
 if (!audioContext)
 return;
 const now = audioContext.currentTime;
@@ -75160,7 +75973,7 @@ playDestructionFlourishNote(scale[flourishIndex], spatial.pan, .07 + i * .09);
 });
 }
 }
-function playAsteroidDeflectionSound(x, y, vx, vy, intensity, size, special) {
+function playAsteroidDeflectionSound__r68(x, y, vx, vy, intensity, size, special) {
 if (!audioContext)
 return;
 const now = audioContext.currentTime;
@@ -78604,7 +79417,7 @@ return (1 +
 (fullStrengthMultiplier - 1) *
 aiModel.soundModulationStrength);
 }
-function computeExpressivePitchMultiplier(intensity, dopplerMultiplier) {
+function computeExpressivePitchMultiplier__r68(intensity, dopplerMultiplier) {
 const intensityTerm = 1 +
 (clamp(intensity, .4, 1.5) - 1) * .008;
 const dopplerTerm = 1 +
