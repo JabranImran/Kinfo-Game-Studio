@@ -54047,15 +54047,29 @@ pulse: { name: "Pulse", sec: [[0, .35, .4, "Intro"], [.08, .75, .75, "Drop"], [.
 lift: { name: "Long lift", sec: [[0, .2, .25, "Intro"], [.06, .25, .55, "Build"], [.3, .6, .6, "Drop"], [.4, .45, .8, "Build"], [.7, 1, 1, "Drop"], [.88, .55, .35, "Outro"]] }
 };
 const R66_SONG_IDS = Object.keys(R66_SONGS);
+const R66_IN = ["Bias", "Level", "Planet ·a", "Planet ·b", "Orbital space", "The Nexus", "Leg progress", "Song intensity", "Pilot skill",
+"Return likelihood", "Difficulty model", "Pace model", "Spawn severity", "Lives", "Combo", "Crowding", "Tempo", "Experience", "Time in session", "Evening", "Morning"];
+const R66_NIN = R66_IN.length;
+const R66_KNOBS = [["g", "Song dynamics", .7, 1.3], ["s", "Asteroid speed", .88, 1.12], ["pz", "Spawn pace", .88, 1.12], ["gen", "Drop generosity", .9, 1.3], ["tempo", "Tempo", .92, 1.08], ["rise", "Rise depth", 0, 1]];
+const R66_NFUN = R66_NIN + R66_KNOBS.length * 2 + 5;
 var r66Brain = (function () {
 let b = null;
 try {
 b = JSON.parse(localStorage.getItem("r66Brain") || "null");
 }
 catch (error) { }
-b = b && b.v === 1 ? b : { v: 1 };
-b.rt = b.rt || { w: [0, 0, 0, 0, 0, 0, 0], var: .36, err: .6, n: 0, muAvg: 6.75 };
-b.hp = b.hp || { w: [1.4, 0, 0, 0, 0, 0, 0], n: 0, pAvg: .8 };
+b = b && (b.v === 1 || b.v === 2) ? b : { v: 2 };
+if (b.v !== 2 || !b.rt || !b.rt.w || b.rt.w.length !== R66_NIN + 3) {
+b.rt = { w: new Array(R66_NIN + 3).fill(0), var: .36, err: .6, n: 0, muAvg: 6.75 };
+b.hp = { w: new Array(R66_NIN + 3).fill(0), n: 0, pAvg: .8 };
+b.hp.w[0] = 1.4;
+b.act = { w: new Array(R66_NIN).fill(0), n: 0 };
+b.fun = { w: new Array(R66_NFUN).fill(0), n: 0, last: null };
+b.fun.w[0] = .55;
+b.v = 2;
+}
+b.act = b.act || { w: new Array(R66_NIN).fill(0), n: 0 };
+b.fun = b.fun || { w: new Array(R66_NFUN).fill(0), n: 0, last: null };
 b.songs = b.songs || {};
 b.fate = b.fate || {};
 b.chance = b.chance || {};
@@ -54066,6 +54080,8 @@ b.nudge = b.nudge || { idle: 28000, sent: 0, followed: 0 };
 b.places = b.places || {};
 b.losses = b.losses || 0;
 b.stats = b.stats || { hits: 0, misses: 0, escapes: 0, events: 0, sessions: 0 };
+b.stats.onBeat = b.stats.onBeat || 0;
+b.firstSeen = b.firstSeen || Date.now();
 return b;
 })();
 var r66Prefs = (function () {
@@ -54093,12 +54109,13 @@ if (!audioContext)
 return null;
 if (!r66Bus) {
 const comp = audioContext.createDynamicsCompressor();
-comp.threshold.value = -20;
-comp.ratio.value = 4;
+comp.threshold.value = -22;
+comp.knee.value = 14;
+comp.ratio.value = 3.5;
 comp.attack.value = .004;
 comp.release.value = .2;
 const g = audioContext.createGain();
-g.gain.value = .9;
+g.gain.value = .75;
 g.connect(comp);
 comp.connect(audioContext.destination);
 r66Bus = g;
@@ -54150,8 +54167,8 @@ osc.frequency.setValueAtTime(o.f, t);
 if (o.f2)
 osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2), t + o.a + o.d);
 const g = ac.createGain();
-g.gain.setValueAtTime(.0001, t);
-g.gain.linearRampToValueAtTime(o.g, t + o.a);
+g.gain.setValueAtTime(0, t);
+g.gain.linearRampToValueAtTime(o.g, t + Math.max(.003, o.a));
 g.gain.exponentialRampToValueAtTime(.0001, t + o.a + o.d);
 let node = osc;
 if (o.lp) {
@@ -54166,30 +54183,43 @@ r66Pan(g, o.pan).connect(out);
 osc.start(t);
 osc.stop(t + o.a + o.d + .05);
 }
+var r66NoiseBuf = null;
 function r66Noise(o) {
-const out = r66Out(), buf = getNoiseBuffer && getNoiseBuffer();
-if (!out || !buf)
+const out = r66Out();
+if (!out)
 return;
 const ac = audioContext;
+if (!r66NoiseBuf) {
+const len = ac.sampleRate * 2;
+r66NoiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+const d = r66NoiseBuf.getChannelData(0);
+let prev = 0;
+for (let i = 0; i < len; i++) {
+const w = Math.random() * 2 - 1;
+prev = prev * .12 + w * .88;
+d[i] = prev * .9;
+}
+}
 const t = Math.max(ac.currentTime, o.t0 || ac.currentTime);
+const a = Math.max(.004, o.a || .004), dur = a + o.d;
 const src = ac.createBufferSource();
-src.buffer = buf;
-src.playbackRate.value = o.rate || 1;
+src.buffer = r66NoiseBuf;
 const f = ac.createBiquadFilter();
 f.type = o.ft || "bandpass";
 f.frequency.setValueAtTime(o.ff || 1500, t);
 if (o.ff2)
-f.frequency.exponentialRampToValueAtTime(o.ff2, t + o.d);
-f.Q.value = o.q || 1;
+f.frequency.exponentialRampToValueAtTime(o.ff2, t + dur);
+f.Q.value = Math.min(1.4, o.q || .8);
 const g = ac.createGain();
-g.gain.setValueAtTime(.0001, t);
-g.gain.linearRampToValueAtTime(o.g, t + (o.a || .003));
-g.gain.exponentialRampToValueAtTime(.0001, t + (o.a || .003) + o.d);
+g.gain.setValueAtTime(0, t);
+g.gain.linearRampToValueAtTime(o.g, t + a);
+g.gain.exponentialRampToValueAtTime(.0001, t + dur);
 src.connect(f);
 f.connect(g);
 r66Pan(g, o.pan).connect(out);
-src.start(t, Math.random() * .3);
-src.stop(t + (o.a || .003) + o.d + .05);
+const room = Math.max(0, 2 - dur - .1);
+src.start(t, Math.random() * room);
+src.stop(t + dur + .03);
 }
 function r66Voice(code, x, y, a, b, h) {
 if (!audioContext || !r66Prefs.sfx || !rhythmAudioEnabled)
@@ -54197,7 +54227,34 @@ return;
 const pan = (x - .5) * 1.6;
 const bright = 1200 + (1 - y) * 4200;
 const id = R66_K[code].id;
-if (id === "hit") {
+if (id === "spawn" || id === "special") {
+const size = Math.max(1, Math.round(b * 3));
+const ac = audioContext, t = ac.currentTime;
+const role = h != null && h >= 0 && h <= 2 ? h : (size >= 3 ? 0 : size === 2 ? 1 : 2);
+const wgt = (size - 1) / 2;
+if (id === "special") {
+r66Tone({ f: r66Note(4 + Math.round((1 - y) * 4), 2), type: "sine", a: .004, d: .22, g: .02, pan });
+r66Noise({ ft: "highpass", ff: 5000, d: .12, g: .008, pan });
+}
+else if (role === 0) {
+r66Tone({ f: 150 - wgt * 35 + (1 - y) * 20, f2: 44, type: "sine", a: .004, d: .18 + wgt * .1, g: .055 + wgt * .025, pan: pan * .35 });
+r66Tone({ f: 900, type: "sine", a: .003, d: .012, g: .008, pan: pan * .35 });
+}
+else if (role === 1) {
+[0, .011, .022].forEach((dt, i) => r66Noise({ t0: t + dt, ft: "bandpass", ff: 1700 - wgt * 400 + (1 - y) * 400, q: .7, d: i < 2 ? .02 : .09 + wgt * .05, g: .02 + wgt * .008, pan }));
+r66Tone({ f: 200 - wgt * 40 + (1 - y) * 30, type: "triangle", a: .003, d: .06, g: .014, pan });
+}
+else {
+r66Noise({ ft: "highpass", ff: 7000 - wgt * 2000 + (1 - y) * 1200, d: .028 + a * .02 + wgt * .02, g: .0095 + wgt * .004, pan });
+}
+}
+else if (id === "hit") {
+if (b < 0) {
+const deg = Math.round((1 - a) * 4) * 2;
+r66Tone({ f: r66Note(deg, 2), type: "sine", a: .003, d: .18, g: .026, pan, lp: bright });
+r66Tone({ f: r66Note(deg + 2, 2), type: "sine", a: .003, d: .14, g: .014, pan, t0: audioContext.currentTime + .03 });
+return;
+}
 const deg = Math.round((1 - b) * 9);
 r66Tone({ f: r66Note(deg, 2), type: "triangle", a: .002, d: .045 + a * .05, g: .032, pan, lp: bright });
 }
@@ -54279,31 +54336,148 @@ function r66T() {
 return r66S ? performance.now() - r66S.t0 - r66S.paused : 0;
 }
 function r66PickSong(mode) {
-if (mode === "planet")
-return "home";
-const st = r66Brain.songs[mode] || (r66Brain.songs[mode] = {});
-let N = 0;
-R66_SONG_IDS.forEach(id => {
-N += (st[id] && st[id].n) || 0;
-});
-let best = null, bv = -1;
-R66_SONG_IDS.forEach(id => {
-const s = st[id] || { n: 0, sum: 0 };
-const v = s.n ? s.sum / s.n + Math.sqrt(1.2 * Math.log(N + 1) / s.n) : 9 + Math.random();
-if (v > bv) {
-bv = v;
-best = id;
-}
-});
-return best;
+return mode === "planet" ? "home" : "classic";
 }
 function r66Start(key) {
 const mode = key.split("|")[0];
 r66S = { key, mode, label: r66Label(key), t0: performance.now(), paused: 0, wall: Date.now(),
-G: [], P: [], pred: [], D: [], song: r66PickSong(mode), sec: -1, secLocal: 0, riser: -1,
-prog: { p: 0, t: 0, rate: 0 }, stat: { hits: 0, misses: 0, escapes: 0, hurt: 0, comboSum: 0, comboN: 0, fit: 0, fitN: 0 },
-lastP: 0, lastNudge: 0, live: new Map() };
-r66S.lastP = 0;
+G: [], P: [], pred: [], want: [], D: [], song: "home", sec: -1, riser: -1,
+prog: { p: 0, t: 0, rate: 0 }, stat: { hits: 0, misses: 0, escapes: 0, hurt: 0, comboSum: 0, comboN: 0, fit: 0, fitN: 0, onBeat: 0, sync: 0, wants: 0 },
+lastP: 0, lastNudge: 0, live: new Map(), streak: 0 };
+r66CtxCache.t = 0;
+r66S.ctx0 = r66Ctx();
+if (mode === "planet") {
+r66S.knob = r66DefaultKnob();
+}
+else {
+const k = r66ChooseKnobs(r66S.ctx0);
+r66S.knob = k.knob;
+r66S.song = k.song;
+r66S.funPred = k.pred;
+r66ReturnCredit();
+}
+}
+var r66CtxCache = { t: 0, x: null };
+function r66Ctx() {
+const now = performance.now();
+if (r66CtxCache.x && now - r66CtxCache.t < 500)
+return r66CtxCache.x;
+const x = new Array(R66_NIN).fill(0);
+x[0] = 1;
+const S = r66S, mode = S ? S.mode : "planet";
+const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+try {
+x[1] = r65K();
+}
+catch (error) { }
+const h = (r66Hash(currentPlanetId || "home") % 360) * Math.PI / 180;
+x[2] = Math.cos(h) * .5;
+x[3] = Math.sin(h) * .5;
+x[4] = mode === "orbital" ? 1 : 0;
+try {
+x[5] = r38.world && r38.world.kind === "nexus" ? 1 : 0;
+}
+catch (error) { }
+x[6] = S && mode === "field" ? r66Progress() : 0;
+x[7] = S && mode !== "planet" && S.song !== "home" ? r66DesireNow().I : .15;
+try {
+x[8] = cl(aiModel.skillEstimate || 0, 0, 1);
+}
+catch (error) { }
+try {
+x[9] = cl(predictRetention(buildRetentionFeatures()), 0, 1);
+}
+catch (error) {
+x[9] = .5;
+}
+try {
+x[10] = cl((aiModel.difficulty - 1) / .5, -1, 1);
+}
+catch (error) { }
+try {
+x[11] = cl((aiModel.pace - 1.25) / .8, -1, 1);
+}
+catch (error) { }
+try {
+x[12] = cl(((spawnOutcomeModel.lastMultiplier || 1) - 1) * 2, -1, 1);
+}
+catch (error) { }
+try {
+x[13] = running ? cl(lives / 3, 0, 1) : 1;
+}
+catch (error) { }
+try {
+x[14] = running ? cl((combo - 1) / 4, 0, 1) : 0;
+}
+catch (error) { }
+try {
+x[15] = running ? Math.min(1, getAsteroidLoad() / 22) : 0;
+}
+catch (error) { }
+x[16] = r66Drum.e ? cl((.25 - r66Drum.e) / .1, -1, 1) : 0;
+x[17] = Math.min(1, Math.log(1 + r66Brain.stats.sessions) / 5);
+x[18] = S ? Math.min(1, r66T() / 180000) : 0;
+const d = new Date(), hr = d.getHours() + d.getMinutes() / 60;
+x[19] = hr >= 18 || hr < 2 ? 1 : 0;
+x[20] = hr >= 5 && hr < 11 ? 1 : 0;
+r66CtxCache = { t: now, x };
+return x;
+}
+function r66DefaultKnob() {
+const k = {};
+R66_KNOBS.forEach(([id, , lo, hi]) => {
+k[id] = id === "rise" ? .6 : (lo + hi) / 2;
+});
+return k;
+}
+function r66FunFeat(ctx, knob, song) {
+const f = ctx.slice();
+R66_KNOBS.forEach(([id, , lo, hi]) => {
+const u = ((knob[id] - lo) / (hi - lo)) * 2 - 1;
+f.push(u, u * u);
+});
+R66_SONG_IDS.forEach(id => f.push(id === song ? 1 : 0));
+return f;
+}
+function r66ChooseKnobs(ctx) {
+const F = r66Brain.fun;
+const prev = F.lastKnob;
+let best = null, bv = -1e9;
+for (let c = 0; c < 40; c++) {
+const knob = {};
+R66_KNOBS.forEach(([id, , lo, hi]) => {
+const v = prev && c < 20 ? prev[id] + (Math.random() - .5) * (hi - lo) * .35 : lo + Math.random() * (hi - lo);
+knob[id] = Math.max(lo, Math.min(hi, v));
+});
+const song = prev && c < 10 && prev.song ? prev.song : R66_SONG_IDS[Math.floor(Math.random() * R66_SONG_IDS.length)];
+const pred = r66Dot(F.w, r66FunFeat(ctx, knob, song));
+const v = pred + (Math.random() - .5) * .22 / Math.sqrt(1 + F.n / 6);
+if (v > bv) {
+bv = v;
+best = { knob, song, pred };
+}
+}
+best.knob.song = best.song;
+return best;
+}
+function r66LearnFun(feat, y, lr) {
+const F = r66Brain.fun;
+const err = y - r66Dot(F.w, feat);
+let nn = 0;
+feat.forEach(v => {
+nn += v * v;
+});
+const step = (lr || .5) * err / Math.max(1, nn);
+for (let i = 0; i < feat.length; i++)
+F.w[i] += step * feat[i];
+return err;
+}
+function r66ReturnCredit() {
+const F = r66Brain.fun;
+if (F.last && !F.last.credited && Date.now() - F.last.at < 10 * 60000) {
+F.last.credited = true;
+r66LearnFun(F.last.feat, Math.min(1.2, F.last.y + .25), .25);
+}
 }
 function r66End() {
 const S = r66S;
@@ -54316,13 +54490,22 @@ const hr = st.hits / Math.max(1, st.hits + st.escapes);
 const acc = st.hits / Math.max(1, st.hits + st.misses);
 const comboAvg = st.comboN ? st.comboSum / st.comboN : 1;
 const fit = st.fitN ? 1 - st.fit / st.fitN : .5;
-const fun = .3 * (1 - Math.min(1, Math.abs(hr - .82) * 2.5)) + .18 * acc + .17 * Math.min(1, (comboAvg - 1) / 2) +
-.15 * Math.max(0, 1 - st.hurt * .4) + .1 * Math.min(1, dur / 40000) + .1 * fit;
+const groove = st.hits ? Math.min(1, st.onBeat / st.hits * 2.2) : 0;
+const fun = .27 * (1 - Math.min(1, Math.abs(hr - .82) * 2.5)) + .15 * acc + .15 * Math.min(1, (comboAvg - 1) / 2) +
+.13 * Math.max(0, 1 - st.hurt * .4) + .1 * Math.min(1, dur / 40000) + .1 * fit + .1 * groove;
 S.fun = Math.round(fun * 100) / 100;
 const songs = r66Brain.songs[S.mode] || (r66Brain.songs[S.mode] = {});
 const s = songs[S.song] || (songs[S.song] = { n: 0, sum: 0 });
 s.n++;
 s.sum += fun;
+const F = r66Brain.fun;
+const feat = r66FunFeat(S.ctx0, S.knob, S.song);
+r66LearnFun(feat, fun, .5);
+F.n++;
+F.mean = F.mean == null ? fun : F.mean * .85 + fun * .15;
+if (fun >= F.mean - .02 || !F.lastKnob)
+F.lastKnob = Object.assign({}, S.knob, { song: S.song });
+F.last = { feat, y: fun, at: Date.now(), credited: false };
 }
 r66Brain.stats.sessions++;
 if (S.G.length + S.P.length >= 6)
@@ -54334,7 +54517,7 @@ try {
 const tapes = JSON.parse(localStorage.getItem("r66Tapes") || "[]");
 const cap = a => a.slice(-2400);
 tapes.push({ label: S.label, mode: S.mode, song: S.song, dur: Math.round(dur), wall: S.wall, fun: S.fun,
-G: cap(S.G), P: cap(S.P), pred: cap(S.pred), D: S.D.slice(-1600) });
+G: cap(S.G), P: cap(S.P), pred: cap(S.pred), want: cap(S.want || []), D: S.D.slice(-1600) });
 while (tapes.length > 8)
 tapes.shift();
 let txt = JSON.stringify(tapes);
@@ -54386,17 +54569,7 @@ cap = getAsteroidSpeedCap() || 600;
 catch (error) { }
 const sp = Math.hypot(a.vx || 0, a.vy || 0);
 const d = Math.hypot(a.x - W / 2, a.y - H / 2) / Math.max(1, Math.hypot(W, H) / 2);
-let load = 0;
-try {
-load = Math.min(1, getAsteroidLoad() / 30);
-}
-catch (error) { }
-let k = 0;
-try {
-k = r65K();
-}
-catch (error) { }
-return [1, (a.size || 1) / 3, Math.min(1.5, sp / cap), Math.min(1.4, d), load, k, r66DesireNow().I];
+return r66Ctx().concat([(a.size || 1) / 3, Math.min(1.5, sp / cap), Math.min(1.4, d)]);
 }
 function r66Dot(w, f) {
 let s = 0;
@@ -54434,6 +54607,10 @@ return 0;
 r66S.live.delete(a);
 const rt = Math.max(80, tNow - L.t);
 L.rec[3] = Math.round(tNow);
+if (L.want && Math.abs(tNow - L.want[0]) <= L.want[1] * 1.6) {
+L.want[3] = Math.round(tNow);
+r66S.stat.sync++;
+}
 const R = r66Brain.rt;
 const res = Math.log(rt) - L.mu;
 const lr = .025;
@@ -54492,6 +54669,15 @@ r66S.pendingPred = null;
 }
 r66S.lastCat = id;
 r66S.lastCatT = t;
+if (prev) {
+const A = r66Brain.act, x = r66Ctx();
+const y = Math.log(Math.max(300, Math.min(60000, t - (r66S.prevCatT || t))));
+const e = y - (8.2 + r66Dot(A.w, x));
+for (let i = 0; i < x.length; i++)
+A.w[i] += .02 * e * x[i];
+A.n++;
+}
+r66S.prevCatT = t;
 const M = r66Brain.markov[id] || {};
 let tot = 0, best = 0;
 for (const k in M) {
@@ -54499,7 +54685,9 @@ tot += M[k];
 best = Math.max(best, M[k]);
 }
 const p = tot ? best / tot : .3;
-const rec = [Math.round(t + r66Brain.gap), Math.round(r66Brain.gap * .6), Math.round(p * 100), -1];
+const A = r66Brain.act;
+const gap = A.n > 12 ? Math.exp(8.2 + r66Dot(A.w, r66Ctx())) : r66Brain.gap;
+const rec = [Math.round(t + gap), Math.round(gap * .6), Math.round(p * 100), -1];
 r66S.pred.push(rec);
 r66S.pendingPred = rec;
 }
@@ -54529,7 +54717,10 @@ return { I: s[1] + (s[2] - s[1]) * local, sec: i, label: s[3], local, next: sec[
 function r66DesireNow() {
 if (!r66S || r66S.mode === "planet")
 return { I: .18, sec: 0, label: "Home", local: 0 };
-return r66SongAt(r66S.song, r66Progress());
+const d = r66SongAt(r66S.song, r66Progress());
+const g = (r66S.knob && r66S.knob.g) || 1;
+d.I = Math.max(.05, Math.min(1, .5 + (d.I - .5) * g));
+return d;
 }
 function r66Achieved() {
 let load = 0;
@@ -54555,9 +54746,10 @@ if (H < .6)
 f *= 1.18;
 else if (H > .92 && d.I > .6)
 f *= .92;
+f /= (r66S.knob && r66S.knob.pz) || 1;
 const warm = Math.min(1, r66T() / 4000);
 f = 1 + (f - 1) * warm;
-return Math.max(orbital ? .8 : .6, Math.min(orbital ? 1.25 : 1.5, f));
+return Math.max(orbital ? .8 : .58, Math.min(orbital ? 1.25 : 1.55, f));
 }
 function computeRhythmAwareSpawnInterval() {
 const v = computeRhythmAwareSpawnInterval__r66() * r66IntervalMult(false);
@@ -54570,19 +54762,38 @@ r66Last.interval = v;
 return v;
 }
 var r66Q = { inUpdate: false, flushing: false, list: [] };
-function r66GridWait() {
+var r66Slot = null;
+function r66GridSlot() {
 if (!audioContext || !r66Drum.on || !r66Drum.e)
-return 0;
-let w = r66Drum.next - audioContext.currentTime;
-while (w < 0)
-w += r66Drum.e;
-return w;
+return null;
+const e = r66Drum.e, B = e * 2, iv = r66Last.interval || 1;
+const res = iv >= B * 1.6 ? 4 : iv >= B * .8 ? 2 : 1;
+let w = r66Drum.next - audioContext.currentTime, st = r66Drum.step;
+while (w < 0) {
+w += e;
+st++;
+}
+let k = 0;
+while ((st + k) % res !== 0)
+k++;
+const pnow = performance.now();
+for (let tries = 0; tries < 6; tries++) {
+const at = pnow + (w + k * e) * 1000;
+if (!r66Q.list.some(q => Math.abs(q.at - at) < e * 500))
+break;
+k += res;
+}
+return { w: w + k * e, step: (st + k) % 32 };
+}
+function r66GridWait() {
+const g = r66GridSlot();
+return g ? g.w : 0;
 }
 function spawnAsteroid() {
 if (r66Q.inUpdate && !r66Q.flushing && worldState === "field" && r66Prefs.song) {
-const w = r66GridWait();
-if (w > .012 && w < .4) {
-r66Q.list.push(performance.now() + w * 1000);
+const g = r66GridSlot();
+if (g && g.w > .012 && g.w < 1.1) {
+r66Q.list.push({ at: performance.now() + g.w * 1000, step: g.step });
 return;
 }
 }
@@ -54605,9 +54816,16 @@ const now = performance.now();
 r66Q.flushing = true;
 try {
 for (let i = r66Q.list.length - 1; i >= 0; i--) {
-if (r66Q.list[i] <= now) {
+const q = r66Q.list[i];
+if (q.at <= now) {
 r66Q.list.splice(i, 1);
+r66Slot = q.step;
+try {
 spawnAsteroid__r66();
+}
+finally {
+r66Slot = null;
+}
 }
 }
 }
@@ -54625,11 +54843,20 @@ const mix = computeSizeMix();
 const d = r66DesireNow();
 const want = { 1: 1, 2: 1, 3: 1 };
 if (d.label === "Drop")
-want[1] = 1.5;
+want[1] *= 1.3;
 else if (d.label === "Build")
-want[3] = 1.35;
+want[d.local > .4 ? 1 : 3] *= 1.3;
 else if (d.label === "Breakdown")
-want[2] = 1.3;
+want[2] *= 1.25;
+if (r66Slot != null) {
+const s = r66Slot % 8;
+if (s === 0 || s === 4)
+want[3] *= 1.8;
+else if (s === 2 || s === 6)
+want[2] *= 1.6;
+else
+want[1] *= 1.6;
+}
 const opts = [{ id: "1", w: mix.size1, want: want[1] }, { id: "2", w: mix.size2, want: want[2] }, { id: "3", w: wave >= 4 ? mix.size3 : 0, want: want[3] }];
 const pick = r66Fate("field.size", opts, { quiet: true, window: 8000 });
 return Number(pick.id);
@@ -54643,7 +54870,8 @@ function r66DropTilt() {
 if (!r66S || r66S.mode === "planet")
 return 1;
 const d = r66DesireNow();
-return d.label === "Breakdown" ? 1.3 : d.label === "Drop" ? 1.1 : 1;
+const gen = (r66S.knob && r66S.knob.gen) || 1;
+return gen * (d.label === "Breakdown" ? 1.3 : d.label === "Drop" ? 1.1 : 1);
 }
 function computeCoinDropRate() {
 return Math.min(.95, computeCoinDropRate__r66() * r66DropTilt());
@@ -54678,40 +54906,51 @@ S.riser = d.sec;
 r66Riser();
 }
 }
-function r66Riser() {
-if (!audioContext || !r66Prefs.song || !rhythmAudioEnabled)
-return;
-const len = Math.max(1.2, (r66Drum.e || .25) * 8);
-r66Noise({ ft: "bandpass", ff: 400, ff2: 6000, q: 2.5, a: len * .85, d: len * .2, g: .035, pan: 0 });
-}
+function r66Riser() { }
 function r66DropHit() {
 if (!r66Prefs.song)
 return;
+const burst = slot => {
+if (!running || paused || gameOver || worldState !== "field")
+return null;
+r66Q.flushing = true;
+r66Slot = slot;
+try {
+const n = asteroids.length;
+spawnAsteroid__r66();
+return asteroids.length > n ? asteroids[asteroids.length - 1] : null;
+}
+finally {
+r66Q.flushing = false;
+r66Slot = null;
+}
+};
 const go = () => {
 if (!running || paused || gameOver || (worldState !== "field" && worldState !== "orbital"))
 return;
-if (audioContext && rhythmAudioEnabled) {
-r66Tone({ f: 110, f2: 38, type: "sine", a: .004, d: .55, g: .12, pan: 0 });
-r66Noise({ ft: "lowpass", ff: 2400, ff2: 300, d: .4, g: .06, pan: 0 });
-}
 let load = 0;
 try {
 load = getAsteroidLoad();
 }
 catch (error) { }
-if (worldState === "field" && load < 14) {
-r66Q.flushing = true;
+if (worldState !== "field" || load >= 16)
+return;
+const a = burst(0);
+if (a) {
 try {
-spawnAsteroid__r66();
-setTimeout(() => {
-if (running && !paused && !gameOver && worldState === "field")
-spawnAsteroid__r66();
-}, (r66Drum.e || .25) * 1000);
+shockwaves.push(new Shockwave(a.x, a.y, Math.min(W, H) * .32));
 }
-finally {
-r66Q.flushing = false;
+catch (error) { }
+if (audioContext && rhythmAudioEnabled && r66Prefs.sfx) {
+const pan = (a.x / Math.max(1, W) - .5) * .6;
+r66Tone({ f: 96, f2: 36, type: "sine", a: .004, d: .6, g: .085, pan });
+r66Noise({ ft: "lowpass", ff: 1800, ff2: 220, d: .42, g: .03, pan });
 }
+r66Emit("section", a.x, a.y, 1, 1, { silent: true });
 }
+const e = (r66Drum.e || .25) * 1000;
+setTimeout(() => burst(1), e);
+setTimeout(() => burst(3), e * 3);
 };
 const w = r66BarWait();
 if (w > 0 && w < 2.5)
@@ -54727,11 +54966,13 @@ const stepsToBar = (8 - r66Drum.step % 8) % 8;
 return Math.max(0, r66Drum.next - audioContext.currentTime) + stepsToBar * r66Drum.e;
 }
 function r66DrumTick() {
-const live = audioContext && r66Prefs.song && rhythmAudioEnabled && running && !paused && !gameOver &&
+const live = audioContext && r66Prefs.song && running && !paused && !gameOver &&
 (worldState === "field" || worldState === "orbital") && !coPilotSessionShipKey;
 if (!live) {
 r66Drum.on = false;
 r66Drum.next = 0;
+r66Rise.on = false;
+r66Rise.amt = 0;
 return;
 }
 const ac = audioContext;
@@ -54741,6 +54982,7 @@ const sty = getCurrentMusicStyle();
 B = Math.max(.32, Math.min(.75, (sty.genre === "ambient" ? musicState.beatInterval : sty.baseBeatInterval) || .45));
 }
 catch (error) { }
+B /= (r66S && r66S.knob && r66S.knob.tempo) || 1;
 const e = B / 2;
 r66Drum.e = e;
 if (!r66Drum.next || r66Drum.next < ac.currentTime - .25) {
@@ -54748,63 +54990,115 @@ r66Drum.next = ac.currentTime + .06;
 r66Drum.step = 0;
 }
 r66Drum.on = true;
-while (r66Drum.next < ac.currentTime + .22) {
-r66DrumStep(r66Drum.step, r66Drum.next, e);
+while (r66Drum.next < ac.currentTime + .05) {
 r66Drum.next += e;
 r66Drum.step = (r66Drum.step + 1) % 32;
 }
+r66RiseTick();
 }
-function r66DrumStep(step, t, e) {
+var r66Rise = { on: false, phi0: 0, t0: 0, next: [0, 0, 0, 0], amt: 0 };
+function r66RiseTick() {
+const S = r66S;
+if (!S || S.mode === "planet")
+return;
 const d = r66DesireNow();
-const I = d.I, s = step % 8, amb = (() => {
+const want = d.label === "Build" && d.next === "Drop" && d.local > .4 ? Math.min(1, (d.local - .4) / .3) : 0;
+const depth = (S.knob && S.knob.rise != null) ? S.knob.rise : .6;
+r66Rise.amt += (want * (.35 + .65 * depth) - r66Rise.amt) * .06;
+const ac = audioContext, now = ac.currentTime;
+if (r66Rise.amt < .02) {
+r66Rise.on = false;
+return;
+}
+const B = r66Drum.e * 2, cyc = B * 8;
+if (!r66Rise.on) {
+r66Rise.on = true;
+r66Rise.phi0 = 0;
+r66Rise.t0 = now;
+r66Rise.next = [now + .05, now + .05, now + .05, now + .05];
+}
+let phiNow = r66Rise.phi0 + (now - r66Rise.t0) / cyc;
+if (phiNow >= 1) {
+r66Rise.phi0 -= 1;
+r66Rise.next = [now + .04, r66Rise.next[0], r66Rise.next[1], r66Rise.next[2]];
+phiNow -= 1;
+}
+const pref = [3, 3, 2, 1];
+for (let j = 0; j < 4; j++) {
+let guard = 0;
+while (r66Rise.next[j] < now + .12 && guard++ < 8) {
+const tt = Math.max(now, r66Rise.next[j]);
+const phi = r66Rise.phi0 + (tt - r66Rise.t0) / cyc;
+const z = j - 1.5 + phi;
+const w = Math.exp(-z * z / .7) * r66Rise.amt;
+const rate = (1 / B) * Math.pow(2, phi) * Math.pow(2, j - 1.5);
+r66Rise.next[j] = tt + 1 / rate;
+if (w < .05)
+continue;
+const pool = asteroids.filter(a => a.x > 0 && a.x < W && a.y > 0 && a.y < H);
+if (!pool.length)
+continue;
+const pick = pool.filter(a => (a.size || 1) === pref[j]);
+const a = (pick.length ? pick : pool)[Math.floor(Math.random() * (pick.length || pool.length))];
+a.r66Pulse = performance.now() + (tt - now) * 1000;
+a.r66PulseW = w;
+if (rhythmAudioEnabled && r66Prefs.sfx) {
+const f = 330 * Math.pow(2, z);
+r66Tone({ t0: tt, f, type: "sine", a: .003, d: .06, g: .032 * w, pan: (a.x / Math.max(1, W) - .5) * 1.2 });
+}
+}
+}
+}
+function r66SnapT(t) {
+if (!r66Drum.on || !r66Drum.e || !audioContext)
+return t;
+const now = r66T(), e = r66Drum.e * 1000;
+const g0 = now + (r66Drum.next - audioContext.currentTime) * 1000;
+return g0 + Math.round((t - g0) / e) * e;
+}
+function r66Want(a) {
+const S = r66S;
+if (!S || S.mode === "planet" || !a)
+return;
+const L = S.live.get(a);
+const mu = L ? L.mu : r66Brain.rt.muAvg;
+const d = r66DesireNow();
+const fac = d.label === "Drop" ? .8 : d.label === "Breakdown" ? 1.25 : 1;
+const target = r66SnapT(r66T() + Math.exp(mu) * fac);
+const e = (r66Drum.e || .25) * 1000;
+const rec = [Math.round(target), Math.round(e * .5), Math.round((.35 + .65 * d.I) * 100), -1];
+S.want.push(rec);
+S.stat.wants++;
+if (S.want.length > 4000)
+S.want.splice(0, 800);
+if (L)
+L.want = rec;
+}
+function r66OnBeatCheck(a, sp) {
+const S = r66S;
+if (!S || !r66Drum.on || !r66Drum.e || !audioContext)
+return;
+const e = r66Drum.e, cur = audioContext.currentTime;
+let toBeat = (r66Drum.step % 2 === 0 ? r66Drum.next : r66Drum.next + e) - cur;
+toBeat = ((toBeat % (2 * e)) + 2 * e) % (2 * e);
+const off = Math.min(toBeat, 2 * e - toBeat);
+if (off < .06) {
+S.stat.onBeat++;
+r66Brain.stats.onBeat++;
+S.streak++;
 try {
-return getCurrentMusicStyle().genre === "ambient";
+r66Voice(R66_CODE.hit, a.x / Math.max(1, W), a.y / Math.max(1, H), sp, -1);
 }
-catch (error) {
-return false;
+catch (error) { }
+if (S.streak === 4 || (S.streak > 4 && S.streak % 8 === 0)) {
+try {
+floatingText(S.streak >= 8 ? "IN THE GROOVE" : "ON THE BEAT", a.x, a.y - 28, "#7dffb0");
 }
-})();
-const G = (amb ? .55 : 1) * (.45 + .55 * I);
-const kick = gg => r66Tone({ t0: t, f: 125, f2: 42, type: "sine", a: .003, d: .2, g: .1 * gg, pan: 0 });
-const hat = gg => r66Noise({ t0: t, ft: "highpass", ff: 7000, d: .03, g: .018 * gg, pan: .15 });
-const clap = gg => r66Noise({ t0: t, ft: "bandpass", ff: 1500, q: 1.2, d: .09, g: .04 * gg, pan: -.05 });
-const sub = gg => r66Tone({ t0: t, f: r66Note(0, -1), type: "sine", a: .01, d: e * 3.5, g: .05 * gg, pan: 0 });
-const L = d.label;
-if (L === "Intro") {
-if (s % 2 === 1 && I > .22)
-hat(G * .7);
-if (s === 0 && step % 16 === 0)
-kick(G * .6);
+catch (error) { }
 }
-else if (L === "Build") {
-if (s === 0 || s === 4)
-kick(G);
-if (s % 2 === 1)
-hat(G);
-if (d.next === "Drop" && d.local > .8)
-r66Noise({ t0: t, ft: "bandpass", ff: 1800 + d.local * 1500, q: 1, d: .05, g: .03 * G * (d.local - .6) * 2.5, pan: 0 });
 }
-else if (L === "Drop") {
-if (s % 2 === 0)
-kick(G);
-if (s === 2 || s === 6)
-clap(G);
-if (s % 2 === 1)
-hat(G * 1.1);
-if (s === 0)
-sub(G);
-}
-else if (L === "Breakdown") {
-if (s % 2 === 1)
-hat(G * .5);
-if (s === 0 && step % 16 === 0)
-kick(G * .5);
-}
-else if (L === "Outro") {
-if (s === 0)
-kick(G * .7);
-if (s % 4 === 3)
-hat(G * .6);
+else {
+S.streak = 0;
 }
 }
 var r66Pending = [];
@@ -55023,7 +55317,9 @@ cap = getAsteroidSpeedCap() || 600;
 }
 catch (error) { }
 const sp = Math.hypot(asteroid.vx || 0, asteroid.vy || 0);
-r66Emit(asteroid.special ? "special" : "spawn", asteroid.x, asteroid.y, sp / cap, (asteroid.size || 1) / 3, { silent: true });
+const role = r66Slot == null ? null : (r66Slot % 4 === 0 ? 0 : r66Slot % 2 === 0 ? 1 : 2);
+r66Emit(asteroid.special ? "special" : "spawn", asteroid.x, asteroid.y, sp / cap, (asteroid.size || 1) / 3, { silent: !r66Prefs.song, h: role });
+r66Want(asteroid);
 r66Track(asteroid);
 }
 catch (error) { }
@@ -55050,6 +55346,7 @@ const quick = rt ? Math.max(0, Math.min(1, (rt - 250) / 2200)) : .5;
 r66Emit("hit", a.x, a.y, sp, quick);
 r66S.stat.hits++;
 r66Brain.stats.hits++;
+r66OnBeatCheck(a, sp);
 }
 else {
 r66Emit("crack", a.x, a.y, sp, .5);
@@ -55324,18 +55621,54 @@ r66S = null;
 }
 catch (error) { }
 });
+function draw() {
+const r = draw__r66();
+try {
+if ((worldState === "field" || worldState === "orbital") && asteroids.length) {
+const now = performance.now();
+ctx.save();
+for (const a of asteroids) {
+if (!a.r66Pulse)
+continue;
+const age = (now - a.r66Pulse) / 220;
+if (age < 0 || age > 1)
+continue;
+const R = (a.radius || 20) * (1.05 + .55 * age);
+ctx.globalAlpha = Math.min(1, (a.r66PulseW || .5) * 1.4) * (1 - age);
+ctx.strokeStyle = a.color || "#9ff";
+ctx.lineWidth = 2.5 * (1 - age) + .5;
+ctx.beginPath();
+ctx.arc(a.x, a.y, R, 0, Math.PI * 2);
+ctx.stroke();
+}
+ctx.restore();
+}
+}
+catch (error) { }
+return r;
+}
+function getPredictiveDifficultyMultiplier() {
+const m = getPredictiveDifficultyMultiplier__r66();
+try {
+if (r66S && r66S.mode !== "planet" && r66S.knob)
+return m * r66S.knob.s;
+}
+catch (error) { }
+return m;
+}
 function r66Future(horizon) {
 const S = r66S, out = { G: [], pred: [], D: [] };
 if (!S || S.mode === "planet")
 return out;
 const now = r66T(), pnow = performance.now();
+const p0x = r66Progress(), rate0 = S.prog.rate || 0;
 const quant = t => {
 if (!r66Drum.on || !r66Drum.e || !audioContext)
 return t;
 const g0 = now + (r66Drum.next - audioContext.currentTime) * 1000, e = r66Drum.e * 1000;
 return t <= g0 ? g0 : g0 + Math.ceil((t - g0) / e) * e;
 };
-r66Q.list.forEach(at => out.G.push([Math.round(now + (at - pnow)), R66_CODE.spawn, 500, 500, 40, 40]));
+r66Q.list.forEach(q => out.G.push([Math.round(now + (q.at - pnow)), R66_CODE.spawn, 500, 500, 40, Math.round(([3, 1, 2, 1, 3, 1, 2, 1][q.step % 8] / 3) * 100)]));
 if (running && !gameOver) {
 let t = now + Math.max(0, typeof spawnTimer === "number" && isFinite(spawnTimer) ? spawnTimer : 1) * 1000;
 const step = Math.max(250, (r66Last.interval || 1) * 1000);
@@ -55347,7 +55680,15 @@ t += step;
 }
 const R = r66Brain.rt;
 const mu = R.muAvg, sd = Math.exp(mu) * (Math.exp(Math.sqrt(R.var)) - 1);
-out.G.forEach(g => out.pred.push([Math.round(g[0] + Math.exp(mu)), Math.round(sd), Math.round(r66Brain.hp.pAvg * 100), -1]));
+out.want = [];
+const e = (r66Drum.e || .25) * 1000;
+out.G.forEach(g => {
+out.pred.push([Math.round(g[0] + Math.exp(mu)), Math.round(sd), Math.round(r66Brain.hp.pAvg * 100), -1]);
+const p = S.mode === "field" ? Math.min(1, p0x + rate0 * (g[0] - now)) : ((g[0] / 110000) % 1);
+const dd = r66SongAt(S.song, p);
+const fac = dd.label === "Drop" ? .8 : dd.label === "Breakdown" ? 1.25 : 1;
+out.want.push([Math.round(r66SnapT(g[0] + Math.exp(mu) * fac)), Math.round(e * .5), Math.round((.35 + .65 * dd.I) * 100), -1]);
+});
 const p0 = r66Progress(), rate = S.prog.rate || 0;
 for (let t = now; t <= now + horizon; t += 300) {
 let p = S.mode === "field" ? Math.min(1, p0 + rate * (t - now)) : ((t / 110000) % 1);
@@ -55360,7 +55701,7 @@ const R66_LANES = [
 { key: "G", label: "GAME", sub: "what the game does · past & planned", col: "#5ff3ff" },
 { key: "P", label: "YOU", sub: "everything you do", col: "#ff7de0" },
 { key: "pred", label: "PREDICTED YOU", sub: "what the AI expects", col: "#b98cff" },
-{ key: "D", label: "DESIRED SONG", sub: "the shape the game is aiming for", col: "#7dffb0" }
+{ key: "D", label: "DESIRED YOU", sub: "what the game wants you to add to the song", col: "#7dffb0" }
 ];
 var r66View = { zoom: "live", tape: null, raf: 0 };
 function r66IconSvg() {
@@ -55372,9 +55713,10 @@ return '<div class="r66">' +
 '<div class="r66-now" id="r66Now"></div>' +
 '<div class="r66-cvwrap"><canvas class="r66-cv" id="r66Cv"></canvas></div>' +
 '<div class="r66-ctl"><button data-z="live">Live</button><button data-z="all">Whole session</button><span></span>' +
-'<button data-t="sfx">Event sounds</button><button data-t="song">Song layer</button></div>' +
+'<button data-t="sfx">Sounds</button><button data-t="song">Rhythm</button></div>' +
 '<div class="r66-legend" id="r66Legend"></div>' +
 '<div class="r66-chips" id="r66Chips"></div>' +
+'<div class="r66-card"><div class="r66-h">One brain · what it sees and what it turns</div><div id="r66BrainCard"></div></div>' +
 '<div class="r66-card"><div class="r66-h">What it has learned about you</div><div id="r66Learn"></div></div>' +
 '<div class="r66-card"><div class="r66-h">Tapes · tap one to replay its waveforms</div><div class="r66-tapes" id="r66Tapes"></div></div>' +
 '<div class="r66-card"><div class="r66-h">Fair dice · how the AI is tilting chance</div><div id="r66Fate"></div>' +
@@ -55470,7 +55812,8 @@ el.querySelector("#r66Chips").innerHTML =
 '<span class="r66-chip"><b>' + acc + '%</b> prediction accuracy</span>' +
 '<span class="r66-chip"><b>±' + spread + 'ms</b> spread</span>' +
 '<span class="r66-chip"><b>' + st.events.toLocaleString() + '</b> of your notes heard</span>' +
-'<span class="r66-chip"><b>' + st.sessions + '</b> sessions</span>';
+'<span class="r66-chip"><b>' + st.sessions + '</b> sessions</span>' +
+(st.hits ? '<span class="r66-chip"><b>' + Math.round(st.onBeat / st.hits * 100) + '%</b> of hits on the beat</span>' : '');
 const learn = [];
 learn.push(["Typical reaction", Math.round(Math.exp(R.muAvg)) + " ms" + (R.n < 20 ? " (still learning)" : "")]);
 learn.push(["Rocks you catch", Math.round(Hh.pAvg * 100) + "%" + (Hh.n < 20 ? " (still learning)" : "")]);
@@ -55497,6 +55840,20 @@ learn.push(["Song shape you enjoy most", R66_SONGS[best].name + " · fun " + Mat
 const N = r66Brain.nudge;
 learn.push(["Patience before a nudge", Math.round(N.idle / 1000) + "s" + (N.sent ? " · " + N.followed + "/" + N.sent + " followed" : "")]);
 el.querySelector("#r66Learn").innerHTML = learn.map(r => '<div class="r66-row"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join("");
+const Sx = r66S, Fw = r66Brain.fun.w;
+let bh = '';
+if (Sx && Sx.mode !== "planet")
+bh += '<div class="r66-row"><span>Fun it expects from this flight</span><b>' + Math.round(Math.max(0, Math.min(1, Sx.funPred || 0)) * 100) + '%</b></div>';
+bh += '<div class="r66-sub2">Turning now</div><div class="r66-knobs">' + R66_KNOBS.map(([id, label, lo, hi]) => {
+const v = Sx && Sx.knob ? Sx.knob[id] : (lo + hi) / 2;
+const u = (v - lo) / (hi - lo);
+return '<div class="r66-knob"><span>' + label + '</span><i><b style="left:' + Math.round(u * 100) + '%"></b></i><em>' + (id === "rise" ? Math.round(v * 100) + "%" : "×" + v.toFixed(2)) + '</em></div>';
+}).join("") + '<div class="r66-knob"><span>Song shape</span><em class="wide">' + ((R66_SONGS[Sx && Sx.song] || {}).name || "Home ambience") + '</em></div></div>';
+const infl = R66_IN.map((n, i) => [n, Fw[i] || 0]).slice(1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 8);
+const mx = Math.max(.02, ...infl.map(r => Math.abs(r[1])));
+bh += '<div class="r66-sub2">What it has found moves your fun' + (r66Brain.fun.n < 4 ? ' · still listening' : '') + '</div>' +
+infl.map(([n, v]) => '<div class="r66-infl"><span>' + n + '</span><i><b class="' + (v >= 0 ? "up" : "dn") + '" style="width:' + Math.round(Math.abs(v) / mx * 50) + '%"></b></i></div>').join("");
+el.querySelector("#r66BrainCard").innerHTML = bh;
 const tapes = r66Tapes();
 el.querySelector("#r66Tapes").innerHTML = tapes.length ? tapes.map((t, i) => '<button data-tape="' + i + '" class="' + (r66View.tape && r66View.tape.wall === t.wall ? "on" : "") + '">' +
 '<b>' + t.label + '</b><small>' + Math.round(t.dur / 1000) + 's · ' + (t.G.length + t.P.length) + ' notes' + (t.fun != null ? ' · fun ' + Math.round(t.fun * 100) + '%' : '') + '</small></button>').join("") :
@@ -55550,7 +55907,7 @@ const S = T || r66S;
 if (!S)
 return;
 const now = T ? T.dur : r66T();
-const fut = T ? { G: [], pred: [], D: [] } : r66Future(12000);
+const fut = T ? { G: [], pred: [], D: [], want: [] } : r66Future(12000);
 let t0, t1;
 if (r66View.zoom === "live" && !T) {
 t0 = now - 30000;
@@ -55585,7 +55942,7 @@ else if (L.key === "pred") {
 r66Bumps(c, S.pred || [], X, t0, t1, y0, laneH, w, now, T ? null : fut.pred);
 }
 else {
-r66Desire(c, S.D || [], fut.D, X, t0, t1, y0, laneH, S.song, w);
+r66Desire(c, S, fut, X, t0, t1, y0, laneH, w);
 }
 c.font = "800 9px system-ui,sans-serif";
 c.fillStyle = L.col;
@@ -55691,49 +56048,102 @@ c.lineTo(x, base - H0 * .55);
 c.stroke();
 });
 }
-function r66Desire(c, D, F, X, t0, t1, y0, laneH, songId, w) {
+function r66Desire(c, S, fut, X, t0, t1, y0, laneH, w) {
 const base = y0 + laneH - 6, H0 = laneH - 20;
-const all = D.concat(F || []);
-if (!all.length)
+const D = S.D || [], want = S.want || [];
+const futWant = (fut && fut.want) || [];
+if (want.length || futWant.length) {
+const draw = (arr, alpha, dash) => {
+const amp = new Float32Array(Math.ceil(w) + 1);
+arr.forEach(p => {
+const sd = Math.max(40, p[1]);
+if (p[0] + sd * 3 < t0 || p[0] - sd * 3 > t1)
 return;
-const g = c.createLinearGradient(0, base - H0, 0, base);
-g.addColorStop(0, "rgba(125,255,176,.55)");
-g.addColorStop(1, "rgba(125,255,176,.05)");
+const a = Math.max(0, Math.floor(X(p[0] - sd * 3))), b = Math.min(w, Math.ceil(X(p[0] + sd * 3)));
+for (let px = a; px <= b; px++) {
+const t = t0 + px / w * (t1 - t0);
+const v = p[2] / 100 * Math.exp(-.5 * Math.pow((t - p[0]) / sd, 2));
+if (v > amp[px])
+amp[px] = v;
+}
+});
+if (dash)
+c.setLineDash([3, 3]);
+c.beginPath();
+c.moveTo(0, base);
+for (let px = 0; px <= w; px++)
+c.lineTo(px, base - amp[px] * H0);
+c.lineTo(w, base);
+c.closePath();
+if (!dash) {
+c.fillStyle = "rgba(125,255,176," + (.28 * alpha) + ")";
+c.fill();
+}
+c.strokeStyle = "rgba(160,255,200," + (.85 * alpha) + ")";
+c.beginPath();
+for (let px = 0; px <= w; px++)
+px ? c.lineTo(px, base - amp[px] * H0) : c.moveTo(px, base - amp[px] * H0);
+c.stroke();
+c.setLineDash([]);
+};
+draw(want, 1, false);
+if (futWant.length) {
+c.save();
+c.beginPath();
+c.rect(X(r66T()), y0, w, laneH);
+c.clip();
+draw(futWant.filter((p, i) => i % 2 === 0), .4, true);
+c.restore();
+}
+c.strokeStyle = "rgba(255,255,255,.85)";
+want.forEach(p => {
+if (p[3] < 0 || p[3] < t0 || p[3] > t1)
+return;
+const x = X(p[3]);
+c.beginPath();
+c.moveTo(x, base);
+c.lineTo(x, base - H0 * .55);
+c.stroke();
+});
+}
+else {
+const all = D.concat((fut && fut.D) || []);
 c.beginPath();
 let started = false, lastX = 0;
 all.forEach(d => {
 if (d[0] < t0 - 1000 || d[0] > t1 + 1000)
 return;
-const x = X(d[0]), y = base - d[1] / 100 * H0;
+const x = X(d[0]);
 if (!started) {
 c.moveTo(x, base);
 started = true;
 }
-c.lineTo(x, y);
+c.lineTo(x, base - d[1] / 100 * H0);
 lastX = x;
 });
-if (!started)
-return;
+if (started) {
 c.lineTo(lastX, base);
 c.closePath();
-c.fillStyle = g;
+c.fillStyle = "rgba(125,255,176,.18)";
 c.fill();
-c.strokeStyle = "rgba(255,255,255,.75)";
+}
+}
+c.strokeStyle = "rgba(255,214,120,.8)";
 c.beginPath();
-started = false;
+let st = false;
 D.forEach(d => {
 if (d[2] < 0 || d[0] < t0 - 1000 || d[0] > t1)
 return;
 const x = X(d[0]), y = base - d[2] / 100 * H0;
-started ? c.lineTo(x, y) : c.moveTo(x, y);
-started = true;
+st ? c.lineTo(x, y) : c.moveTo(x, y);
+st = true;
 });
 c.stroke();
-const song = R66_SONGS[songId];
+const song = R66_SONGS[S.song];
 if (!song)
 return;
+const all = D.concat((fut && fut.D) || []);
 c.font = "800 8px system-ui,sans-serif";
-c.fillStyle = "rgba(200,255,220,.85)";
 c.textAlign = "left";
 let prev = -1, lastLabelX = -99;
 all.forEach(d => {
@@ -55743,7 +56153,7 @@ const x = X(d[0]);
 if (x < 0 || x > w - 30 || x - lastLabelX < 38)
 return;
 lastLabelX = x;
-c.fillStyle = "rgba(125,255,176,.35)";
+c.fillStyle = "rgba(125,255,176,.3)";
 c.fillRect(x, y0 + 16, 1, laneH - 22);
 c.fillStyle = "rgba(200,255,220,.85)";
 c.fillText((song.sec[d[3]] || [0, 0, 0, ""])[3].toUpperCase(), x + 3, y0 + 24);
@@ -55842,6 +56252,16 @@ st.textContent =
 ".r66-tapes button.on{border-color:rgba(125,255,176,.8);background:rgba(125,255,176,.16);}" +
 ".r66-tapes small{font:600 9px system-ui,sans-serif;color:#8fb7a0;}" +
 ".r66-open-row{display:flex;align-items:center;gap:10px;}.r66-open-txt{flex:1;font:600 11px/1.35 system-ui,sans-serif;color:#bcd0ea;}" +
+".r66-sub2{font:800 9px system-ui,sans-serif;letter-spacing:.08em;color:#8fa7c7;text-transform:uppercase;margin:8px 0 4px;}" +
+".r66-knobs{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;}" +
+".r66-knob{display:flex;align-items:center;gap:6px;font:600 10px system-ui,sans-serif;color:#9fb4d6;}" +
+".r66-knob span{flex:1;white-space:nowrap;}.r66-knob i{position:relative;width:42px;height:4px;border-radius:3px;background:rgba(255,255,255,.1);}" +
+".r66-knob i b{position:absolute;top:-3px;width:4px;height:10px;margin-left:-2px;border-radius:2px;background:#5ff3ff;box-shadow:0 0 6px #5ff3ff;}" +
+".r66-knob em{font-style:normal;font-weight:800;color:#e8f1ff;min-width:34px;text-align:right;}.r66-knob em.wide{min-width:0;}" +
+".r66-infl{display:flex;align-items:center;gap:8px;font:600 10px system-ui,sans-serif;color:#9fb4d6;padding:2px 0;}" +
+".r66-infl span{width:44%;}.r66-infl i{position:relative;flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.06);}" +
+".r66-infl i:after{content:'';position:absolute;left:50%;top:-2px;width:1px;height:10px;background:rgba(255,255,255,.25);}" +
+".r66-infl b{position:absolute;top:0;height:6px;border-radius:3px;}.r66-infl b.up{left:50%;background:#7dffb0;}.r66-infl b.dn{right:50%;background:#ff7d9a;}" +
 ".r66-ov{position:fixed;inset:0;z-index:9000;background:rgba(2,4,12,.72);display:flex;align-items:center;justify-content:center;padding:14px;}" +
 ".r66-ov.hidden{display:none;}" +
 ".r66-ov-card{position:relative;width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:20px;border:1px solid rgba(95,243,255,.35);background:linear-gradient(180deg,#0b1328,#070b18);padding:14px 14px 6px;box-shadow:0 20px 60px rgba(0,0,0,.6);}" +
@@ -77958,7 +78378,7 @@ function getTargetSpawnSeverity(stakes) {
 return clamp(.55 -
 stakes * .25, .2, .55);
 }
-function getPredictiveDifficultyMultiplier() {
+function getPredictiveDifficultyMultiplier__r66() {
 const features = buildSpawnOutcomeFeatures();
 const predictedSeverity = predictSpawnOutcomeSeverity(features);
 const targetSeverity = getTargetSpawnSeverity(features[4]);
@@ -80934,7 +81354,7 @@ ctx.fillStyle =
 nebula;
 ctx.fillRect(0, 0, W, H);
 }
-function draw() {
+function draw__r66() {
 ctx.save();
 drawBackground();
 drawStars();
