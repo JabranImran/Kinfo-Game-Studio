@@ -11184,7 +11184,7 @@ wrap.className = "ship-bubble-card";
 wrap.appendChild(card);
 content.appendChild(wrap);
 }
-function shipBubblePlace() {
+function shipBubblePlace__r71() {
 const holo = document.getElementById("roomHolo");
 if (!holo || !roomHoloOpen || !roomHoloOpen.bubble)
 return;
@@ -58820,7 +58820,7 @@ const pick = r66Fate("field.variant", opts, { window: 12000 });
 if (pick)
 r69Make(a, pick.id);
 }
-function r69Make(a, kind) {
+function r69Make__r71(a, kind) {
 const r0 = a.radius;
 const r = r69Make__r70(a, kind);
 try {
@@ -58842,7 +58842,7 @@ R.ring = R.ringMax;
 catch (error) { }
 return r;
 }
-function r69Move(a, dt) {
+function r69Move__r71(a, dt) {
 r69Move__r70(a, dt);
 const R = a.r69;
 if (R && R.kind === "pulsar" && !R.boomed) {
@@ -58904,7 +58904,7 @@ asteroids.push(b);
 catch (error) { }
 }
 }
-function detonateAsteroid(index, chain, isEMP) {
+function detonateAsteroid__r71(index, chain, isEMP) {
 const a = asteroids[index];
 if (!a)
 return detonateAsteroid__r70(index, chain, isEMP);
@@ -58995,7 +58995,7 @@ return D.call(this);
 };
 }
 setTimeout(r70PatchAsteroid, 0);
-function r69DrawOver(a) {
+function r69DrawOver__r71(a) {
 const R = a.r69;
 if (!R || R.kind !== "pulsar")
 return r69DrawOver__r70(a);
@@ -59523,6 +59523,311 @@ return r;
 (function () {
 const st = document.createElement("style");
 st.textContent = ".r70-stn-ic{display:flex;align-items:center;justify-content:center;width:100%;height:100%;}";
+document.head.appendChild(st);
+})();
+function r70SusLevel() {
+if (!r70Sus)
+return;
+let base = .2;
+try {
+if (r69Kit() === R69_KITS.gridrunner)
+base = .5;
+}
+catch (error) { }
+const g = base / Math.sqrt(Math.max(1, r70Sus.n));
+r70Sus.out.gain.setTargetAtTime(g, audioContext.currentTime, .15);
+}
+setInterval(() => {
+try {
+r70SusLevel();
+}
+catch (error) { }
+}, 700);
+function r69Make(a, kind) {
+const r = r69Make__r71(a, kind);
+try {
+if (kind === "pulsar") {
+a.r69.ringMax = a.radius;
+a.r69.ring = a.radius;
+}
+else if (kind === "choir") {
+a.durability = 3 + Math.round(3 * (a.r69.giant || 0));
+}
+}
+catch (error) { }
+return r;
+}
+function r69Move(a, dt) {
+r69Move__r71(a, dt);
+const R = a.r69;
+if (R && R.kind === "pulsar" && !R.boomed)
+R.ring = 3 + Math.max(0, a.radius - 3) * (1 - (R.prog || 0));
+}
+function r69DrawOver(a) {
+const R = a.r69;
+if (!R || R.kind !== "pulsar")
+return r69DrawOver__r71(a);
+const col = r69Col("pulsar");
+const env = R.env || 0, prog = R.prog || 0;
+const hot = prog > .7;
+const ring = Math.max(3, R.ring || a.radius);
+ctx.save();
+ctx.fillStyle = hot ? "#ff4a6a" : col;
+ctx.globalAlpha = .5 + .5 * prog;
+ctx.beginPath();
+ctx.arc(a.x, a.y, 2 + 2 * prog, 0, Math.PI * 2);
+ctx.fill();
+ctx.strokeStyle = hot ? (Math.floor(performance.now() / 90) % 2 ? "#ffffff" : "#ff4a6a") : col;
+ctx.lineWidth = 1.5 + env * 2.5;
+ctx.globalAlpha = .6 + env * .4;
+ctx.shadowBlur = 8 + env * 14;
+ctx.shadowColor = hot ? "#ff4a6a" : col;
+ctx.beginPath();
+ctx.arc(a.x, a.y, ring, 0, Math.PI * 2);
+ctx.stroke();
+ctx.restore();
+}
+function r71Mass(o) {
+const k = o.r69 && o.r69.kind;
+if (k === "choir")
+return 4 + 3 * (o.r69.giant || 0);
+return .6 + .4 * (o.size || 1);
+}
+function r70PulsarBoom(a) {
+const R = a.r69;
+R.boomed = true;
+a.r70Blasted = true;
+const big = (a.size || 1) >= 3;
+const blast = 50 + 34 * (a.size || 1) + a.radius;
+const push = blast * 2.3;
+try {
+shockwaves.push(new Shockwave(a.x, a.y, push * .8));
+}
+catch (error) { }
+try {
+explosions.push(new Explosion(a.x, a.y, 1.2 + .35 * (a.size || 1)));
+}
+catch (error) { }
+try {
+shake = Math.max(shake, 6 + 4 * (a.size || 1));
+}
+catch (error) { }
+if (audioContext && rhythmAudioEnabled && r66Prefs.sfx) {
+const pan = (a.x / Math.max(1, W) - .5) * 1.2;
+r66Tone({ f: 92 - (a.size || 1) * 10, f2: 30, type: "sine", a: .004, d: .55 + .12 * (a.size || 1), g: .08, pan });
+r66Noise({ ft: "lowpass", ff: 2400, ff2: 180, d: .4 + .1 * (a.size || 1), g: .04, pan });
+}
+r66Emit("boom", a.x, a.y, big ? 1 : .5, Math.min(1, blast / 220), { silent: true });
+const idx = asteroids.indexOf(a);
+if (idx >= 0)
+asteroids.splice(idx, 1);
+asteroids.slice().forEach(o => {
+if (o === a || o.r70Blast)
+return;
+const dx = o.x - a.x, dy = o.y - a.y, d = Math.hypot(dx, dy) || 1;
+if (d < blast + o.radius * .5) {
+setTimeout(() => {
+if (!running || gameOver)
+return;
+if (big) {
+for (let k = 0; k < 5; k++) {
+const i = asteroids.indexOf(o);
+if (i < 0)
+break;
+r71Oblit++;
+try {
+detonateAsteroid(i, true);
+}
+finally {
+r71Oblit--;
+}
+}
+}
+else {
+const i = asteroids.indexOf(o);
+if (i >= 0)
+detonateAsteroid(i, true);
+}
+}, 40 + d / blast * 140);
+}
+else if (d < push) {
+const k = (1 - (d - blast) / (push - blast)) * (big ? 260 : 170) / r71Mass(o);
+o.vx += dx / d * k;
+o.vy += dy / d * k;
+}
+});
+if (Math.hypot(W / 2 - a.x, H / 2 - a.y) < blast + 26) {
+try {
+const b = new Asteroid(W / 2, H / 2, 1, a.typeId, null);
+b.radius = 4;
+b.vx = 0;
+b.vy = 0;
+b.speed = 0;
+b.r70Blast = true;
+asteroids.push(b);
+}
+catch (error) { }
+}
+}
+var r71Oblit = 0;
+function detonateAsteroid(index, chain, isEMP) {
+const a = asteroids[index];
+if (!a)
+return detonateAsteroid__r71(index, chain, isEMP);
+const vx = a.vx, vy = a.vy;
+const before = r71Oblit ? new Set(asteroids) : null;
+const r = detonateAsteroid__r71(index, chain, isEMP);
+try {
+if (asteroids.includes(a)) {
+if (a.r69 && a.r69.kind === "choir") {
+const m = r71Mass(a);
+a.vx = vx + (a.vx - vx) / m;
+a.vy = vy + (a.vy - vy) / m;
+}
+}
+if (before) {
+asteroids.filter(x => !before.has(x)).forEach(k => {
+const i = asteroids.indexOf(k);
+if (i >= 0)
+asteroids.splice(i, 1);
+});
+}
+}
+catch (error) { }
+return r;
+}
+const R71_FIRST = { "emp": "Surge", "regen-coil": "Mender", "incinerator-beam": "Blaze", "return-capsule": "Homing", "ghost-shield": "Phantom", "chrono-field": "Stasis",
+"ricochet-orb": "Ricochet", "solar-blade": "Sun", "nova-burst": "Nova", "singularity": "Void", "nebula-net": "Nebula" };
+const R71_SECOND = { "emp": "Pulse", "regen-coil": "Bloom", "incinerator-beam": "Lance", "return-capsule": "Pod", "ghost-shield": "Veil", "chrono-field": "Lock",
+"ricochet-orb": "Orb", "solar-blade": "Edge", "nova-burst": "Burst", "singularity": "Well", "nebula-net": "Net" };
+function r71UniqueRecipes() {
+const base = Object.keys(POWERUP_COLOURS).filter(id => {
+try {
+return isBasePowerupId(id);
+}
+catch (error) {
+return false;
+}
+});
+const pairKey = r => r.slice().sort().join("+");
+const used = new Set();
+const keys = Object.keys(FORGE_RECIPES);
+const clashes = [];
+keys.forEach(k => {
+const r = FORGE_RECIPES[k];
+if (!r)
+return;
+const pk = pairKey(r);
+if (used.has(pk) || r[0] === r[1])
+clashes.push(k);
+else
+used.add(pk);
+});
+clashes.forEach(k => {
+const r = FORGE_RECIPES[k];
+let pick = null;
+for (const keep of [r[0], r[1]]) {
+for (const other of base) {
+if (other === keep)
+continue;
+const pk = pairKey([keep, other]);
+if (!used.has(pk)) {
+pick = [keep, other];
+break;
+}
+}
+if (pick)
+break;
+}
+if (!pick) {
+for (let i = 0; i < base.length && !pick; i++)
+for (let j = i + 1; j < base.length && !pick; j++)
+if (!used.has(pairKey([base[i], base[j]])))
+pick = [base[i], base[j]];
+}
+if (pick) {
+used.add(pairKey(pick));
+FORGE_RECIPES[k] = pick;
+const nk = pick.slice().sort().join("+");
+if (!FORGED_NAMES[nk])
+FORGED_NAMES[nk] = (R71_FIRST[pick[0]] || "Forged") + " " + (R71_SECOND[pick[1]] || "Charge");
+}
+});
+try {
+Object.keys(forgedInfoCache).forEach(k => delete forgedInfoCache[k]);
+}
+catch (error) { }
+}
+setTimeout(() => {
+try {
+r71UniqueRecipes();
+}
+catch (error) { }
+}, 0);
+var r71Safe = null;
+function r71SafeTop() {
+if (r71Safe != null)
+return r71Safe;
+try {
+const p = document.createElement("div");
+p.style.cssText = "position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none;";
+document.body.appendChild(p);
+r71Safe = p.offsetHeight || 0;
+p.remove();
+}
+catch (error) {
+r71Safe = 0;
+}
+return r71Safe;
+}
+window.addEventListener("orientationchange", () => {
+r71Safe = null;
+});
+window.addEventListener("resize", () => {
+r71Safe = null;
+});
+function r71ClampTop(el, anchoredBottom) {
+if (!el || el.classList.contains("hidden"))
+return;
+const limit = r71SafeTop() + 10;
+const rc = el.getBoundingClientRect();
+if (rc.top >= limit)
+return;
+const lack = limit - rc.top;
+if (anchoredBottom) {
+el.style.maxHeight = Math.max(160, rc.height - lack) + "px";
+}
+else {
+el.style.top = ((parseFloat(el.style.top) || 0) + lack) + "px";
+}
+}
+function shipBubblePlace() {
+const r = shipBubblePlace__r71();
+try {
+const holo = document.getElementById("roomHolo");
+if (holo && roomHoloOpen && roomHoloOpen.bubble)
+r71ClampTop(holo, !holo.classList.contains("tail-up"));
+}
+catch (error) { }
+return r;
+}
+function worldShowBubble(spec) {
+const r = worldShowBubble__r71(spec);
+try {
+r71ClampTop(document.getElementById("worldBubble"), false);
+}
+catch (error) { }
+return r;
+}
+(function () {
+const st = document.createElement("style");
+st.textContent =
+".r51-tiles{flex-wrap:wrap !important;overflow:visible !important;}" +
+".r68-pick{flex-wrap:wrap !important;overflow:visible !important;justify-content:flex-start;}" +
+".r66-tapes{flex-wrap:wrap !important;overflow:visible !important;}" +
+".r66-ov{padding-top:max(14px,env(safe-area-inset-top)) !important;padding-bottom:max(14px,env(safe-area-inset-bottom)) !important;align-items:flex-start !important;}" +
+".r66-ov-card{max-height:calc(100vh - max(28px,env(safe-area-inset-top)) - max(28px,env(safe-area-inset-bottom))) !important;}" +
+".room-holo{top:max(14px,calc(env(safe-area-inset-top) + 6px));}";
 document.head.appendChild(st);
 })();
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
@@ -68633,7 +68938,7 @@ window.addEventListener("pointermove", worldPointerMove, { capture: true });
 window.addEventListener("pointerup", worldPointerUp, { capture: true });
 window.addEventListener("pointercancel", () => { world.drag = null; }, { capture: true });
 })();
-function worldShowBubble(spec) {
+function worldShowBubble__r71(spec) {
 let el = document.getElementById("worldBubble");
 if (!el) {
 el = document.createElement("div");
