@@ -10987,7 +10987,7 @@ if (playerId === mp.myId)
 return mp.myColour || "#5ff3ff";
 return (mp.remotePlayerInfo[playerId] || {}).colour || "#ff8bf0";
 }
-function drawLaunchPad(c, g, alpha, occupied, flight) {
+function drawLaunchPad__r72(c, g, alpha, occupied, flight) {
 const t = performance.now() / 1000;
 const deck = g - PAD_HEIGHT;
 c.save();
@@ -11238,7 +11238,7 @@ viewOnly: true
 sound("click");
 toggleRoamingUI(true);
 }
-function leaveRoomView() {
+function leaveRoomView__r72() {
 if (!roomState || !roomState.viewOnly)
 return;
 worldCloseHolo();
@@ -11282,7 +11282,7 @@ primary: true,
 action: () => action(pet)
 }));
 }
-function planetBoardChrome() {
+function planetBoardChrome__r72() {
 const holo = document.getElementById("roomHolo");
 if (!holo || !roomHoloOpen || roomHoloOpen.bubble)
 return;
@@ -21234,7 +21234,7 @@ want -= lens[i];
 }
 return pts[pts.length - 1];
 }
-function r27PetSpot(pet, seed, index, working, lat, lon, time) {
+function r27PetSpot__r72(pet, seed, index, working, lat, lon, time) {
 if (working)
 return { lat, lon };
 const cen = r26PenCentre();
@@ -43468,7 +43468,7 @@ console.error("scenery", error);
 }
 return out;
 }
-function drawPlanetFocusScene() {
+function drawPlanetFocusScene__r72() {
 R53V.R = -1;
 r53U = 420;
 r53K = 1;
@@ -45595,7 +45595,7 @@ r57PetHop(pet.id, "hop");
 catch (error) { }
 return worldPetBubble__r57.apply(this, arguments);
 }
-function r57DrawHomePet(c, pet, px, py, size, seed, working) {
+function r57DrawHomePet__r72(c, pet, px, py, size, seed, working) {
 let face = 1, anim = seed, dy = 0, sq = 1;
 const now = r57Now();
 if (roamingActive && !roomState && typeof getRoamingPet === "function") {
@@ -48269,7 +48269,7 @@ savePlanetProgress();
 catch (error) { }
 return r;
 }
-function leaveRoom() {
+function leaveRoom__r72() {
 const st = roomState;
 if (st && st.r61stn && !st.viewOnly && roamingActive) {
 const pet = getRoamingPet();
@@ -50014,7 +50014,7 @@ F.push(Object.assign({ sprite: draw, at: [x, y, z], g: api.g }, o));
 };
 return api;
 }
-function r63Render(c, x, y, unit, key, mode, build, opts) {
+function r63Render__r72(c, x, y, unit, key, mode, build, opts) {
 const T = c.getTransform();
 const M = r20Matrix(x, y, "radial");
 const inv = M.inv;
@@ -50035,7 +50035,7 @@ const sb = Math.sin(beta), cb = Math.cos(beta), sa = Math.sin(alpha), ca = Math.
 const ax = [cb, -sb * sa, sb * ca], ay = [-sb, -cb * sa, cb * ca], az = [0, ca, sa];
 return r63Core(c, Ox, Oy, [1, 0, 0, 1], U, [ax, ay, az], build, opts);
 }
-function r63Core(c, Ox, Oy, B, unit, A, build, opts) {
+function r63Core__r72(c, Ox, Oy, B, unit, A, build, opts) {
 opts = opts || {};
 const k = Math.sqrt(Math.abs(B[0] * B[3] - B[1] * B[2])) || 1;
 const U = k * unit;
@@ -50055,26 +50055,98 @@ const t = performance.now() / 1000;
 const beta = Math.atan2(A[0][2], A[1][2]);
 build(sc, { t, broken: !!opts.broken, beta, U, near: (x, y) => x * A[0][2] + y * A[1][2] > 0 });
 const faces = [];
+const cut = opts.cut || 0;
+let dmid = 0;
+if (cut) {
+let lo = 1e9, hi = -1e9;
+sc.F.forEach(f => {
+if (f.sprite || f.flat || !f.pts)
+return;
+f.pts.forEach(p => {
+if (p[2] > .03) {
+const d = depth(p);
+if (d < lo)
+lo = d;
+if (d > hi)
+hi = d;
+}
+});
+});
+dmid = lo < hi ? lo + (hi - lo) * .5 : 0;
+}
 sc.F.forEach(f => {
 if (f.sprite) {
 const d = depth(f.at) + (f.bias || 0);
-faces.push({ f, d, g: f.free ? (d > 0 ? 99 : -.5) : f.g });
+let a = 1;
+if (cut && f.at[2] > .03 && depth(f.at) > dmid)
+a = 1 - cut;
+if (a < .02)
+return;
+faces.push({ f, d, g: f.free ? (d > 0 ? 99 : -.5) : f.g, a });
 return;
 }
 const nc = cam(f.n);
 const nl = Math.hypot(nc[0], nc[1], nc[2]) || 1;
 const nv = nc[2] / nl;
-if (!f.glass && !f.flat && nv <= .004)
-return;
+let a = 1, inner = false;
 let d = 0;
 f.pts.forEach(p => { d += depth(p); });
 d /= f.pts.length;
+if (cut) {
+let cz = 0;
+f.pts.forEach(p => { cz += p[2]; });
+cz /= f.pts.length;
+const nz = f.n[2] / (Math.hypot(f.n[0], f.n[1], f.n[2]) || 1);
+const roof = !!f.roof || (f.band != null && f.band > 0) || (nz > .6 && cz > .12);
+const near = !f.flat && cz > .03 && d > dmid && nz < .6;
+if (roof || near) {
+a = 1 - cut;
+if (a < .02)
+return;
+}
+else if (nv <= .004 && !f.flat && !f.glass && cz > .03) {
+inner = true;
+a = cut;
+}
+}
+if (!inner && !f.glass && !f.flat && nv <= .004)
+return;
 let b = .74 + .36 * ((nc[0] * Lc[0] + nc[1] * Lc[1] + nc[2] * Lc[2]) / nl);
 if (f.flat)
 b = 1;
-faces.push({ f, d: d + (f.bias || 0), g: f.g, b, nv });
+if (inner)
+b = .46 + .1 * Math.abs(nv);
+faces.push({ f, d: d + (f.bias || 0), g: f.g, b, nv, a, inner });
 });
 faces.sort((a, b) => a.g - b.g || a.d - b.d);
+if (opts.box) {
+const B0 = opts.box;
+B0.x0 = 1e9;
+B0.y0 = 1e9;
+B0.x1 = -1e9;
+B0.y1 = -1e9;
+faces.forEach(o => {
+if (o.f.sprite || o.f.flat || (o.a != null && o.a < .3))
+return;
+o.f.pts.forEach(p => {
+const q = P(p);
+if (q[0] < B0.x0)
+B0.x0 = q[0];
+if (q[0] > B0.x1)
+B0.x1 = q[0];
+if (q[1] < B0.y0)
+B0.y0 = q[1];
+if (q[1] > B0.y1)
+B0.y1 = q[1];
+});
+});
+const base = P([0, 0, 0]);
+B0.bx = base[0];
+B0.by = base[1];
+B0.U = U;
+}
+if (opts.noDraw)
+return true;
 c.save();
 c.setTransform(1, 0, 0, 1, 0, 0);
 if (opts.broken && "filter" in c)
@@ -50084,8 +50156,10 @@ c.globalAlpha *= opts.alpha;
 const lw = Math.max(1, U * .014);
 c.lineJoin = "round";
 c.lineCap = "round";
+const ga = c.globalAlpha;
 faces.forEach(o => {
 const f = o.f;
+c.globalAlpha = ga * (o.a == null ? 1 : o.a);
 if (f.sprite) {
 const s = P(f.at);
 c.save();
@@ -50114,7 +50188,7 @@ return;
 }
 c.fillStyle = f.flat ? f.col : r63Shade(f.col, o.b);
 c.fill();
-if (f.paint) {
+if (f.paint && !o.inner) {
 let TL, TR, BL;
 if (f.uvq) {
 TL = f.uvq[0];
@@ -59830,6 +59904,807 @@ st.textContent =
 ".room-holo{top:max(14px,calc(env(safe-area-inset-top) + 6px));}";
 document.head.appendChild(st);
 })();
+function openPlanetDetail(id, startTab) {
+if (!startTab && id === selectedStartPlanet && !running)
+return;
+return openPlanetDetail__r72(id, startTab);
+}
+function planetBoardChrome() {
+const r = planetBoardChrome__r72();
+try {
+const holo = document.getElementById("roomHolo");
+const back = holo && holo.querySelector(".room-holo-back");
+if (back)
+back.classList.add("hidden");
+}
+catch (error) { }
+return r;
+}
+var r72 = { seen: {}, cur: null, snap: null, snapAt: 0, enter: null, exit: null, off: { x: 0, y: 0 }, on: false, rect: null, petPx: 0 };
+function r63Render(c, x, y, unit, key, mode, build, opts) {
+const prev = r72.cur;
+r72.cur = key;
+try {
+return r63Render__r72(c, x, y, unit, key, mode, build, opts);
+}
+finally {
+r72.cur = prev;
+}
+}
+function r63Core(c, Ox, Oy, B, unit, A, build, opts) {
+const r = r63Core__r72(c, Ox, Oy, B, unit, A, build, opts);
+try {
+if (r72.cur && !(opts && (opts.noDraw || opts.cut)) && !roomState) {
+r72.seen[r72.cur] = { Ox, Oy, B: B.slice(), unit, A: A.map(v => v.slice()), build,
+opts: { lat: opts && opts.lat, lon: opts && opts.lon, broken: opts && opts.broken }, t: performance.now() };
+}
+}
+catch (error) { }
+return r;
+}
+function r72Canvas() {
+return document.getElementById("planetFocusCanvas");
+}
+function r72Copy(src, dst) {
+if (!src || !src.width)
+return null;
+if (!dst) {
+dst = document.createElement("canvas");
+}
+if (dst.width !== src.width || dst.height !== src.height) {
+dst.width = src.width;
+dst.height = src.height;
+}
+const x = dst.getContext("2d");
+x.setTransform(1, 0, 0, 1, 0, 0);
+x.clearRect(0, 0, dst.width, dst.height);
+x.drawImage(src, 0, 0);
+return dst;
+}
+function drawPlanetFocusScene() {
+const r = drawPlanetFocusScene__r72();
+try {
+const cv = r72Canvas();
+if (cv && !roomState) {
+if (r72.exit)
+r72DrawExit(cv);
+else {
+const now = performance.now();
+if (now - r72.snapAt > 90) {
+r72.snapAt = now;
+r72.snap = r72Copy(cv, r72.snap);
+}
+}
+}
+}
+catch (error) { }
+return r;
+}
+function r72Enabled() {
+try {
+if (!roomState)
+return false;
+if (typeof r39IsStn === "function" && r39IsStn(selectedStartPlanet))
+return false;
+}
+catch (error) { }
+return !!r72.snap;
+}
+function r72KeyFor(st) {
+const pid = selectedStartPlanet;
+if (!st)
+return null;
+if (st.kind === "ship")
+return "pad:" + pid;
+if (st.kind === "ruin")
+return "r:" + pid + ":" + st.id;
+if (st.kind === "structure") {
+if (st.id === "pet-pen")
+return "pen:" + pid + ":v";
+return "s:" + pid + ":" + st.id;
+}
+const pre = st.kind === "special" ? "x:" : "";
+const k = Object.keys(r72.seen).find(k => k.indexOf(pre + pid) === 0 || k.indexOf(":" + pid + ":") > 0 && k.indexOf(st.id) > 0);
+return k || null;
+}
+function r72Target(W, H) {
+const safe = typeof r71SafeTop === "function" ? r71SafeTop() : 0;
+const top = safe + 58;
+const w = W - 30;
+return { x: 15, y: top, w, h: Math.max(260, Math.min(H * .66, H - top - 150)) };
+}
+function r72Ground(snap, box) {
+try {
+const x = snap.getContext("2d");
+const bw = box.x1 - box.x0;
+const pts = [[box.x0 - bw * .6, box.y1], [box.x1 + bw * .6, box.y1], [box.x0 - bw * .3, box.y1 + bw * .25], [box.x1 + bw * .3, box.y1 + bw * .25], [(box.x0 + box.x1) / 2, box.y1 + bw * .35]];
+let r = 0, g = 0, b = 0, n = 0;
+pts.forEach(([px, py]) => {
+px = Math.max(0, Math.min(snap.width - 1, Math.round(px)));
+py = Math.max(0, Math.min(snap.height - 1, Math.round(py)));
+const d = x.getImageData(px, py, 1, 1).data;
+if (d[3] > 10) {
+r += d[0];
+g += d[1];
+b += d[2];
+n++;
+}
+});
+if (n)
+return [r / n, g / n, b / n];
+}
+catch (error) { }
+return [40, 70, 60];
+}
+const R72_IN_MS = 640, R72_OUT_MS = 460;
+function r72Ease(t) {
+t = Math.max(0, Math.min(1, t));
+return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+function r72Begin(W, H) {
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+const key = r72KeyFor(roomState);
+const m = key && r72.seen[key];
+const open = roomState.id === "pet-pen";
+const T = open ? { x: 0, y: 0, w: W, h: H } : r72Target(W, H);
+let box = null;
+if (m) {
+box = {};
+try {
+const tmp = r72Canvas().getContext("2d");
+r63Core__r72(tmp, m.Ox, m.Oy, m.B, m.unit, m.A, m.build, Object.assign({}, m.opts, { cut: 1, noDraw: true, box }));
+}
+catch (error) {
+box = null;
+}
+if (box && !(box.x1 > box.x0))
+box = null;
+}
+if (!box) {
+const cx = W * dpr / 2, cy = H * dpr * .55, s = Math.min(W, H) * dpr * .14;
+box = { x0: cx - s, x1: cx + s, y0: cy - s * .8, y1: cy + s * .4 };
+}
+const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
+const Z = Math.max(1.2, Math.min(9, Math.min(T.w * dpr / bw, T.h * dpr / bh)));
+let ratio = 0;
+if (r72.petPx > 0)
+ratio = Math.max(.08, Math.min(.2, r72.petPx * dpr / bw));
+const snapCopy = r72Copy(r72.snap, null);
+r72.enter = { key: roomState.key, t0: performance.now(), m, box, Z, dpr, ground: r72Ground(snapCopy, box),
+a: { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 },
+T, snap: snapCopy, ratio, col: (roomStyle() || {}).colour || "#5ff3ff" };
+return r72.enter;
+}
+function r72Map(E, e, W, H) {
+const z = 1 + (E.Z - 1) * e;
+const tc = { x: (E.T.x + E.T.w / 2) * E.dpr, y: (E.T.y + E.T.h / 2) * E.dpr };
+const cx = E.a.x + (tc.x - E.a.x) * e, cy = E.a.y + (tc.y - E.a.y) * e;
+return { z, cx, cy, pt: (x, y) => [cx + (x - E.a.x) * z, cy + (y - E.a.y) * z] };
+}
+function r72Backdrop(c, E, M, dim, settle) {
+const W = c.canvas.width, H = c.canvas.height;
+settle = settle == null ? 0 : settle;
+if (settle > 0) {
+const g = E.ground || [40, 70, 60];
+const sh = k => "rgb(" + Math.round(g[0] * k) + "," + Math.round(g[1] * k) + "," + Math.round(g[2] * k) + ")";
+const hy = (E.T.y * E.dpr) * .62;
+const sky = c.createLinearGradient(0, 0, 0, hy);
+sky.addColorStop(0, "#03050f");
+sky.addColorStop(1, "#0b1530");
+c.fillStyle = sky;
+c.fillRect(0, 0, W, hy + 40 * E.dpr);
+c.fillStyle = "rgba(220,235,255,.7)";
+for (let i = 0; i < 40; i++)
+c.fillRect((Math.sin(i * 12.9) * .5 + .5) * W, (Math.sin(i * 7.7 + 1) * .5 + .5) * hy * .9, 1.5 * E.dpr, 1.5 * E.dpr);
+const R0 = W * 2.4;
+c.save();
+c.beginPath();
+c.arc(W / 2, hy + R0, R0, 0, Math.PI * 2);
+const gr = c.createLinearGradient(0, hy, 0, H);
+gr.addColorStop(0, sh(1.1));
+gr.addColorStop(.35, sh(.95));
+gr.addColorStop(1, sh(.55));
+c.fillStyle = gr;
+c.fill();
+c.shadowColor = "rgba(140,220,255,.9)";
+c.shadowBlur = 18 * E.dpr;
+c.strokeStyle = "rgba(170,230,255,.55)";
+c.lineWidth = 2 * E.dpr;
+c.stroke();
+c.restore();
+c.fillStyle = "rgba(255,255,255,.05)";
+for (let i = 0; i < 70; i++) {
+const x = (Math.sin(i * 91.7) * .5 + .5) * W, y = (Math.sin(i * 47.3 + 2) * .5 + .5) * H;
+c.fillRect(x, y, 2 + i % 3, 2 + i % 2);
+}
+const vg = c.createRadialGradient(W / 2, H * .5, Math.min(W, H) * .3, W / 2, H * .5, Math.max(W, H) * .75);
+vg.addColorStop(0, "rgba(0,0,0,0)");
+vg.addColorStop(1, "rgba(2,4,12,.55)");
+c.fillStyle = vg;
+c.fillRect(0, 0, W, H);
+}
+if (E.snap && settle < 1) {
+c.save();
+c.globalAlpha *= 1 - settle;
+c.drawImage(E.snap, M.cx - E.a.x * M.z, M.cy - E.a.y * M.z, E.snap.width * M.z, E.snap.height * M.z);
+c.restore();
+}
+if (dim > 0) {
+c.fillStyle = "rgba(3,5,15," + dim + ")";
+c.fillRect(0, 0, W, H);
+}
+}
+function r72Lerp(a, b, t) {
+return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t };
+}
+function drawRoomScene(c, W, H, time) {
+if (!r72Enabled()) {
+r72.on = false;
+return drawRoomScene__r72(c, W, H, time);
+}
+let E = r72.enter;
+if (!E || E.key !== roomState.key)
+E = r72Begin(W, H);
+r72.exit = null;
+const now = performance.now();
+const e = r72.debugE != null ? r72.debugE : r72Ease((now - E.t0) / R72_IN_MS);
+const M = r72Map(E, e, W, H);
+const ra = Math.max(0, Math.min(1, (e - .42) / .58));
+c.save();
+c.setTransform(1, 0, 0, 1, 0, 0);
+c.fillStyle = "#03050f";
+c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+r72Backdrop(c, E, M, .25 * e, Math.max(0, (e - .5) / .5));
+if (E.m && ra < 1) {
+const g = E.ground || [40, 70, 60];
+const b0 = M.pt(E.box.x0, E.box.y0), b1 = M.pt(E.box.x1, E.box.y1);
+const cx = (b0[0] + b1[0]) / 2, cy = (b0[1] + b1[1]) / 2, rx = (b1[0] - b0[0]) * .62, ry = (b1[1] - b0[1]) * .62;
+c.save();
+c.translate(cx, cy);
+c.scale(1, ry / Math.max(1, rx));
+const gg = c.createRadialGradient(0, 0, rx * .55, 0, 0, rx);
+const col = "rgba(" + Math.round(g[0] * .8) + "," + Math.round(g[1] * .8) + "," + Math.round(g[2] * .8) + ",";
+gg.addColorStop(0, col + "1)");
+gg.addColorStop(1, col + "0)");
+c.globalAlpha = Math.min(1, e * 2.2) * (1 - ra);
+c.fillStyle = gg;
+c.beginPath();
+c.arc(0, 0, rx, 0, Math.PI * 2);
+c.fill();
+c.restore();
+}
+if (E.m && ra < 1) {
+const m = E.m;
+const p = M.pt(m.Ox, m.Oy);
+try {
+r63Core__r72(c, p[0], p[1], m.B.map(v => v * M.z), m.unit, m.A, m.build, Object.assign({}, m.opts, { cut: Math.min(1, e * 1.8), alpha: 1 - ra }));
+}
+catch (error) { }
+}
+c.restore();
+if (ra <= 0) {
+r72.on = false;
+world.scene = { mode: "room", W, H };
+return;
+}
+const b0 = M.pt(E.box.x0, E.box.y0), b1 = M.pt(E.box.x1, E.box.y1);
+const from = { x: b0[0] / E.dpr, y: b0[1] / E.dpr, w: (b1[0] - b0[0]) / E.dpr, h: (b1[1] - b0[1]) / E.dpr };
+const rect = r72Lerp(from, E.T, ra);
+rect.x = Math.round(rect.x);
+rect.y = Math.round(rect.y);
+rect.w = Math.max(40, Math.round(rect.w));
+rect.h = Math.max(40, Math.round(rect.h));
+r72.rect = rect;
+r72.on = true;
+r72.off = { x: rect.x, y: rect.y };
+const h0 = world.hits.length;
+c.save();
+c.beginPath();
+c.rect(rect.x, rect.y, rect.w, rect.h);
+c.clip();
+c.translate(rect.x, rect.y);
+c.globalAlpha = ra;
+try {
+drawRoomScene__r72(c, rect.w, rect.h, time);
+}
+catch (error) {
+console.error("Dollhouse room failed:", error);
+}
+c.restore();
+for (let i = h0; i < world.hits.length; i++) {
+const h = world.hits[i];
+if (h && typeof h.x === "number") {
+h.x += rect.x;
+h.y += rect.y;
+}
+}
+if (roomState && roomState.id !== "pet-pen")
+r72Shell(c, E, M, rect, ra);
+}
+function r72Shell(c, E, M, rect, ra) {
+const g = roomGeo;
+if (!g)
+return;
+const col = E.col;
+const pen = !!g.pen;
+c.save();
+c.globalAlpha = ra;
+if (!pen) {
+const bl = rect.x + g.cx - g.backW / 2, br = rect.x + g.cx + g.backW / 2, wt = rect.y + g.wallTop;
+c.save();
+c.beginPath();
+c.moveTo(rect.x, rect.y);
+c.lineTo(rect.x + rect.w, rect.y);
+c.lineTo(br, wt);
+c.lineTo(bl, wt);
+c.closePath();
+c.clip();
+c.setTransform(1, 0, 0, 1, 0, 0);
+r72Backdrop(c, E, M, .15, Math.max(0, (ra - .3) / .7));
+c.restore();
+const edge = (pts, w, stroke) => {
+c.beginPath();
+pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
+c.lineWidth = w;
+c.strokeStyle = stroke;
+c.stroke();
+};
+const top = [[rect.x, rect.y + rect.h * .86], [rect.x, rect.y], [bl, wt], [br, wt], [rect.x + rect.w, rect.y], [rect.x + rect.w, rect.y + rect.h * .86]];
+c.lineJoin = "round";
+c.lineCap = "round";
+edge(top, 9, "#1a2238");
+edge(top, 6, r33Shade ? r33Shade(col, .55) : col);
+c.shadowColor = col;
+c.shadowBlur = 8;
+edge(top, 1.6, col);
+c.shadowBlur = 0;
+}
+if (!pen) {
+const th = 14;
+const wallCol = r33Shade ? r33Shade(col, .42) : "#2a3352";
+c.fillStyle = wallCol;
+c.fillRect(rect.x - th, rect.y, th, rect.h + 4);
+c.fillRect(rect.x + rect.w, rect.y, th, rect.h + 4);
+c.fillStyle = "rgba(0,0,0,.35)";
+c.fillRect(rect.x - th, rect.y, 3, rect.h + 4);
+c.fillRect(rect.x + rect.w + th - 3, rect.y, 3, rect.h + 4);
+c.strokeStyle = col;
+c.lineWidth = 1.2;
+c.globalAlpha = ra * .6;
+c.strokeRect(rect.x - th + .5, rect.y + .5, th - 1, rect.h + 3);
+c.strokeRect(rect.x + rect.w + .5, rect.y + .5, th - 1, rect.h + 3);
+c.globalAlpha = ra;
+const sg = c.createRadialGradient(rect.x + rect.w / 2, rect.y + rect.h + 8, 10, rect.x + rect.w / 2, rect.y + rect.h + 8, rect.w * .6);
+sg.addColorStop(0, "rgba(0,0,0,.45)");
+sg.addColorStop(1, "rgba(0,0,0,0)");
+c.fillStyle = sg;
+c.fillRect(rect.x - rect.w * .1, rect.y + rect.h, rect.w * 1.2, 40);
+}
+const sy = rect.y + rect.h;
+const gr = c.createLinearGradient(0, sy, 0, sy + 16);
+gr.addColorStop(0, pen ? "rgba(40,70,60,.9)" : "#2a3352");
+gr.addColorStop(1, "rgba(10,14,30,0)");
+c.fillStyle = gr;
+c.fillRect(rect.x - 12, sy, rect.w + 24, 16);
+c.strokeStyle = pen ? "rgba(141,255,176,.6)" : col;
+c.lineWidth = 2;
+c.globalAlpha = ra * .8;
+c.beginPath();
+c.moveTo(rect.x - 2, sy);
+c.lineTo(rect.x + rect.w + 2, sy);
+c.stroke();
+c.restore();
+}
+function roomScreenToFloor(x, y) {
+if (r72.on && roomState)
+return roomScreenToFloor__r72(x - r72.off.x, y - r72.off.y);
+return roomScreenToFloor__r72(x, y);
+}
+function r72StartExit() {
+try {
+if (!r72.on || !r72.enter || !r72.rect)
+return;
+const cv = r72Canvas();
+r72.exit = { t0: performance.now(), E: r72.enter, rect: Object.assign({}, r72.rect), room: r72Copy(cv, null) };
+}
+catch (error) { }
+r72.on = false;
+}
+function leaveRoom() {
+r72StartExit();
+return leaveRoom__r72.apply(this, arguments);
+}
+function leaveRoomView() {
+r72StartExit();
+return leaveRoomView__r72.apply(this, arguments);
+}
+function r72DrawExit(cv) {
+const X = r72.exit;
+const p = r72.debugX != null ? r72.debugX : (performance.now() - X.t0) / R72_OUT_MS;
+if (p >= 1) {
+r72.exit = null;
+r72.enter = null;
+return;
+}
+const e = r72Ease(1 - p);
+const E = X.E;
+const c = cv.getContext("2d");
+const live = r72Copy(cv, r72.exitTmp);
+r72.exitTmp = live;
+const M = r72Map(E, e, 0, 0);
+c.save();
+c.setTransform(1, 0, 0, 1, 0, 0);
+c.fillStyle = "#03050f";
+c.fillRect(0, 0, cv.width, cv.height);
+c.drawImage(live, M.cx - E.a.x * M.z, M.cy - E.a.y * M.z, live.width * M.z, live.height * M.z);
+c.fillStyle = "rgba(3,5,15," + (.52 * e) + ")";
+c.fillRect(0, 0, cv.width, cv.height);
+const ra = Math.max(0, Math.min(1, (e - .35) / .65));
+if (ra > 0 && X.room) {
+const b0 = M.pt(E.box.x0, E.box.y0), b1 = M.pt(E.box.x1, E.box.y1);
+const from = { x: b0[0], y: b0[1], w: b1[0] - b0[0], h: b1[1] - b0[1] };
+const R = { x: X.rect.x * E.dpr, y: X.rect.y * E.dpr, w: X.rect.w * E.dpr, h: X.rect.h * E.dpr };
+const to = r72Lerp(from, R, ra);
+c.globalAlpha = ra;
+c.drawImage(X.room, R.x, R.y, R.w, R.h, to.x, to.y, to.w, to.h);
+}
+c.restore();
+}
+function r57DrawHomePet(c, pet, px, py, size, seed, working) {
+if (r72Hidden(pet))
+return;
+if (!roomState)
+r72.petPx = size;
+return r57DrawHomePet__r72(c, pet, px, py, size, seed, working);
+}
+function r72PetPx(W) {
+const E = r72.enter;
+const g = roomGeo || { backW: W * .6 };
+const mid = ((g.backW || W * .6) + W) / 2;
+let px;
+if (E && E.ratio && r72.on)
+px = E.ratio * mid / .87;
+else
+px = W * .095;
+return Math.max(26, Math.min(W * .17, px));
+}
+var r72Pres = {};
+const R72_WALK_MS = 2400, R72_INDOOR_MS = 1300;
+function r72Where(planetId, pet) {
+try {
+if (!pet || isPetOutRoaming(pet.id))
+return null;
+const role = pet.role || "builder";
+const q = getBuildQueue(planetId) || [];
+const job = q.find(b => (b.workers || []).includes(pet.id));
+if (job) {
+if ((job.type === "ship" || job.type === "ship-service") && hasStructure(planetId, "ship-factory"))
+return "ship-factory";
+if (job.type === "satellite" && hasStructure(planetId, "satellite-factory"))
+return "satellite-factory";
+return null;
+}
+if (role === "pilot" && hasStructure(planetId, "pilot-training")) {
+const away = (getMissions(planetId) || []).some(m => m.pilotId === pet.id || (m.pilotIds || []).includes(pet.id) || m.petId === pet.id);
+return away ? null : "pilot-training";
+}
+if (pet.homePlanetId && pet.homePlanetId !== planetId && hasStructure(planetId, "bio-dome"))
+return "bio-dome";
+}
+catch (error) { }
+return null;
+}
+function r72Step(planetId, pet) {
+const now = performance.now();
+const want = r72Where(planetId, pet);
+let P = r72Pres[pet.id];
+if (!P || P.planet !== planetId) {
+P = r72Pres[pet.id] = { planet: planetId, st: want ? "in" : "out", bld: want, t: now - 1e6 };
+return P;
+}
+if (P.st === "out" && want) {
+P.st = "walkIn";
+P.bld = want;
+P.t = now;
+}
+else if (P.st === "walkIn") {
+if (want !== P.bld) {
+P.st = "out";
+P.bld = null;
+}
+else if (now - P.t > R72_WALK_MS) {
+P.st = "in";
+P.t = now;
+}
+}
+else if (P.st === "in" && want !== P.bld) {
+P.st = "walkOut";
+P.t = now;
+}
+else if (P.st === "walkOut" && now - P.t > R72_INDOOR_MS + R72_WALK_MS) {
+P.st = want ? "walkIn" : "out";
+P.bld = want;
+P.t = now;
+}
+return P;
+}
+function r72Hidden(pet) {
+const P = pet && r72Pres[pet.id];
+if (!P)
+return false;
+const now = performance.now();
+if (P.st === "in")
+return true;
+if (P.st === "walkOut" && now - P.t < R72_INDOOR_MS)
+return true;
+return false;
+}
+function r27PetSpot(pet, seed, index, working, lat, lon, time) {
+const spot = r27PetSpot__r72(pet, seed, index, working, lat, lon, time);
+try {
+const pid = selectedStartPlanet;
+const P = r72Step(pid, pet);
+const door = P.bld && world.structureLatLon && world.structureLatLon[P.bld];
+const now = performance.now();
+if (P.st === "out") {
+P.lastOut = { lat: spot.lat, lon: spot.lon };
+return spot;
+}
+if (!door)
+return spot;
+const at = { lat: door.lat - .05 * R53C, lon: door.lon };
+if (P.st === "walkIn") {
+const from = P.lastOut || spot;
+const k = r72Ease((now - P.t) / R72_WALK_MS);
+return { lat: from.lat + (at.lat - from.lat) * k, lon: from.lon + (at.lon - from.lon) * k };
+}
+if (P.st === "walkOut") {
+const k = r72Ease((now - P.t - R72_INDOOR_MS) / R72_WALK_MS);
+return { lat: at.lat + (spot.lat - at.lat) * k, lon: at.lon + (spot.lon - at.lon) * k };
+}
+const v = r63View || { vLat: 0, vLon: 0 };
+return { lat: -v.vLat * .5 - .9, lon: (v.vLon || 0) + Math.PI };
+}
+catch (error) {
+return spot;
+}
+}
+function roomDrawWorkers(c, list, planetId, role, time) {
+if (!roomState || roomState.kind !== "structure")
+return roomDrawWorkers__r72(c, list, planetId, role, time);
+const here = roomState.id;
+const now = performance.now();
+const pets = getPets(planetId);
+const settled = new Set(), moving = [];
+pets.forEach(pet => {
+const P = r72Step(planetId, pet);
+if (P.bld !== here)
+return;
+if (role && (pet.role || "builder") !== role && P.st !== "walkOut")
+return;
+if (P.st === "in" && now - P.t > R72_INDOOR_MS)
+settled.add(pet.id);
+else if (P.st === "in")
+moving.push({ pet, k: (now - P.t) / R72_INDOOR_MS, dir: 1 });
+else if (P.st === "walkOut" && now - P.t < R72_INDOOR_MS)
+moving.push({ pet, k: 1 - (now - P.t) / R72_INDOOR_MS, dir: -1 });
+});
+const prev = r30CrewFilter;
+r30CrewFilter = prev ? new Set([...settled].filter(id => prev.has(id))) : settled;
+try {
+roomDrawWorkers__r72(c, list, planetId, role, time);
+}
+finally {
+r30CrewFilter = prev;
+}
+moving.forEach(({ pet, k, dir }, i) => {
+let seed = 0;
+for (let q = 0; q < pet.id.length; q++)
+seed += pet.id.charCodeAt(q);
+const tu = .15 + .7 * (.5 + .5 * Math.sin(time * .18 + seed)), tv = .62 + .22 * ((i % 3) / 2);
+const kk = r72Ease(Math.max(0, Math.min(1, k)));
+const u = .5 + (tu - .5) * kk, v = 1.02 + (tv - 1.02) * kk;
+list.push({ v, draw: () => {
+const p = roomFloorPt(u, Math.min(1, v));
+const size = r72PetPx(roomGeo.W) * p.s;
+c.save();
+c.globalAlpha *= Math.min(1, kk * 3 + .15);
+try {
+r57Cur = pet;
+drawSpacePet(c, planetId, p.x, p.y - size * .5, size, pet.energy, seed + time * 6, pet.species, false, pet.hat || "builder", dir > 0 ? (tu < .5 ? -1 : 1) : (tu < .5 ? 1 : -1));
+}
+catch (error) { }
+c.restore();
+} });
+});
+}
+R63_MODELS["r72-pad"] = (s, o) => {
+const C = C63;
+r63Shadow(s, .7, .42, 0);
+s.g = 1;
+s.cyl(0, 0, .66, .62, 0, .06, 12, "#3a4563", null, { topCol: "#2a3350" });
+s.ground((() => {
+const p = [];
+for (let i = 0; i < 24; i++) {
+const a = i / 24 * Math.PI * 2;
+p.push([Math.cos(a) * .56, Math.sin(a) * .56, .065]);
+}
+return p;
+})(), "rgba(95,243,255,.22)");
+s.g = 2;
+[[-.42, -.3], [.42, -.3], [-.42, .3], [.42, .3]].forEach(([x, y]) => {
+s.box(x - .035, x + .035, y - .035, y + .035, .06, .34, C.steelD);
+});
+s.g = 3;
+s.cyl(0, 0, .48, .5, .34, .4, 12, "#5c6a8f", null, { topCol: "#29324d" });
+for (let i = 0; i < 8; i++) {
+const a = i / 8 * Math.PI * 2;
+s.sprite(Math.cos(a) * .47, Math.sin(a) * .47, .41, (c, U, t) => {
+const on = (Math.floor(t * 4) + i) % 8 < 4;
+c.fillStyle = on ? "#5ff3ff" : "#1c4a5a";
+c.shadowColor = "#5ff3ff";
+c.shadowBlur = on ? U * .06 : 0;
+c.beginPath();
+c.arc(0, 0, U * .022, 0, Math.PI * 2);
+c.fill();
+});
+}
+s.sprite(0, 0, .405, (c, U) => {
+c.strokeStyle = "rgba(255,210,90,.65)";
+c.lineWidth = U * .012;
+c.beginPath();
+c.ellipse(0, 0, U * .3, U * .12, 0, 0, Math.PI * 2);
+c.stroke();
+}, { bias: -.5 });
+};
+R63_MODELS["r72-vend"] = (s, o) => {
+r63Shadow(s, .34, .24, 0);
+s.g = 1;
+s.box(-.26, .26, -.18, .18, 0, .05, "#2a1638");
+s.g = 2;
+const front = (c, w, h, t, px) => {
+c.fillStyle = "#1a0c2c";
+c.fillRect(0, 0, w, h);
+c.fillStyle = "rgba(140,210,255,.22)";
+c.fillRect(w * .08, h * .12, w * .56, h * .6);
+c.strokeStyle = "rgba(180,230,255,.6)";
+c.lineWidth = px * 1.2;
+c.strokeRect(w * .08, h * .12, w * .56, h * .6);
+const cols = ["#7fd8ff", "#ff9de6", "#ffd76b", "#8dffb0", "#ff9a3a", "#c9a6ff"];
+for (let i = 0; i < 6; i++) {
+c.fillStyle = cols[i];
+c.beginPath();
+c.arc(w * (.22 + (i % 2) * .28), h * (.24 + Math.floor(i / 2) * .19), w * .07, 0, Math.PI * 2);
+c.fill();
+}
+c.fillStyle = "#ffd76b";
+c.fillRect(w * .72, h * .2, w * .18, h * .1);
+c.fillStyle = "#0b0614";
+c.fillRect(w * .2, h * .8, w * .6, h * .1);
+c.fillStyle = "#ff5ec4";
+c.fillRect(0, 0, w, h * .07);
+};
+s.box(-.24, .24, -.16, .16, .05, .82, "#3b1d55", { front }, { cols: { top: "#ff5ec4" } });
+s.sprite(0, .17, .9, (c, U, t) => {
+c.font = "900 " + Math.round(U * .09) + "px system-ui,sans-serif";
+c.textAlign = "center";
+c.textBaseline = "middle";
+c.fillStyle = "#ff9de6";
+c.shadowColor = "#ff5ec4";
+c.shadowBlur = U * .05 * (.7 + .3 * Math.sin(t * 3));
+c.fillText("PETS", 0, 0);
+});
+};
+R63_MODELS["r72-sign"] = (s, o) => {
+r63Shadow(s, .36, .12, 0);
+s.g = 1;
+s.cyl(-.26, 0, .025, .025, 0, .62, 6, "#ffcf6b");
+s.cyl(.26, 0, .025, .025, 0, .62, 6, "#ffcf6b");
+s.g = 2;
+const face = (c, w, h, t, px) => {
+c.fillStyle = "#0a1226";
+c.fillRect(0, 0, w, h);
+c.strokeStyle = "#8dffb0";
+c.lineWidth = px * 2;
+c.strokeRect(px * 2, px * 2, w - px * 4, h - px * 4);
+c.fillStyle = "#8dffb0";
+c.font = "900 " + (h * .34) + "px system-ui,sans-serif";
+c.textAlign = "center";
+c.textBaseline = "middle";
+c.fillText("PET PATCH", w / 2, h * .42);
+c.fillStyle = "rgba(141,255,176,.5)";
+c.fillRect(w * .2, h * .7, w * .6, h * .06);
+};
+s.box(-.34, .34, -.03, .03, .32, .68, "#16223e", { front: face, back: face });
+};
+R63_MODELS["r72-table"] = (s, o) => {
+r63Shadow(s, .44, .24, 0);
+s.g = 1;
+[[-.34, -.16], [.34, -.16], [-.34, .16], [.34, .16]].forEach(([x, y]) => s.box(x - .025, x + .025, y - .025, y + .025, 0, .3, "#ffcf6b"));
+s.g = 2;
+s.box(-.4, .4, -.22, .22, .3, .35, "#c99a4a", null, { cols: { top: "#e8bd6a" } });
+s.g = 3;
+const balls = ["#7a8cff", "#ff9de6", "#7fd8ff", "#8dffb0"];
+balls.forEach((col, i) => s.dome(-.24 + i * .16, -.05, .055, .35, 8, 3, col));
+[[-.18, .1], [0, .12], [.18, .1]].forEach(([x, y]) => s.dome(x, y, .045, .35, 7, 2, "#ffd76b"));
+};
+function r27PenProps(queue, p, cen) {
+const R = R26_PEN.r, c = p.c;
+const ll = (dl, dx) => ({ lat: cen.lat + dl * R, lon: (cen.lon || 0) + dx * R / Math.cos(cen.lat) });
+const u = Math.max(r53K * 9, p.width * .05);
+const props = [
+{ k: "s", at: ll(.5, -.52), model: "r72-sign", scale: 1.5 },
+{ k: "t", at: ll(.66, 0), model: "r72-table", scale: 1.7 },
+{ k: "v", at: ll(.5, .52), model: "r72-vend", scale: 1.6 }
+];
+props.forEach(o => {
+o.pr = projectSphere(o.at.lat, o.at.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
+});
+if (!roamingActive) {
+queue.push({ z: 1e9, alpha: 1, draw: () => {
+const fc = document.getElementById("planetFocusCanvas");
+if (!fc || !fc._focusHitAreas)
+return;
+props.forEach(o => {
+if (o.pr.visible) {
+fc._focusHitAreas.push({ x: o.pr.x, y: o.pr.y - u * .8 * r19SurfScale, r: u * .9 * r19SurfScale + 6, tab: "pets", structureId: "pet-pen" });
+world.hits.push({ x: o.pr.x, y: o.pr.y - u * .8 * r19SurfScale, r: u * .9 * r19SurfScale + 6, z: 9, onTap: () => enterRoomView("structure", "pet-pen") });
+}
+});
+const gate = projectSphere(cen.lat - R * 1.02, 0, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
+if (gate.visible) {
+fc._focusHitAreas.push({ x: gate.x, y: gate.y - u * 1.2 * r19SurfScale, r: u * 1.1 * r19SurfScale + 8, tab: "pets", structureId: "pet-pen" });
+world.hits.push({ x: gate.x, y: gate.y - u * 1.2 * r19SurfScale, r: u * 1.1 * r19SurfScale + 8, z: 9, onTap: () => enterRoomView("structure", "pet-pen") });
+}
+} });
+}
+props.forEach(o => {
+if (!o.pr.visible)
+return;
+queue.push({ z: p.groundDepthAt(o.pr.x, o.pr.y), alpha: 1, r20Fade: 1, draw: () => {
+c.save();
+r20Around(c, o.pr.x, o.pr.y, "radial", r19SurfScale);
+c.translate(o.pr.x, o.pr.y);
+try {
+r63View = { vLat: p.viewLat, vLon: p.viewLon, cx: p.cx, cy: p.cy, R: p.R };
+r63Render(c, o.pr.x, o.pr.y, u * o.scale, "pen:" + selectedStartPlanet + ":" + o.k, "home", (s, oo) => R63_MODELS[o.model](s, oo), { lat: o.at.lat, lon: o.at.lon });
+}
+catch (error) { }
+c.restore();
+} });
+});
+}
+function drawLaunchPad(c, g, alpha, occupied, flight) {
+try {
+if (!r63View)
+return drawLaunchPad__r72(c, g, alpha, occupied, flight);
+const key = "pad:" + selectedStartPlanet;
+const T = c.getTransform();
+const lat = typeof SHIP_LAT !== "undefined" ? SHIP_LAT : 0;
+const want = Math.hypot(T.c * PAD_HEIGHT, T.d * PAD_HEIGHT);
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+const sx = (T.c * g + T.e) / dpr, sy = (T.d * g + T.f) / dpr;
+let unit = PAD_HEIGHT / .4;
+const probe = {};
+c.save();
+c.translate(0, g);
+r63Render(c, sx, sy, unit, key, "home", (s, o) => {
+s.box(-.01, .01, -.01, .01, 0, .4, "#000");
+}, { lat, lon: 0, noDraw: true, box: probe });
+c.restore();
+const got = probe.y1 > probe.y0 ? (probe.y1 - probe.y0) : 0;
+if (got > 1)
+unit *= want / got;
+c.save();
+c.globalAlpha *= alpha;
+c.translate(0, g);
+r63Render(c, sx, sy, unit, key, "home", (s, o) => R63_MODELS["r72-pad"](s, o), { lat, lon: 0 });
+c.restore();
+}
+catch (error) {
+return drawLaunchPad__r72(c, g, alpha, occupied, flight);
+}
+}
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
@@ -69192,7 +70067,7 @@ x: g.cx + (wx - .5) * g.backW,
 y: g.wallTop + (g.backY - g.wallTop) * wy
 };
 }
-function roomScreenToFloor(x, y) {
+function roomScreenToFloor__r72(x, y) {
 if (roomGeo && roomGeo.pen)
 return r27PenScreenToFloor(x, y);
 const g = roomGeo;
@@ -69792,7 +70667,7 @@ r30FactoryButtons(c, { x: p.x, ringY: p.y - 40 * p.s, r: 80 * p.s, textY: p.y + 
 } });
 r30DrawCrew(c, list, planetId, time, ["ship", "ship-service"]);
 }
-function roomDrawWorkers(c, list, planetId, role, time) {
+function roomDrawWorkers__r72(c, list, planetId, role, time) {
 const pets = getPets(planetId).filter(p => (!role || (p.role || "builder") === role) && !isPetOutRoaming(p.id) && (!r30CrewFilter || r30CrewFilter.has(p.id))).slice(0, 5);
 pets.forEach((pet, i) => {
 let seed = 0;
@@ -69802,7 +70677,7 @@ const u = .15 + .7 * (.5 + .5 * Math.sin(time * .18 + seed));
 const v = .62 + .22 * ((i % 3) / 2);
 list.push({ v, draw: () => {
 const p = roomFloorPt(u, v);
-const size = Math.max(24, roomGeo.W * .06) * p.s;
+const size = r72PetPx(roomGeo.W) * p.s;
 const facing = Math.cos(time * .18 + seed) > 0 ? 1 : -1;
 const held = world.drag && world.drag.active && world.drag.src && world.drag.src.t === "petfig" && world.drag.src.p === pet.id;
 if (held)
@@ -70260,7 +71135,7 @@ c.restore();
 } });
 });
 }
-function drawRoomScene(c, W, H, time) {
+function drawRoomScene__r72(c, W, H, time) {
 roomGeo = roomState && roomState.id === "pet-pen" ? r27PenGeometry(W, H) : roomGeometry(W, H);
 world.scene = { mode: "room", W, H };
 const st = roomStyle();
@@ -70280,7 +71155,7 @@ list.push({ v: roomState.v, draw: () => {
 if (!pet || !roomState)
 return;
 const p = roomFloorPt(roomState.u, Math.min(1, roomState.v));
-const size = Math.max(36, W * .12) * p.s;
+const size = r72PetPx(W) * p.s;
 c.save();
 c.globalAlpha = .35;
 c.fillStyle = "#000";
@@ -72586,12 +73461,6 @@ icon: "🏦",
 tab: "vault",
 site: r30CoreSite(selectedStartPlanet, "stock")
 });
-surfaceItems.push({
-kind: "structure",
-structureId: "board",
-icon: "🪧",
-tab: "board"
-});
 world.siteIds = new Set(r30CoreSiteIds(selectedStartPlanet));
 for (const structureId in STRUCTURES) {
 const built = hasStructure(selectedStartPlanet, structureId);
@@ -73310,7 +74179,7 @@ console.error("World overlay failed:", worldError);
 }
 const HOME_SCREEN_TIPS = [
 {
-text: "Tap a building to step inside — or the signpost for every board",
+text: "Tap a building to look inside — or walk a pet in through its door",
 top: "50%"
 },
 {
@@ -74897,7 +75766,7 @@ return;
 showNextPlanetMenuTip();
 }, 1000);
 }
-function openPlanetDetail(id, startTab) {
+function openPlanetDetail__r72(id, startTab) {
 if (id === selectedStartPlanet &&
 typeof worldOpenHolo === "function" &&
 !running) {
