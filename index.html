@@ -11518,7 +11518,7 @@ world.tpFx = { t0: performance.now(), d: one };
 sound("click");
 showShipToast("🛸 Beamed " + (n > 1 ? n + "× " : "") + worldItemInfo(one).name + " to the ship");
 }
-function roomTransporterFixture(c, list, planetId, st, u, v) {
+function roomTransporterFixture__r74(c, list, planetId, st, u, v) {
 u = u === undefined ? .22 : u;
 v = v === undefined ? .74 : v;
 list.push({ v, draw: () => {
@@ -27295,7 +27295,7 @@ c.restore();
 }
 return { x: p.x, y: p.y - bh / 2, top: p.y - bh, w: bw, h: bh, s: p.s, base: p.y };
 }
-function roomTerminal(c, list, wx, label, colour, tab, opts) {
+function roomTerminal__r74(c, list, wx, label, colour, tab, opts) {
 if (!r33Theme())
 return roomTerminal__r33(c, list, wx, label, colour, tab, opts);
 list.push({ v: -1, draw: () => {
@@ -27362,7 +27362,7 @@ c.restore();
 world.hits.push({ x: p.x, y: p.y, r: Math.max(w, h) * .7, z: 5, onTap: () => worldOpenHolo(tab, Object.assign({ title: label }, opts || {})) });
 } });
 }
-function roomShelfSlots(c, items, src, colour, opts) {
+function roomShelfSlots__r74(c, items, src, colour, opts) {
 const th = r33Theme();
 if (!th)
 return roomShelfSlots__r33(c, items, src, colour, opts);
@@ -27395,7 +27395,7 @@ finally {
 roomNeonPath = save;
 }
 }
-function r33Plant(c, u, v, big) {
+function r33Plant__r74(c, u, v, big) {
 const p = roomFloorPt(u, v), s = p.s * (big ? 1.4 : 1);
 c.save();
 c.fillStyle = "rgba(0,0,0,.3)";
@@ -27427,7 +27427,7 @@ c.restore();
 }
 c.restore();
 }
-function r33Crate(c, u, v, k, col) {
+function r33Crate__r74(c, u, v, k, col) {
 const p = roomFloorPt(u, v), s = p.s * (k || 1);
 const w = 34 * s, h = 28 * s, d = 8 * s;
 c.save();
@@ -27456,7 +27456,7 @@ c.lineTo(p.x - w / 2, p.y);
 c.stroke();
 c.restore();
 }
-function r33Barrel(c, u, v, col, glow) {
+function r33Barrel__r74(c, u, v, col, glow) {
 const p = roomFloorPt(u, v), s = p.s;
 c.save();
 c.fillStyle = "rgba(0,0,0,.3)";
@@ -27502,7 +27502,7 @@ c.clip();
 draw(a.x, a.y, b.x - a.x, b.y - a.y);
 c.restore();
 }
-function r33SideDoor(c, list, side, target, label, col) {
+function r33SideDoor__r74(c, list, side, target, label, col) {
 list.push({ v: .36, draw: () => {
 const u = side < 0 ? .012 : .988;
 const fa = roomFloorPt(u, .36), fb = roomFloorPt(u, .64);
@@ -59889,7 +59889,7 @@ r71ClampTop(holo, !holo.classList.contains("tail-up"));
 catch (error) { }
 return r;
 }
-function worldShowBubble(spec) {
+function worldShowBubble__r74(spec) {
 const r = worldShowBubble__r71(spec);
 try {
 r71ClampTop(document.getElementById("worldBubble"), false);
@@ -60299,7 +60299,7 @@ c.lineTo(rect.x + rect.w + 2, sy);
 c.stroke();
 c.restore();
 }
-function roomScreenToFloor(x, y) {
+function roomScreenToFloor__r74(x, y) {
 if (r72.on && roomState)
 return roomScreenToFloor__r72(x - r72.off.x, y - r72.off.y);
 return roomScreenToFloor__r72(x, y);
@@ -60764,6 +60764,7 @@ const B = { x0: best.x0 + w * inset, x1: best.x1 - w * inset, y0: best.y0 + d * 
 zf: Math.max(.02, best.z0) + .012, z1: best.dome ? best.z0 + (best.z1 - best.z0) * .62 : best.z1 };
 if (B.x1 - B.x0 < .2 || B.y1 - B.y0 < .15)
 return null;
+B.z1 = Math.min(B.z1, B.zf + Math.max(B.x1 - B.x0, B.y1 - B.y0) * .85);
 r73.bodies[key] = B;
 return B;
 }
@@ -60778,28 +60779,99 @@ catch (error) { }
 const key = r72KeyFor(roomState);
 return !!(key && r72.seen[key] && r72.snap);
 }
-function r73Camera(W, H, body, dpr, maxU) {
+function r74PlanetA() {
+try {
+const m = r72.seen[r72KeyFor(roomState)];
+const A = m && m.A;
+if (A && A[0][0] > .85 && A[1][2] > .5)
+return A.map(r => r.slice());
+}
+catch (error) { }
 const sa = Math.sin(R73_PITCH), ca = Math.cos(R73_PITCH);
-const bw = body.x1 - body.x0, bd = body.y1 - body.y0, bh = body.z1 - body.zf;
+return [[1, 0, 0], [0, -sa, ca], [0, ca, sa]];
+}
+function r74Real(cam, p) {
+const B = cam.B, A = cam.A, u = cam.unit;
+const d = B[0] || 1;
+const scr = v => [(B[0] * v[0] - B[2] * v[1]) * u, (B[1] * v[0] - B[3] * v[1]) * u];
+const sX = scr(A[0]), sY = scr(A[1]), sZ = scr(A[2]);
+return [(cam.Ox + sX[0] * p[0] + sY[0] * p[1] + sZ[0] * p[2]) / d, (cam.Oy + sX[1] * p[0] + sY[1] * p[1] + sZ[1] * p[2]) / d];
+}
+function r73Camera(W, H, body, dpr, maxU) {
+const A = r74PlanetA();
+const sa = Math.max(.25, Math.min(.9, -A[1][1])), ca = Math.sqrt(1 - sa * sa);
 const safe = typeof r71SafeTop === "function" ? r71SafeTop() : 0;
-const avail = H - safe - 60 - 150;
-let U = Math.min(W * .86 / bw, avail / (sa * bd + ca * bh), maxU || 1e9);
-const Ox = W / 2 - U * (body.x0 + body.x1) / 2;
-const top = -ca * bh, bot = sa * bd;
-const midModel = (sa * (body.y0 + body.y1) / 2) + (-ca * (body.zf + body.z1) / 2);
-const Oy = safe + 60 + avail * .5 - U * midModel;
-const A = [[1, 0, 0], [0, -sa, ca], [0, ca, sa]];
-return { Ox: Ox * dpr, Oy: Oy * dpr, B: [dpr, 0, 0, dpr], unit: U, A, U, sa, ca, ox: Ox, oy: Oy, body };
+const top = safe + 58, avail = H - top - 150;
+const one = { Ox: 0, Oy: 0, B: [1, 0, 0, 1], unit: 1, A };
+let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+[body.x0, body.x1].forEach(x => [body.y0, body.y1].forEach(y => [body.zf, body.z1].forEach(z => {
+const q = r74Real(one, [x, y, z]);
+x0 = Math.min(x0, q[0]);
+x1 = Math.max(x1, q[0]);
+y0 = Math.min(y0, q[1]);
+y1 = Math.max(y1, q[1]);
+})));
+const U = Math.min(W * .9 / (x1 - x0), avail / (y1 - y0), maxU || 1e9);
+const ox = W / 2 - U * (x0 + x1) / 2, oy = top + avail * .5 - U * (y0 + y1) / 2;
+return { Ox: ox * dpr, Oy: oy * dpr, B: [dpr, 0, 0, dpr], unit: U, A, U, sa, ca, ox, oy, body };
+}
+function r74Flat(cam) {
+const b = cam.body;
+const mid = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.zf + b.z1) / 2];
+const r = r74Real(cam, mid);
+const U = cam.U, sa = cam.sa, ca = cam.ca;
+return { U, sa, ca, fx: r[0] - U * mid[0], fy: r[1] - U * (sa * mid[1] - ca * mid[2]) };
+}
+function r74FlatPt(F, p) {
+return [F.fx + F.U * p[0], F.fy + F.U * (F.sa * p[1] - F.ca * p[2])];
 }
 function r73Geo(cam, W, H) {
-const b = cam.body, U = cam.U, sa = cam.sa, ca = cam.ca;
-const X = x => cam.ox + U * x;
-const Y = (y, z) => cam.oy + U * (sa * y - ca * z);
-const backW = U * (b.x1 - b.x0);
-const g = { W, H, cx: X((b.x0 + b.x1) / 2), backW, frontW: backW, wallTop: Y(b.y0, b.z1), backY: Y(b.y0, b.zf), frontY: Y(b.y1, b.zf), r73: true };
+const b = cam.body, F = r74Flat(cam);
+const X = x => F.fx + F.U * x;
+const Y = (y, z) => F.fy + F.U * (F.sa * y - F.ca * z);
+const backW = F.U * (b.x1 - b.x0);
+const g = { W, H, cx: X((b.x0 + b.x1) / 2), backW, frontW: backW, wallTop: Y(b.y0, b.z1), backY: Y(b.y0, b.zf), frontY: Y(b.y1, b.zf), r73: true, r74: true, F };
 const old = roomGeometry__r73(W, H);
-g.fs = Math.max(.42, Math.min(1, Math.min(backW / old.backW, ((g.backY - g.wallTop) / (old.backY - old.wallTop)) * 1.25)));
+g.fs = Math.max(.42, Math.min(1.15, Math.min(backW / old.backW, ((g.backY - g.wallTop) / (old.backY - old.wallTop)) * 1.25)));
 return g;
+}
+function r74Aff(F0, F1, F2, R0, R1, R2) {
+const ux = F1[0] - F0[0], uy = F1[1] - F0[1], vx = F2[0] - F0[0], vy = F2[1] - F0[1];
+const det = ux * vy - uy * vx || 1e-6;
+const i00 = vy / det, i01 = -vx / det, i10 = -uy / det, i11 = ux / det;
+const rux = R1[0] - R0[0], ruy = R1[1] - R0[1], rvx = R2[0] - R0[0], rvy = R2[1] - R0[1];
+const a = rux * i00 + rvx * i10, c = rux * i01 + rvx * i11;
+const b = ruy * i00 + rvy * i10, d = ruy * i01 + rvy * i11;
+return [a, b, c, d, R0[0] - a * F0[0] - c * F0[1], R0[1] - b * F0[0] - d * F0[1]];
+}
+function r74PlaneY(y) {
+const cam = r73.cam, b = cam.body, F = roomGeo.F;
+const P = [[b.x0, y, b.zf], [b.x1, y, b.zf], [b.x0, y, b.z1]];
+return r74Aff(...P.map(p => r74FlatPt(F, p)), ...P.map(p => r74Real(cam, p)));
+}
+function r74Floor() {
+const cam = r73.cam, b = cam.body, F = roomGeo.F;
+const P = [[b.x0, b.y0, b.zf], [b.x1, b.y0, b.zf], [b.x0, b.y1, b.zf]];
+return r74Aff(...P.map(p => r74FlatPt(F, p)), ...P.map(p => r74Real(cam, p)));
+}
+function r74DepthOf(v) {
+const b = r73.cam.body;
+return b.y0 + (b.y1 - b.y0) * Math.max(0, Math.min(1.05, v));
+}
+function r74Apply(M, x, y) {
+return [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
+}
+function r74Inv(M) {
+const det = M[0] * M[3] - M[1] * M[2] || 1e-6;
+const a = M[3] / det, b = -M[1] / det, c = -M[2] / det, d = M[0] / det;
+return [a, b, c, d, -(a * M[4] + c * M[5]), -(b * M[4] + d * M[5])];
+}
+function r74ToScreen(x, y) {
+const g = roomGeo;
+if (!(r73.on && g && g.r74))
+return [x, y];
+const M = y < g.backY ? r74PlaneY(r73.cam.body.y0) : r74PlaneY(r74DepthOf((y - g.backY) / Math.max(1, g.frontY - g.backY)));
+return r74Apply(M, x, y);
 }
 function roomGeometry(W, H) {
 if (r73.on && r73.cam)
@@ -60808,7 +60880,9 @@ return roomGeometry__r73(W, H);
 }
 function roomFloorPt(u, v) {
 const p = roomFloorPt__r73(u, v);
-if (roomGeo && roomGeo.r73)
+if (roomGeo && roomGeo.r74)
+p.s = .85 * roomGeo.fs;
+else if (roomGeo && roomGeo.r73)
 p.s *= roomGeo.fs;
 return p;
 }
@@ -60816,9 +60890,9 @@ function r73FloorModel(u, v) {
 const b = r73.cam.body;
 return [b.x0 + (b.x1 - b.x0) * u, b.y0 + (b.y1 - b.y0) * v];
 }
-function r73Draw(c, build, cut, alpha) {
+function r73Draw(c, build, cut, alpha, own) {
 const k = r73.cam;
-const o = Object.assign({}, r73.E && r73.E.m ? r73.E.m.opts : {}, { cut: cut || 0 });
+const o = Object.assign({}, own ? {} : r73.E && r73.E.m ? r73.E.m.opts : {}, { cut: cut || 0 });
 c.save();
 if (alpha != null)
 c.globalAlpha *= alpha;
@@ -60954,9 +61028,9 @@ const [mx, my] = r73FloorModel(u, v);
 const wm = bw / cam.U, hm = bh / (cam.U * cam.ca);
 const dm = Math.min(wm * .55, (cam.body.y1 - cam.body.y0) * .3);
 const z0 = cam.body.zf;
-r73Draw(c, (s) => {
+r74Prop(c, (s) => {
 s.box(mx - wm / 2, mx + wm / 2, my - dm, my, z0, z0 + hm, th.furn[1], null, { cols: { top: th.furnTop, front: th.furn[0] } });
-}, 0);
+});
 const x0 = p.x - bw / 2, y0 = p.y - bh;
 c.save();
 c.fillStyle = "rgba(0,0,0,.28)";
@@ -61001,8 +61075,8 @@ return { x: p.x, y: p.y - bh / 2, top: p.y - bh, w: bw, h: bh, s: p.s, base: p.y
 function r72PetPx(W) {
 if (r73.on && r73.cam && r73.E && roomGeo && roomGeo.r73) {
 const ratio = r73.E.ratio || .14;
-const smid = (.62 + .42 * .75) * (roomGeo.fs || 1);
-const drawn = Math.max(24, Math.min(W * .13, ratio * roomGeo.backW * .8));
+const smid = .85 * (roomGeo.fs || 1);
+const drawn = Math.max(24, Math.min(W * .12, ratio * roomGeo.backW * .65));
 return drawn / smid;
 }
 return r72PetPx__r73(W);
@@ -61076,12 +61150,646 @@ return;
 }
 r73.on = true;
 r72.on = false;
-drawRoomScene__r72(c, W, H, time);
-const g = roomGeo;
-if (g && g.r73) {
-r72.rect = { x: g.cx - g.backW / 2 - 8, y: g.wallTop - 8, w: g.backW + 16, h: g.frontY - g.wallTop + 16 };
-r72.enter = E;
+r74Room(c, W, H, time);
 }
+var r74 = { base: null, cur: null };
+function r74Set(c, M) {
+c.setTransform(r74.base);
+if (M)
+c.transform(M[0], M[1], M[2], M[3], M[4], M[5]);
+r74.cur = M;
+}
+function r74MapTargets(M, h0, d0) {
+const k = Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])) || 1;
+for (let i = h0; i < world.hits.length; i++) {
+const h = world.hits[i];
+if (h && typeof h.x === "number" && !h.r74) {
+const q = r74Apply(M, h.x, h.y);
+h.x = q[0];
+h.y = q[1];
+if (typeof h.r === "number")
+h.r *= k;
+if (typeof h.w === "number")
+h.w *= k;
+if (typeof h.h === "number")
+h.h *= k;
+h.r74 = 1;
+}
+}
+for (let i = d0; i < (world.drops || []).length; i++) {
+const h = world.drops[i];
+if (h && typeof h.x === "number" && !h.r74) {
+const q = r74Apply(M, h.x, h.y);
+h.x = q[0];
+h.y = q[1];
+if (typeof h.r === "number")
+h.r *= k;
+h.r74 = 1;
+}
+}
+}
+function r74Under(c, M, fn) {
+const h0 = world.hits.length, d0 = (world.drops || []).length;
+c.save();
+r74Set(c, M);
+try {
+return fn();
+}
+finally {
+c.restore();
+r74MapTargets(M, h0, d0);
+}
+}
+function r74Room(c, W, H, time) {
+roomGeo = roomGeometry(W, H);
+world.scene = { mode: "room", W, H };
+const st = roomStyle();
+r74.base = c.getTransform();
+const g = roomGeo, b = r73.cam.body;
+const Mwall = r74PlaneY(b.y0), Mfloor = r74Floor();
+c.fillStyle = "#03050f";
+c.fillRect(0, 0, W, H);
+r74Shell(c, W, H, st, time, Mwall, Mfloor);
+const list = r74Under(c, Mwall, () => roomFixtures(c, time)) || [];
+if (!roomState)
+return;
+r74Dress(c, list);
+r74Under(c, Mfloor, () => {
+roomFloorItems(c, list);
+roomRemoteRoamers(c, list);
+});
+const pet = getRoamingPet();
+list.push({ v: roomState.v, pet: true, draw: () => {
+if (!pet || !roomState)
+return;
+const p = roomFloorPt(roomState.u, Math.min(1, roomState.v));
+const size = r72PetPx(W) * p.s;
+c.save();
+c.globalAlpha = .35;
+c.fillStyle = "#000";
+c.beginPath();
+c.ellipse(p.x, p.y, size * .42, size * .12, 0, 0, Math.PI * 2);
+c.fill();
+c.restore();
+let seed = 0;
+for (let i = 0; i < pet.id.length; i++)
+seed += pet.id.charCodeAt(i);
+const anim = roamingIsMoving ? seed + performance.now() / 1000 * ROAM_WALK_ANIM_BOOST : seed;
+const ghost = world.effects.some(e => e.type === "ghost-shield" && e.petId === pet.id);
+c.save();
+if (ghost)
+c.globalAlpha = .45 + .2 * Math.sin(performance.now() / 60);
+withPetBack(roamingHeadingUp, () => drawSpacePet(c, selectedStartPlanet, p.x, p.y - size * .5, size, pet.energy, anim, pet.species, false, "builder", roamingFacingScale));
+c.restore();
+worldDrawCarried(c, pet, p.x, p.y - size * .5, size, true);
+world.hits.push({ x: p.x, y: p.y - size * .5, r: size * .55, z: 25, passThrough: true, onTap: () => worldUseCarried(pet, { x: p.x, y: p.y - size * 1.2 }) });
+} });
+list.sort((a, b) => a.v - b.v);
+list.forEach(f => {
+const M = f.plane != null ? r74PlaneY(f.plane) : f.v < 0 ? Mwall : r74PlaneY(r74DepthOf(f.v));
+try {
+r74Under(c, M, () => f.v >= 0 ? r74FloorCircles(c, f.draw) : f.draw());
+}
+catch (error) {
+console.error("Room draw failed:", error);
+}
+});
+list.forEach(f => {
+if (!f.walk || !roomState || roomState.viewOnly)
+return;
+const inside = Math.hypot(roomState.u - f.walk.u, (roomState.v - f.walk.v) * 1.3) < f.walk.r;
+if (inside && !roomState.inside[f.walk.id]) {
+roomState.inside[f.walk.id] = true;
+f.walk.onWalk();
+}
+else if (!inside && roomState) {
+roomState.inside[f.walk.id] = false;
+}
+});
+if (!roomState)
+return;
+r74Exit(c, W, H, time);
+const k = Math.min(1, (performance.now() - roomState.t0) / 320);
+if (k < 1 && !r73.E) {
+c.save();
+c.globalAlpha = 1 - k;
+c.fillStyle = "#000";
+c.fillRect(0, 0, W, H);
+c.restore();
+}
+worldDrawOverlay(c, W, H);
+}
+function r74FloorCircles(c, fn) {
+const sv = c.ellipse, sa = roomGeo.F.sa;
+c.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) {
+if (!rot && rx > 0 && ry < rx * .42 && ry > rx * .12)
+ry = rx * sa;
+return sv.call(this, x, y, rx, ry, rot || 0, a0, a1, ccw);
+};
+try {
+return fn();
+}
+finally {
+c.ellipse = sv;
+}
+}
+function r74Shell(c, W, H, st, time, Mwall, Mfloor) {
+const E = r73.E, g = roomGeo;
+const th = r33Theme();
+const col = (st && st.colour) || "#5ff3ff";
+c.save();
+c.setTransform(1, 0, 0, 1, 0, 0);
+r72Backdrop(c, E, r72Map(E, 1, W, H), 0, 1);
+c.restore();
+r73Draw(c, E.m.build, 1);
+const bl = g.cx - g.backW / 2, br = g.cx + g.backW / 2;
+const fade = Math.max(0, Math.min(1, (performance.now() - E.t0 - R73_IN_MS * .72) / (R73_IN_MS * .28)));
+r74.fade = fade;
+c.save();
+c.globalAlpha *= fade;
+r74Under(c, Mwall, () => {
+c.beginPath();
+c.rect(bl, g.wallTop, g.backW, g.backY - g.wallTop);
+c.clip();
+if (th)
+r33WallFill(c, th, bl, g.wallTop, g.backW, g.backY - g.wallTop, time, false);
+else {
+const wg = c.createLinearGradient(0, g.wallTop, 0, g.backY);
+wg.addColorStop(0, "#1c2338");
+wg.addColorStop(1, "#10141f");
+c.fillStyle = wg;
+c.fillRect(bl, g.wallTop, g.backW, g.backY - g.wallTop);
+}
+const lg = c.createLinearGradient(0, g.wallTop, 0, g.backY);
+lg.addColorStop(0, "rgba(255,255,255,.10)");
+lg.addColorStop(1, "rgba(0,0,0,.2)");
+c.fillStyle = lg;
+c.fillRect(bl, g.wallTop, g.backW, g.backY - g.wallTop);
+});
+r74Under(c, Mfloor, () => {
+c.beginPath();
+c.rect(bl, g.backY, g.backW, g.frontY - g.backY);
+c.clip();
+if (th)
+r33FloorFill(c, th, W, H, g, bl, br, time);
+else {
+c.fillStyle = "#1a2032";
+c.fillRect(bl, g.backY, g.backW, g.frontY - g.backY);
+}
+const sg = c.createLinearGradient(0, g.backY, 0, g.backY + (g.frontY - g.backY) * .35);
+sg.addColorStop(0, "rgba(0,0,0,.35)");
+sg.addColorStop(1, "rgba(0,0,0,0)");
+c.fillStyle = sg;
+c.fillRect(bl, g.backY, g.backW, g.frontY - g.backY);
+c.strokeStyle = th ? th.trim : col;
+c.lineWidth = 2.5;
+c.globalAlpha *= .85;
+c.beginPath();
+c.moveTo(bl, g.backY);
+c.lineTo(br, g.backY);
+c.stroke();
+});
+c.restore();
+const b = r73.cam.body, t = Math.max(.022, (b.x1 - b.x0) * .03);
+const sec = th ? (th.wallB || "#2a3352") : "#2a3352";
+c.save();
+c.globalAlpha *= fade;
+r73Draw(c, s => {
+s.box(b.x0 - t, b.x0, b.y0 - t, b.y1, b.zf, b.z1, sec, null, { cols: { top: r33Shade(sec, 1.35) } });
+s.box(b.x1, b.x1 + t, b.y0 - t, b.y1, b.zf, b.z1, sec, null, { cols: { top: r33Shade(sec, 1.35) } });
+s.box(b.x0 - t, b.x1 + t, b.y0 - t, b.y0, b.z1, b.z1 + .012, sec, null, { cols: { top: r33Shade(sec, 1.35) } });
+s.box(b.x0 - t, b.x1 + t, b.y1 - .004, b.y1 + t * .6, Math.max(0, b.zf - .05), b.zf, r33Shade(sec, .7), null, { cols: { top: th ? th.trim : col } });
+}, 0);
+c.restore();
+}
+function r74Exit(c, W, H, time) {
+const b = r73.cam.body;
+const fade = r74.fade == null ? 1 : r74.fade;
+const q = r74Real(r73.cam, [(b.x0 + b.x1) / 2, b.y1, Math.max(0, b.zf - .05)]);
+const pulse = .6 + .4 * Math.sin(time * 3);
+const sw = 110, sh = 30;
+const ex = q[0], ey = Math.min(H - 150, q[1] + (roomState && roomState.id === "ship-factory" ? 48 : 16));
+c.save();
+c.globalAlpha *= fade;
+c.fillStyle = "rgba(6,30,20,.95)";
+c.beginPath();
+if (c.roundRect)
+c.roundRect(ex - sw / 2, ey, sw, sh, 8);
+else
+c.rect(ex - sw / 2, ey, sw, sh);
+c.fill();
+c.strokeStyle = "#7dffb0";
+c.shadowColor = "#7dffb0";
+c.shadowBlur = 8 + 6 * pulse;
+c.lineWidth = 2;
+c.stroke();
+c.shadowBlur = 0;
+c.fillStyle = "#bfffd9";
+c.font = "900 14px system-ui,sans-serif";
+c.textAlign = "center";
+c.textBaseline = "middle";
+c.fillText("▼ EXIT ▼", ex, ey + sh / 2 + 1);
+c.restore();
+if (fade > .5)
+world.hits.push({ x: ex, y: ey + sh / 2, r: Math.max(56, sw * .6), z: 40, r74: 1, onTap: () => leaveRoom() });
+r72.rect = { x: Math.min(...[0, 1].map(i => r74Real(r73.cam, [i ? b.x1 : b.x0, b.y1, b.zf])[0])) - 16, y: r74Real(r73.cam, [b.x0, b.y0, b.z1])[1] - 16, w: 0, h: 0 };
+const xr = r74Real(r73.cam, [b.x1, b.y1, b.zf]), yb = r74Real(r73.cam, [b.x1, b.y1, b.zf])[1];
+r72.rect.w = xr[0] + 16 - r72.rect.x;
+r72.rect.h = yb + 16 - r72.rect.y;
+r72.enter = r73.E;
+}
+function roomScreenToFloor(x, y) {
+if (r73.on && roomGeo && roomGeo.r74 && r73.cam) {
+const q = r74Apply(r74Inv(r74Floor()), x, y);
+return roomScreenToFloor__r74(q[0], q[1]);
+}
+return roomScreenToFloor__r74(x, y);
+}
+function worldShowBubble(spec) {
+if (spec && r73.on && roomState && roomGeo && roomGeo.r74 && typeof spec.x === "number" && !spec.r74) {
+const q = r74ToScreen(spec.x, spec.y);
+spec = Object.assign({}, spec, { x: q[0], y: q[1], r74: 1 });
+}
+return worldShowBubble__r74(spec);
+}
+function r74Muted(c, mute, fn, until) {
+const saved = {};
+let on = true;
+const names = ["fill", "fillRect", "stroke", "strokeRect"];
+names.forEach(n => {
+saved[n] = c[n];
+c[n] = function () {
+if (on && mute(n, this))
+return;
+return saved[n].apply(this, arguments);
+};
+});
+const neon = roomNeonPath;
+roomNeonPath = function () {
+if (on)
+return;
+return neon.apply(this, arguments);
+};
+let undo = null;
+if (until) {
+const f = window[until];
+window[until] = function () {
+on = false;
+return f.apply(this, arguments);
+};
+undo = () => {
+window[until] = f;
+};
+}
+try {
+return fn();
+}
+finally {
+names.forEach(n => {
+c[n] = saved[n];
+});
+roomNeonPath = neon;
+if (undo)
+undo();
+}
+}
+function r74Wrap(it, pre, mute, until) {
+const d = it.draw;
+it.draw = () => {
+pre();
+if (mute)
+r74Muted(r74.c, mute, d, until);
+else
+d();
+};
+}
+function r74Base(u, v) {
+const p = roomFloorPt(u, v), [mx, my] = r73FloorModel(u, v);
+return { s: p.s, mx, my, z: r73.cam.body.zf };
+}
+function r74Dress(c, list) {
+r74.c = c;
+const id = roomState && roomState.id, kind = roomState && roomState.kind;
+const st = roomStyle();
+const col = (st && st.colour) || "#5ff3ff", acc = (st && st.accent) || col;
+const rgba = (hex, a) => {
+const h = hex.replace("#", "");
+const n = parseInt(h.length === 3 ? h.split("").map(x => x + x).join("") : h, 16);
+return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")";
+};
+list.forEach(it => {
+if (!it || typeof it.draw !== "function")
+return;
+if (kind !== "structure")
+return;
+if (id === "pilot-training" && it.walk && /^pod-/.test(it.walk.id)) {
+const u = it.walk.u;
+r74Wrap(it, () => {
+const B = r74Base(u, .42), t = performance.now() / 1000;
+const R = r74W(40 * B.s), h = r74Hz(92 * B.s);
+r74Prop(c, sc => {
+sc.cyl(B.mx, B.my, R * 1.08, R * 1.04, B.z, B.z + .02, 20, "#2a3140", null, { topCol: "#1b2230" });
+sc.cyl(B.mx, B.my, R, R, B.z + .02, B.z + h, 20, rgba(col, (.16 + .06 * Math.sin(t * 3 + u * 9)).toFixed(3)), null, { glass: 1, noTop: 1, stroke: false });
+[0, 1, 2, 3].forEach(i => {
+const a = i * Math.PI / 2 + Math.PI / 4, x = B.mx + Math.sin(a) * R, y = B.my + Math.cos(a) * R;
+sc.box(x - .006, x + .006, y - .006, y + .006, B.z + .02, B.z + h, "#3a4658");
+});
+sc.cyl(B.mx, B.my, R * 1.06, R * 1.06, B.z + h, B.z + h + .018, 20, "#3a4658", null, { topCol: rgba(col, .5) });
+});
+}, n => n === "fillRect");
+}
+else if (id === "pilot-training" && it.v === .2) {
+it.draw = () => {
+const B = r74Base(.1, .22), k = B.s;
+const w = r74W(26 * k), h = r74Hz(96 * k), d = .05;
+r74Prop(c, sc => {
+[-1, 1].forEach(sd => sc.box(B.mx + sd * w - .008, B.mx + sd * w + .008, B.my - d, B.my - d + .016, B.z, B.z + h, "#8a96a6"));
+sc.box(B.mx - w - .008, B.mx + w + .008, B.my - d, B.my - d + .016, B.z + h - .012, B.z + h + .004, "#8a96a6");
+[-13, 13].forEach((dx, i) => {
+const x = B.mx + r74W(dx * k), tw = r74W(10 * k), top = B.z + h - r74Hz(14 * k);
+const tz = top - r74Hz(34 * k);
+sc.box(x - tw, x + tw, B.my - d - .02, B.my - d + .02, tz, top, "#eef2f7");
+sc.box(x - tw * 1.02, x + tw * 1.02, B.my - d - .021, B.my - d + .021, tz + r74Hz(18 * k), tz + r74Hz(22 * k), i ? "#ff8a3a" : "#3a7bd5");
+[-1, 1].forEach(sd => sc.box(x + sd * tw * .5 - tw * .38, x + sd * tw * .5 + tw * .38, B.my - d - .016, B.my - d + .016, tz - r74Hz(24 * k), tz, "#e3e9f0"));
+sc.dome(x, B.my - d, r74W(8 * k), top, 10, 3, "#dfe6ee");
+sc.box(x - r74W(5 * k), x + r74W(5 * k), B.my - d + .012, B.my - d + .03, top + r74Hz(2 * k), top + r74Hz(8 * k), "#2a3550");
+});
+});
+};
+}
+else if (id === "pilot-training" && it.v === .7) {
+r74Wrap(it, () => {
+const B = r74Base(.18, .7), k = B.s, t = performance.now() / 1000;
+const poleH = r74Hz(58 * k);
+r74Prop(c, sc => {
+sc.cyl(B.mx, B.my, r74W(22 * k), r74W(20 * k), B.z, B.z + r74Hz(6 * k), 16, "#5a6577", null, { topCol: "#3a4352" });
+sc.cyl(B.mx, B.my, r74W(16 * k), r74W(16 * k), B.z + r74Hz(6 * k), B.z + r74Hz(7 * k), 16, "#3a4352", null, { topCol: rgba("#5ff3ff", (.4 + .3 * Math.sin(t * 2.5)).toFixed(2)) });
+sc.cyl(B.mx, B.my, r74W(2.6 * k), r74W(2.6 * k), B.z + r74Hz(6 * k), B.z + poleH, 8, "#9aa6b8");
+});
+}, () => true, "r57Helmet");
+}
+else if (id === "powerup-forge" && it.walk && it.walk.id === "anvil") {
+r74Wrap(it, () => {
+const B = r74Base(.5, .46), k = B.s;
+const W_ = r74W, Hz = r74Hz;
+const steel = "#2c3040", top = "#4a5064";
+r74Prop(c, sc => {
+sc.box(B.mx - W_(30 * k), B.mx + W_(30 * k), B.my - .07, B.my, B.z, B.z + Hz(10 * k), steel, null, { cols: { top } });
+sc.box(B.mx - W_(18 * k), B.mx + W_(18 * k), B.my - .06, B.my - .012, B.z + Hz(10 * k), B.z + Hz(26 * k), steel, null, { cols: { top } });
+sc.box(B.mx - W_(34 * k), B.mx + W_(30 * k), B.my - .075, B.my + .004, B.z + Hz(26 * k), B.z + Hz(38 * k), steel, null, { cols: { top: "#6a7288" } });
+const hx = B.mx + W_(30 * k), hz0 = B.z + Hz(26 * k), hz1 = B.z + Hz(38 * k), y0 = B.my - .075, y1 = B.my + .004, tip = B.mx + W_(58 * k);
+sc.poly([[hx, y1, hz1], [tip, (y0 + y1) / 2, hz1], [hx, y1, hz0]], [.3, .95, 0], steel);
+sc.poly([[hx, y0, hz1], [hx, y1, hz1], [tip, (y0 + y1) / 2, hz1]], [0, 0, 1], "#6a7288");
+});
+}, (n, cc) => n === "fill" && /8, 10, 24/.test(String(cc.fillStyle)));
+}
+else if ((id === "satellite-factory" || id === "ship-factory") && it.v === .45) {
+const u = id === "ship-factory" ? .5 : .55;
+const rr = id === "ship-factory" ? 96 : 62;
+r74Wrap(it, () => {
+const B = r74Base(u, .45), k = B.s;
+const R = r74W(rr * k);
+r74Prop(c, sc => {
+sc.cyl(B.mx, B.my, R, R * .97, B.z, B.z + .026, 28, "#2a3140", null, { topCol: "#1c2533" });
+sc.cyl(B.mx, B.my, R * .62, R * .62, B.z + .026, B.z + .034, 28, "#3a4658", null, { topCol: rgba(col, .28) });
+if (id === "satellite-factory")
+[0, 1, 2].forEach(i => {
+const a = i * Math.PI * 2 / 3 + .4;
+const x = B.mx + Math.sin(a) * R * .8, y = B.my + Math.cos(a) * R * .8;
+sc.box(x - .008, x + .008, y - .008, y + .008, B.z + .026, B.z + r74Hz(40 * k), "#8a96a6");
+});
+});
+});
+}
+else if (id === "stock" && it.v === .66) {
+it.draw = () => {
+const B = r74Base(.9, .66), k = B.s;
+const bw = r74W(14 * k), bd = r74W(7 * k), bh = r74Hz(7 * k);
+r74Prop(c, sc => {
+for (let row = 0; row < 3; row++)
+for (let i = 0; i < 3 - row; i++) {
+const x = B.mx - r74W(16 * k) + i * r74W(16 * k) + row * r74W(8 * k);
+const z = B.z + row * bh;
+sc.hip(x, x + bw, B.my - bd, B.my, z, x + bw * .18, x + bw * .82, B.my - bd * .8, B.my - bd * .2, z + bh, "#e8b830", null, {});
+}
+});
+};
+}
+});
+}
+function r74On() {
+return !!(r73.on && roomGeo && roomGeo.r74 && r73.cam);
+}
+function r74W(px) {
+return px / roomGeo.F.U;
+}
+function r74Hz(px) {
+return px / (roomGeo.F.U * roomGeo.F.ca);
+}
+function r74Model(x, yf, ym) {
+const F = roomGeo.F;
+return [(x - F.fx) / F.U, ym, (F.fy + F.U * F.sa * ym - yf) / (F.U * F.ca)];
+}
+function r74Prop(c, build) {
+r73Draw(c, (sc, ctx) => {
+const n = sc.F.length;
+build(sc, ctx);
+for (let i = n; i < sc.F.length; i++)
+if (sc.F[i].lw == null)
+sc.F[i].lw = .0022;
+}, 0, null, true);
+}
+function r74Norm(a, b, cc) {
+const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [cc[0] - a[0], cc[1] - a[1], cc[2] - a[2]];
+const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+const l = Math.hypot(...n) || 1;
+return n.map(x => x / l);
+}
+function r74Leaf(s, base, ang, tilt, len, wid, col) {
+const dx = Math.sin(ang), dy = Math.cos(ang);
+const tip = [base[0] + dx * len * Math.cos(tilt), base[1] + dy * len * Math.cos(tilt), base[2] + len * Math.sin(tilt)];
+const mid = [(base[0] + tip[0]) / 2, (base[1] + tip[1]) / 2, (base[2] + tip[2]) / 2 + len * .08];
+const l = [mid[0] - dy * wid, mid[1] + dx * wid, mid[2]], r = [mid[0] + dy * wid, mid[1] - dx * wid, mid[2]];
+let n = r74Norm(base, l, tip);
+if (n[2] < 0)
+n = n.map(x => -x);
+s.poly([base, l, tip, r], n, col, { lw: .5 / 150 });
+}
+function r33Plant(c, u, v, big) {
+if (!r74On())
+return r33Plant__r74(c, u, v, big);
+const p = roomFloorPt(u, v), k = p.s * (big ? 1.4 : 1);
+const [mx, my] = r73FloorModel(u, v);
+const z0 = r73.cam.body.zf;
+const r0 = r74W(9 * k), r1 = r74W(13 * k), h = r74Hz(22 * k);
+const t = performance.now() / 1000;
+r74Prop(c, s => {
+s.cyl(mx, my, r0, r1, z0, z0 + h, 10, "#8a4a2c", null, { topCol: "#3a2414" });
+s.cyl(mx, my, r1 * 1.06, r1 * 1.06, z0 + h * .86, z0 + h * 1.04, 10, "#a85a34", null, { topCol: "#3a2414" });
+const base = [mx, my, z0 + h * 1.02];
+for (let i = 0; i < 9; i++) {
+const a = i * 2.4 + .3 + Math.sin(t * .8 + i) * .05;
+const tilt = .7 + (i % 3) * .22;
+const len = r74W((30 + (i % 3) * 9) * k);
+r74Leaf(s, base, a, tilt, len, len * .2, i % 2 ? "#3f8a3a" : "#57a84a");
+}
+});
+}
+function r33Barrel(c, u, v, col, glow) {
+if (!r74On())
+return r33Barrel__r74(c, u, v, col, glow);
+const p = roomFloorPt(u, v), k = p.s;
+const [mx, my] = r73FloorModel(u, v);
+const z0 = r73.cam.body.zf, r = r74W(13 * k), h = r74Hz(34 * k);
+r74Prop(c, s => {
+s.cyl(mx, my, r, r, z0, z0 + h, 14, col, null, { topCol: glow || r33Shade(col, 1.2) });
+[.22, .76].forEach(f => s.cyl(mx, my, r * 1.05, r * 1.05, z0 + h * f, z0 + h * (f + .06), 14, r33Shade(col, .55), null, { noTop: 1 }));
+});
+}
+function r33Crate(c, u, v, kk, col) {
+if (!r74On())
+return r33Crate__r74(c, u, v, kk, col);
+const p = roomFloorPt(u, v), k = p.s * (kk || 1);
+col = col || "#8a6038";
+const [mx, my] = r73FloorModel(u, v);
+const z0 = r73.cam.body.zf, w = r74W(34 * k), h = r74Hz(28 * k);
+const planks = (cc, fw, fh, tt, px) => {
+cc.strokeStyle = "rgba(40,20,8,.75)";
+cc.lineWidth = 2 * px;
+cc.strokeRect(fw * .06, fh * .06, fw * .88, fh * .88);
+cc.beginPath();
+cc.moveTo(fw * .06, fh * .06);
+cc.lineTo(fw * .94, fh * .94);
+cc.moveTo(fw * .94, fh * .06);
+cc.lineTo(fw * .06, fh * .94);
+cc.stroke();
+};
+r74Prop(c, s => s.box(mx - w / 2, mx + w / 2, my - w * .9, my, z0, z0 + h, col, { front: planks, side: planks }, { cols: { top: r33Shade(col, 1.25) } }));
+}
+function roomShelfSlots(c, items, src, colour, opts) {
+if (!r74On())
+return roomShelfSlots__r74(c, items, src, colour, opts);
+const th = r33Theme() || { furn: ["#3a4256", "#1e2436"], furnTop: "#56627c" };
+opts = Object.assign({}, opts || {});
+if (roomState && roomState.id === "stock" && roomState.kind === "structure")
+opts.x1 = Math.min(opts.x1 !== undefined ? opts.x1 : .92, .54);
+const rows = opts.rows || 3;
+const top = opts.top !== undefined ? opts.top : .12;
+const bottom = opts.bottom !== undefined ? opts.bottom : .92;
+const x0 = opts.x0 !== undefined ? opts.x0 : .08, x1 = opts.x1 !== undefined ? opts.x1 : .92;
+const rowH = (bottom - top) / rows;
+const b = r73.cam.body, y0 = b.y0, dep = Math.min(.06, (b.y1 - b.y0) * .11);
+const A = roomWallPt(x0 - .01, top - .02), B = roomWallPt(x1 + .01, bottom + .02);
+const ma = r74Model(A.x, A.y, y0), mb = r74Model(B.x, B.y, y0);
+r74Prop(c, s => {
+s.box(ma[0], mb[0], y0, y0 + .012, mb[2], ma[2], r33Shade(th.furn[1], .7));
+[ma[0], mb[0] - .018].forEach(x => s.box(x, x + .018, y0, y0 + dep, mb[2], ma[2], th.furn[1], null, { cols: { top: th.furnTop } }));
+for (let r = 0; r < rows; r++) {
+const a = roomWallPt(x0, top + rowH * (r + 1));
+const z = r74Model(a.x, a.y, y0)[2];
+s.box(ma[0] + .018, mb[0] - .018, y0, y0 + dep, z - .014, z, th.furn[1], null, { cols: { top: th.furnTop, front: th.furn[0] } });
+}
+});
+const save = roomNeonPath;
+roomNeonPath = function () { };
+try {
+roomShelfSlots__r33(c, items, src, colour, opts);
+}
+finally {
+roomNeonPath = save;
+}
+}
+function roomTerminal(c, list, wx, label, colour, tab, opts) {
+if (!r74On())
+return roomTerminal__r74(c, list, wx, label, colour, tab, opts);
+if (roomState && roomState.id === "stock" && wx > .8)
+wx = .68;
+const tmp = [];
+roomTerminal__r74(c, tmp, wx, label, colour, tab, opts);
+const b = r73.cam.body, d = .03;
+tmp.forEach(it => list.push({ v: it.v, plane: b.y0 + d, draw: () => {
+const p = roomWallPt(wx, .32);
+const w = roomGeo.backW * .2, h = (roomGeo.backY - roomGeo.wallTop) * .36;
+const tl = r74Model(p.x - w / 2 - 5, p.y - h / 2 - 5, b.y0), br = r74Model(p.x + w / 2 + 5, p.y + h / 2 + 5, b.y0);
+const sb = r74Model(p.x, p.y + h / 2 + h * .18, b.y0);
+r74Prop(c, s => {
+s.box(sb[0] - .012, sb[0] + .012, b.y0, b.y0 + d * .7, sb[2], br[2], "#15181e");
+s.box(tl[0], br[0], b.y0, b.y0 + d, br[2], tl[2], "#1c2028", null, { cols: { front: "#1c2028" } });
+});
+it.draw();
+} }));
+}
+function roomTransporterFixture(c, list, planetId, st, u, v) {
+if (!r74On())
+return roomTransporterFixture__r74(c, list, planetId, st, u, v);
+u = u === undefined ? .22 : u;
+v = v === undefined ? .74 : v;
+const tmp = [];
+const sv = c.ellipse;
+roomTransporterFixture__r74(c, tmp, planetId, st, u, v);
+tmp.forEach(it => list.push({ v: it.v, draw: () => {
+const p = roomFloorPt(u, v), k = p.s;
+const [mx, my] = r73FloorModel(u, v);
+const z0 = r73.cam.body.zf, R = r74W(48 * k);
+const t = performance.now() / 1000;
+const ring = (cc, fw, fh) => { };
+r74Prop(c, s => {
+s.cyl(mx, my, R, R * .96, z0, z0 + .022, 24, "#2a3140", null, { topCol: "#1a2a36" });
+s.cyl(mx, my, R * .78, R * .78, z0 + .022, z0 + .03, 24, "#3a4658", null, { topCol: "rgba(95,243,255," + (.35 + .15 * Math.sin(t * 3)).toFixed(2) + ")" });
+});
+c.ellipse = function (x, y, rx, ry) {
+if (Math.abs(rx - 48 * k) < 1 || Math.abs(rx - 36 * k) < 1)
+return sv.call(this, x, y, 0.01, 0.01, 0, 0, 0);
+return sv.apply(this, arguments);
+};
+try {
+it.draw();
+}
+finally {
+c.ellipse = sv;
+}
+} }));
+}
+function r33SideDoor(c, list, side, target, label, col) {
+if (!r74On())
+return r33SideDoor__r74(c, list, side, target, label, col);
+list.push({ v: -.5, draw: () => {
+const b = r73.cam.body;
+const ruined = r30Ruined(selectedStartPlanet, target);
+const dw = Math.min(.12, (b.x1 - b.x0) * .1), dh = Math.min((b.z1 - b.zf) * .78, dw * 2.4);
+const x0 = side < 0 ? b.x0 + .02 : b.x1 - .02 - dw, x1 = x0 + dw, y = b.y0, z = b.zf;
+const tm = performance.now() / 1000;
+const glow = ruined ? "#3a2020" : r33Shade(col, .75 + .12 * Math.sin(tm * 2));
+r74Prop(c, s => {
+s.box(x0 - .016, x0, y, y + .03, z, z + dh + .016, "#d9a066");
+s.box(x1, x1 + .016, y, y + .03, z, z + dh + .016, "#d9a066");
+s.box(x0 - .016, x1 + .016, y, y + .03, z + dh, z + dh + .018, "#d9a066");
+s.box(x0, x1, y, y + .004, z, z + dh, glow, null, { stroke: false });
+});
+const q = r74Real(r73.cam, [(x0 + x1) / 2, y + .03, z + dh + .06]);
+c.save();
+c.setTransform(r74.base);
+c.font = "800 11px system-ui,sans-serif";
+const tw = c.measureText(label).width + 14;
+c.fillStyle = "rgba(8,10,18,.9)";
+c.beginPath();
+if (c.roundRect)
+c.roundRect(q[0] - tw / 2, q[1] - 10, tw, 20, 5);
+else
+c.rect(q[0] - tw / 2, q[1] - 10, tw, 20);
+c.fill();
+c.strokeStyle = ruined ? "#7a4a4a" : col;
+c.lineWidth = 1.5;
+c.stroke();
+c.fillStyle = ruined ? "#ff9a9a" : "#f6f2ea";
+c.textAlign = "center";
+c.textBaseline = "middle";
+c.fillText(ruined ? "✖ " + label : label, q[0], q[1] + 1);
+c.restore();
+const dm = r74Real(r73.cam, [(x0 + x1) / 2, y + .03, z + dh / 2]);
+world.hits.push({ x: dm[0], y: dm[1], r: Math.max(36, r73.cam.U * dw * .7), z: 9, r74: 1, onTap: () => r33GoThrough(target) });
+world.hits.push({ x: q[0], y: q[1], r: 24, z: 9, r74: 1, onTap: () => r33GoThrough(target) });
+} });
 }
 function r73Fly(c, E, cam, k, room, roomA) {
 c.save();
@@ -61192,6 +61900,14 @@ r73.on = false;
 r73.cam = null;
 }
 }, 500);
+(function () {
+try {
+const st = document.createElement("style");
+st.textContent = ".roam-hidden *{pointer-events:none !important}";
+document.head.appendChild(st);
+}
+catch (error) { }
+})();
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
