@@ -20898,7 +20898,7 @@ c.restore();
 } });
 });
 }
-function r27PenGeometry(W, H) {
+function r27PenGeometry__r75(W, H) {
 const g = roomGeometry(W, H);
 const cen = r26PenCentre();
 const tilt = .78;
@@ -35781,7 +35781,7 @@ if (r39IsStn(selectedStartPlanet) && tab === "vault")
 return "STATION MODULE";
 return planetBoardTitle__r39(tab);
 }
-function r26PenEntries(queue, p) {
+function r26PenEntries__r75(queue, p) {
 if (r39IsStn(selectedStartPlanet) && !hasStructure(selectedStartPlanet, "bio-dome"))
 return;
 return r26PenEntries__r56(queue, p);
@@ -44470,7 +44470,7 @@ c.textAlign = "center";
 c.fillText("GEAR BENCH", p.x, p.y + 12 * s);
 c.restore();
 }
-function r27PenFixtures(c, list, planetId, st, time) {
+function r27PenFixtures__r75(c, list, planetId, st, time) {
 r27PenFixtures__r56(c, list, planetId, st, time);
 list.push({ v: .34, draw: () => r56DrawBench(c, planetId, .66, .34) });
 }
@@ -60632,7 +60632,7 @@ const balls = ["#7a8cff", "#ff9de6", "#7fd8ff", "#8dffb0"];
 balls.forEach((col, i) => s.dome(-.24 + i * .16, -.05, .055, .35, 8, 3, col));
 [[-.18, .1], [0, .12], [.18, .1]].forEach(([x, y]) => s.dome(x, y, .045, .35, 7, 2, "#ffd76b"));
 };
-function r27PenProps(queue, p, cen) {
+function r27PenProps__r75(queue, p, cen) {
 const R = R26_PEN.r, c = p.c;
 const ll = (dl, dx) => ({ lat: cen.lat + dl * R, lon: (cen.lon || 0) + dx * R / Math.cos(cen.lat) });
 const u = Math.max(r53K * 9, p.width * .05);
@@ -60711,7 +60711,7 @@ return drawLaunchPad__r72(c, g, alpha, occupied, flight);
 }
 var r73 = { on: false, cam: null, E: null, bodies: {} };
 const R73_PITCH = .56, R73_IN_MS = 760;
-const R73_BODY = { "ship-factory": { x0: -.4, x1: .4, y0: -.42, y1: .42, zf: .052, z1: .4 } };
+const R73_BODY = { "ship-factory": { x0: -.4, x1: .4, y0: -.42, y1: .42, zf: .052, z1: .4, foot: { x0: -.47, x1: .47, y0: -.44, y1: .44, round: false } } };
 function r73Body(key, build) {
 if (r73.bodies[key])
 return r73.bodies[key];
@@ -60765,6 +60765,7 @@ zf: Math.max(.02, best.z0) + .012, z1: best.dome ? best.z0 + (best.z1 - best.z0)
 if (B.x1 - B.x0 < .2 || B.y1 - B.y0 < .15)
 return null;
 B.z1 = Math.min(B.z1, B.zf + Math.max(B.x1 - B.x0, B.y1 - B.y0) * .85);
+B.foot = { x0: best.x0, x1: best.x1, y0: best.y0, y1: best.y1, round: best.dome };
 r73.bodies[key] = B;
 return B;
 }
@@ -60804,7 +60805,8 @@ const safe = typeof r71SafeTop === "function" ? r71SafeTop() : 0;
 const top = safe + 58, avail = H - top - 150;
 const one = { Ox: 0, Oy: 0, B: [1, 0, 0, 1], unit: 1, A };
 let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-[body.x0, body.x1].forEach(x => [body.y0, body.y1].forEach(y => [body.zf, body.z1].forEach(z => {
+const fb = body.foot || body;
+[fb.x0, fb.x1].forEach(x => [fb.y0, fb.y1].forEach(y => [body.zf, body.z1].forEach(z => {
 const q = r74Real(one, [x, y, z]);
 x0 = Math.min(x0, q[0]);
 x1 = Math.max(x1, q[0]);
@@ -61073,6 +61075,8 @@ c.restore();
 return { x: p.x, y: p.y - bh / 2, top: p.y - bh, w: bw, h: bh, s: p.s, base: p.y };
 }
 function r72PetPx(W) {
+if (r75.pen && roomGeo && roomGeo.pen && r75.from)
+return r75PetPx(W);
 if (r73.on && r73.cam && r73.E && roomGeo && roomGeo.r73) {
 const ratio = r73.E.ratio || .14;
 const smid = .85 * (roomGeo.fs || 1);
@@ -61126,6 +61130,11 @@ return { Ox: r73Lerp(m.Ox, c1.Ox, k), Oy: r73Lerp(m.Oy, c1.Oy, k), B, unit: r73L
 U: c1.U, sa: c1.sa, ca: c1.ca, ox: c1.ox, oy: c1.oy, body: c1.body };
 }
 function drawRoomScene(c, W, H, time) {
+if (r75On()) {
+r73.on = false;
+return r75PenDraw(c, W, H, time);
+}
+r75.pen = null;
 if (!r73Eligible()) {
 r73.on = false;
 return drawRoomScene__r73(c, W, H, time);
@@ -61213,6 +61222,23 @@ r74Shell(c, W, H, st, time, Mwall, Mfloor);
 const list = r74Under(c, Mwall, () => roomFixtures(c, time)) || [];
 if (!roomState)
 return;
+const meas = r74Measure(W, H, time);
+list.forEach((it, i) => {
+const bb = meas[i];
+if (!bb || !it || !(it.v < 0) || it.plane != null || it.own)
+return;
+const wallA = g.backW * (g.backY - g.wallTop);
+if (!bb.taps && (bb.x1 - bb.x0) * (bb.y1 - bb.y0) > wallA * .4) {
+it.draw = () => { };
+return;
+}
+const d = it.draw;
+it.plane = b.y0 + .017;
+it.draw = () => {
+r74Panel(c, bb);
+d();
+};
+});
 r74Dress(c, list);
 r74Under(c, Mfloor, () => {
 roomFloorItems(c, list);
@@ -61293,79 +61319,158 @@ finally {
 c.ellipse = sv;
 }
 }
+function r74Foot() {
+const b = r73.cam.body;
+return b.foot || { x0: b.x0 - .03, x1: b.x1 + .03, y0: b.y0 - .03, y1: b.y1 + .03, round: false };
+}
+function r74FootPath(c, F, ff, z) {
+c.beginPath();
+if (ff.round) {
+const r = (ff.x1 - ff.x0) / 2, p = r74FlatPt(F, [(ff.x0 + ff.x1) / 2, (ff.y0 + ff.y1) / 2, z]);
+c.ellipse(p[0], p[1], F.U * r, F.U * F.sa * r, 0, 0, Math.PI * 2);
+return;
+}
+const a = r74FlatPt(F, [ff.x0, ff.y0, z]), b = r74FlatPt(F, [ff.x1, ff.y1, z]);
+const rr = Math.min(14, (b[0] - a[0]) * .05);
+if (c.roundRect)
+c.roundRect(a[0], a[1], b[0] - a[0], b[1] - a[1], [rr, rr, rr, rr]);
+else
+c.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+}
 function r74Shell(c, W, H, st, time, Mwall, Mfloor) {
-const E = r73.E, g = roomGeo;
+const E = r73.E, g = roomGeo, F = g.F, b = r73.cam.body, ff = r74Foot();
 const th = r33Theme();
 const col = (st && st.colour) || "#5ff3ff";
 c.save();
 c.setTransform(1, 0, 0, 1, 0, 0);
 r72Backdrop(c, E, r72Map(E, 1, W, H), 0, 1);
 c.restore();
-r73Draw(c, E.m.build, 1);
-const bl = g.cx - g.backW / 2, br = g.cx + g.backW / 2;
 const fade = Math.max(0, Math.min(1, (performance.now() - E.t0 - R73_IN_MS * .72) / (R73_IN_MS * .28)));
 r74.fade = fade;
-c.save();
-c.globalAlpha *= fade;
-r74Under(c, Mwall, () => {
-c.beginPath();
-c.rect(bl, g.wallTop, g.backW, g.backY - g.wallTop);
-c.clip();
-if (th)
-r33WallFill(c, th, bl, g.wallTop, g.backW, g.backY - g.wallTop, time, false);
-else {
-const wg = c.createLinearGradient(0, g.wallTop, 0, g.backY);
-wg.addColorStop(0, "#1c2338");
-wg.addColorStop(1, "#10141f");
-c.fillStyle = wg;
-c.fillRect(bl, g.wallTop, g.backW, g.backY - g.wallTop);
-}
-const lg = c.createLinearGradient(0, g.wallTop, 0, g.backY);
-lg.addColorStop(0, "rgba(255,255,255,.10)");
-lg.addColorStop(1, "rgba(0,0,0,.2)");
-c.fillStyle = lg;
-c.fillRect(bl, g.wallTop, g.backW, g.backY - g.wallTop);
+r73Draw(c, E.m.build, 1, 1 - .72 * fade);
+const sec = th ? (th.wallB || "#2a3352") : "#2a3352";
+const zt = b.zf, zb = Math.max(0, b.zf - .05);
+r74Prop(c, s => {
+if (ff.round)
+s.cyl((ff.x0 + ff.x1) / 2, (ff.y0 + ff.y1) / 2, (ff.x1 - ff.x0) / 2, (ff.x1 - ff.x0) / 2, zb, zt, 40, r33Shade(sec, .8), null, { topCol: r33Shade(sec, .6) });
+else
+s.box(ff.x0, ff.x1, ff.y0, ff.y1, zb, zt, r33Shade(sec, .8), null, { cols: { top: r33Shade(sec, .6) } });
 });
+const a0 = r74FlatPt(F, [ff.x0, ff.y0, zt]), a1 = r74FlatPt(F, [ff.x1, ff.y1, zt]);
+const g2 = Object.assign({}, g, { cx: (a0[0] + a1[0]) / 2, backW: a1[0] - a0[0], frontW: a1[0] - a0[0], backY: a0[1], frontY: a1[1] });
+c.save();
+c.globalAlpha *= .35 + .65 * fade;
 r74Under(c, Mfloor, () => {
-c.beginPath();
-c.rect(bl, g.backY, g.backW, g.frontY - g.backY);
+r74FootPath(c, F, ff, zt);
+c.save();
 c.clip();
 if (th)
-r33FloorFill(c, th, W, H, g, bl, br, time);
+r33FloorFill(c, th, W, H, g2, a0[0], a1[0], time);
 else {
 c.fillStyle = "#1a2032";
-c.fillRect(bl, g.backY, g.backW, g.frontY - g.backY);
+c.fillRect(a0[0], a0[1], a1[0] - a0[0], a1[1] - a0[1]);
 }
-const sg = c.createLinearGradient(0, g.backY, 0, g.backY + (g.frontY - g.backY) * .35);
-sg.addColorStop(0, "rgba(0,0,0,.35)");
-sg.addColorStop(1, "rgba(0,0,0,0)");
-c.fillStyle = sg;
-c.fillRect(bl, g.backY, g.backW, g.frontY - g.backY);
+const mid = [(a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2];
+const rg = c.createRadialGradient(mid[0], mid[1], 0, mid[0], mid[1], (a1[0] - a0[0]) * .62);
+rg.addColorStop(0, "rgba(255,255,255,.08)");
+rg.addColorStop(.7, "rgba(0,0,0,0)");
+rg.addColorStop(1, "rgba(0,0,0,.35)");
+c.fillStyle = rg;
+c.fillRect(a0[0] - 20, a0[1] - 20, a1[0] - a0[0] + 40, a1[1] - a0[1] + 40);
+c.restore();
+r74FootPath(c, F, ff, zt);
 c.strokeStyle = th ? th.trim : col;
-c.lineWidth = 2.5;
-c.globalAlpha *= .85;
-c.beginPath();
-c.moveTo(bl, g.backY);
-c.lineTo(br, g.backY);
+c.shadowColor = th ? th.trim : col;
+c.shadowBlur = 8;
+c.lineWidth = 2;
 c.stroke();
 });
 c.restore();
-const b = r73.cam.body, t = Math.max(.022, (b.x1 - b.x0) * .03);
-const sec = th ? (th.wallB || "#2a3352") : "#2a3352";
-c.save();
-c.globalAlpha *= fade;
-r73Draw(c, s => {
-s.box(b.x0 - t, b.x0, b.y0 - t, b.y1, b.zf, b.z1, sec, null, { cols: { top: r33Shade(sec, 1.35) } });
-s.box(b.x1, b.x1 + t, b.y0 - t, b.y1, b.zf, b.z1, sec, null, { cols: { top: r33Shade(sec, 1.35) } });
-s.box(b.x0 - t, b.x1 + t, b.y0 - t, b.y0, b.z1, b.z1 + .012, sec, null, { cols: { top: r33Shade(sec, 1.35) } });
-s.box(b.x0 - t, b.x1 + t, b.y1 - .004, b.y1 + t * .6, Math.max(0, b.zf - .05), b.zf, r33Shade(sec, .7), null, { cols: { top: th ? th.trim : col } });
-}, 0);
-c.restore();
+}
+function r74Measure(W, H, time) {
+const key = roomState.key + "|" + Math.round(W) + "x" + Math.round(H) + "|" + Math.round(roomGeo.backW);
+if (r74.meas && r74.meas.key === key)
+return r74.meas.b;
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+const cv = document.createElement("canvas");
+cv.width = Math.ceil(W * dpr);
+cv.height = Math.ceil(H * dpr);
+const oc = cv.getContext("2d", { willReadFrequently: true });
+const h0 = world.hits.length, d0 = (world.drops || []).length, e0 = (world.effects || []).length;
+const out = [];
+r74.measure = true;
+try {
+oc.setTransform(dpr, 0, 0, dpr, 0, 0);
+const ml = roomFixtures(oc, time) || [];
+ml.forEach(it => {
+if (!(it && it.v < 0) || it.plane != null || it.own) {
+out.push(null);
+return;
+}
+oc.setTransform(1, 0, 0, 1, 0, 0);
+oc.clearRect(0, 0, cv.width, cv.height);
+oc.setTransform(dpr, 0, 0, dpr, 0, 0);
+const hb = world.hits.length;
+try {
+it.draw();
+}
+catch (error) {
+out.push(null);
+return;
+}
+const d = oc.getImageData(0, 0, cv.width, cv.height).data;
+let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+for (let y = 0; y < cv.height; y += 2)
+for (let x = 0; x < cv.width; x += 2) {
+if (d[(y * cv.width + x) * 4 + 3] > 10) {
+if (x < x0)
+x0 = x;
+if (x > x1)
+x1 = x;
+if (y < y0)
+y0 = y;
+if (y > y1)
+y1 = y;
+}
+}
+out.push(x1 < 0 ? null : { x0: x0 / dpr, y0: y0 / dpr, x1: x1 / dpr, y1: y1 / dpr, taps: world.hits.length - hb });
+});
+}
+catch (error) { }
+finally {
+r74.measure = false;
+world.hits.length = h0;
+if (world.drops)
+world.drops.length = d0;
+if (world.effects)
+world.effects.length = Math.min(world.effects.length, e0);
+}
+r74.meas = { key, b: out };
+return out;
+}
+function r74Panel(c, bb) {
+const b = r73.cam.body, y0 = b.y0;
+const th = r33Theme() || { furn: ["#3a4256", "#1e2436"], furnTop: "#56627c" };
+const pad = 5;
+const tl = r74Model(bb.x0 - pad, bb.y0 - pad, y0), br = r74Model(bb.x1 + pad, bb.y1 + pad, y0);
+const zb = Math.max(b.zf, br[2]), zt = Math.max(zb + .02, tl[2]);
+const board = r33Shade(th.furn[1], .75);
+r74Prop(c, s => {
+if (zb > b.zf + .03) {
+const lw = .012;
+[tl[0] + .025, br[0] - .025 - lw].forEach(x => {
+s.box(x, x + lw, y0 + .002, y0 + .014, b.zf, zb, th.furn[1]);
+s.box(x - .012, x + lw + .012, y0 - .012, y0 + .03, b.zf, b.zf + .008, th.furn[1], null, { cols: { top: th.furnTop } });
+});
+}
+s.box(tl[0], br[0], y0 - .004, y0 + .016, zb, zt, board, null, { cols: { top: th.furnTop, front: r33Shade(board, .8) } });
+});
 }
 function r74Exit(c, W, H, time) {
 const b = r73.cam.body;
 const fade = r74.fade == null ? 1 : r74.fade;
-const q = r74Real(r73.cam, [(b.x0 + b.x1) / 2, b.y1, Math.max(0, b.zf - .05)]);
+const ff = r74Foot();
+const q = r74Real(r73.cam, [(ff.x0 + ff.x1) / 2, ff.y1, Math.max(0, b.zf - .05)]);
 const pulse = .6 + .4 * Math.sin(time * 3);
 const sw = 110, sh = 30;
 const ex = q[0], ey = Math.min(H - 150, q[1] + (roomState && roomState.id === "ship-factory" ? 48 : 16));
@@ -61591,6 +61696,8 @@ const F = roomGeo.F;
 return [(x - F.fx) / F.U, ym, (F.fy + F.U * F.sa * ym - yf) / (F.U * F.ca)];
 }
 function r74Prop(c, build) {
+if (r74.measure)
+return;
 r73Draw(c, (sc, ctx) => {
 const n = sc.F.length;
 build(sc, ctx);
@@ -61683,7 +61790,7 @@ const A = roomWallPt(x0 - .01, top - .02), B = roomWallPt(x1 + .01, bottom + .02
 const ma = r74Model(A.x, A.y, y0), mb = r74Model(B.x, B.y, y0);
 r74Prop(c, s => {
 s.box(ma[0], mb[0], y0, y0 + .012, mb[2], ma[2], r33Shade(th.furn[1], .7));
-[ma[0], mb[0] - .018].forEach(x => s.box(x, x + .018, y0, y0 + dep, mb[2], ma[2], th.furn[1], null, { cols: { top: th.furnTop } }));
+[ma[0], mb[0] - .018].forEach(x => s.box(x, x + .018, y0, y0 + dep, r73.cam.body.zf, ma[2], th.furn[1], null, { cols: { top: th.furnTop } }));
 for (let r = 0; r < rows; r++) {
 const a = roomWallPt(x0, top + rowH * (r + 1));
 const z = r74Model(a.x, a.y, y0)[2];
@@ -61707,13 +61814,14 @@ wx = .68;
 const tmp = [];
 roomTerminal__r74(c, tmp, wx, label, colour, tab, opts);
 const b = r73.cam.body, d = .03;
-tmp.forEach(it => list.push({ v: it.v, plane: b.y0 + d, draw: () => {
+tmp.forEach(it => list.push({ v: it.v, plane: b.y0 + d, own: 1, draw: () => {
 const p = roomWallPt(wx, .32);
 const w = roomGeo.backW * .2, h = (roomGeo.backY - roomGeo.wallTop) * .36;
 const tl = r74Model(p.x - w / 2 - 5, p.y - h / 2 - 5, b.y0), br = r74Model(p.x + w / 2 + 5, p.y + h / 2 + 5, b.y0);
 const sb = r74Model(p.x, p.y + h / 2 + h * .18, b.y0);
 r74Prop(c, s => {
-s.box(sb[0] - .012, sb[0] + .012, b.y0, b.y0 + d * .7, sb[2], br[2], "#15181e");
+s.box(sb[0] - .012, sb[0] + .012, b.y0, b.y0 + d * .7, b.zf, br[2], "#15181e");
+s.box(sb[0] - .05, sb[0] + .05, b.y0 - .02, b.y0 + .05, b.zf, b.zf + .01, "#15181e", null, { cols: { top: "#2a2f3a" } });
 s.box(tl[0], br[0], b.y0, b.y0 + d, br[2], tl[2], "#1c2028", null, { cols: { front: "#1c2028" } });
 });
 it.draw();
@@ -61753,7 +61861,7 @@ c.ellipse = sv;
 function r33SideDoor(c, list, side, target, label, col) {
 if (!r74On())
 return r33SideDoor__r74(c, list, side, target, label, col);
-list.push({ v: -.5, draw: () => {
+list.push({ v: -.5, own: 1, draw: () => {
 const b = r73.cam.body;
 const ruined = r30Ruined(selectedStartPlanet, target);
 const dw = Math.min(.12, (b.x1 - b.x0) * .1), dh = Math.min((b.z1 - b.zf) * .78, dw * 2.4);
@@ -61844,6 +61952,8 @@ c.restore();
 const R73_OUT_MS = 620;
 function r72DrawExit(cv) {
 const X = r72.exit;
+if (X && X.pen)
+return r75DrawExit(cv);
 if (!X || !X.r73)
 return r72DrawExit__r73(cv);
 const p = r72.debugX != null ? r72.debugX : (performance.now() - X.t0) / R73_OUT_MS;
@@ -61878,6 +61988,8 @@ r73.scr.height = cv.height;
 return r73.scr;
 }
 function r72StartExit() {
+if (r75.pen && roomGeo && roomGeo.pen && r75StartExit())
+return;
 if (r73.on && r73.E && r72.rect) {
 try {
 const E = r73.E, dpr = E.dpr, R = r72.rect;
@@ -61908,6 +62020,342 @@ document.head.appendChild(st);
 }
 catch (error) { }
 })();
+var r75 = { from: null, pen: null, box: {}, boxT: 0 };
+const R75_PEN_MS = 900;
+R63_MODELS["r75-bench"] = (s, o) => {
+r63Shadow(s, .46, .16, 0);
+s.g = 1;
+[-.36, .36].forEach(x => {
+s.box(x - .03, x + .03, -.12, -.07, 0, .24, "#5e3a20");
+s.box(x - .03, x + .03, .07, .12, 0, .24, "#5e3a20");
+});
+s.g = 2;
+s.box(-.46, .46, -.15, .15, .24, .3, "#a8743e", null, { cols: { top: "#d9a066" } });
+s.box(-.46, .46, -.17, -.12, .3, .5, "#a8743e", null, { cols: { top: "#d9a066" } });
+};
+function r26PenEntries(queue, p) {
+if (!roomState && p && p.R > 0)
+r75.from = { R: p.R, viewLat: p.viewLat, viewLon: p.viewLon, cx: p.cx, cy: p.cy, width: p.width, surf: r19SurfScale, petPx: r72.petPx };
+return r26PenEntries__r75(queue, p);
+}
+function r27PenProps(queue, p, cen) {
+r27PenProps__r75(queue, p, cen);
+const R = R26_PEN.r, c = p.c;
+const at = { lat: cen.lat + .02 * R, lon: (cen.lon || 0) - .5 * R / Math.cos(cen.lat) };
+const u = Math.max(r53K * 9, p.width * .05);
+const pr = projectSphere(at.lat, at.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
+if (!pr.visible)
+return;
+queue.push({ z: p.groundDepthAt(pr.x, pr.y), alpha: 1, r20Fade: 1, draw: () => {
+c.save();
+r20Around(c, pr.x, pr.y, "radial", r19SurfScale);
+c.translate(pr.x, pr.y);
+try {
+r63View = { vLat: p.viewLat, vLon: p.viewLon, cx: p.cx, cy: p.cy, R: p.R };
+r63Render(c, pr.x, pr.y, u * 1.3, "pen:" + selectedStartPlanet + ":b", "home", (s, oo) => R63_MODELS["r75-bench"](s, oo), { lat: at.lat, lon: at.lon });
+}
+catch (error) { }
+c.restore();
+} });
+}
+function r75On() {
+if (!roomState || roomState.id !== "pet-pen" || !r75.from)
+return false;
+try {
+if (typeof r39IsStn === "function" && r39IsStn(selectedStartPlanet))
+return false;
+}
+catch (error) { }
+return true;
+}
+function r75Raw() {
+if (!r75.pen)
+return 1;
+return r72.debugE != null ? r72.debugE : (performance.now() - r75.pen.t0) / R75_PEN_MS;
+}
+function r27PenGeometry(W, H) {
+const g = r27PenGeometry__r75(W, H);
+const f = r75.from;
+if (!r75.pen || !f)
+return g;
+const raw = r75Raw();
+if (raw >= 1)
+return g;
+const k = r72Ease(Math.max(0, raw));
+const cen = g.cen, lon = cen.lon || 0;
+const unit = (vl, vo) => projectSphere(cen.lat, lon, vl, vo, 0, 0, 1);
+const a = unit(f.viewLat, f.viewLon), b = unit(g.viewLat, g.viewLon);
+const s0 = { x: f.cx + a.x * f.R, y: f.cy + a.y * f.R }, s1 = { x: g.gcx + b.x * g.R, y: g.gcy + b.y * g.R };
+const R = Math.exp(Math.log(f.R) + (Math.log(g.R) - Math.log(f.R)) * k);
+let dl = g.viewLon - f.viewLon;
+dl = Math.atan2(Math.sin(dl), Math.cos(dl));
+const vLat = f.viewLat + (g.viewLat - f.viewLat) * k, vLon = f.viewLon + dl * k;
+const m = unit(vLat, vLon);
+g.R = R;
+g.viewLat = vLat;
+g.viewLon = vLon;
+g.gcx = s0.x + (s1.x - s0.x) * k - m.x * R;
+g.gcy = s0.y + (s1.y - s0.y) * k - m.y * R;
+return g;
+}
+function r75Zoom() {
+return roomGeo && r75.from ? roomGeo.R / r75.from.R : 1;
+}
+function r75VAt(y) {
+let lo = 0, hi = 1.1;
+for (let i = 0; i < 14; i++) {
+const mid = (lo + hi) / 2;
+if (r27PenFloorPt(.5, mid).y < y)
+lo = mid;
+else
+hi = mid;
+}
+return (lo + hi) / 2;
+}
+function r75AsPlanet(fn) {
+const g = roomGeo, f = r75.from;
+const sv = { surf: r19SurfScale, s20: r20S, feel: r57Feel.on, view: r63View, room: roomState };
+r19SurfScale = f.surf * r75Zoom();
+r20S = { cx: g.gcx, cy: g.gcy, R: g.R, vLat: g.viewLat };
+r57Feel.on = false;
+try {
+return fn();
+}
+finally {
+r19SurfScale = sv.surf;
+r20S = sv.s20;
+r57Feel.on = sv.feel;
+r63View = sv.view;
+roomState = sv.room;
+}
+}
+function r75PenQueue(c) {
+const g = roomGeo, f = r75.from;
+const p = { c, viewLat: g.viewLat, viewLon: g.viewLon, cx: g.gcx, cy: g.gcy, R: g.R, width: f.width, groundDepthAt: (x, y) => y };
+const queue = [];
+r75AsPlanet(() => {
+roomState = null;
+r26PenEntries__r75(queue, p);
+});
+return queue.filter(it => it.z > -1e7 && it.z < 1e8).map(it => ({ v: Math.min(1.06, r75VAt(it.z)), prop: true, draw: () => r75AsPlanet(() => {
+roomState = null;
+c.save();
+try {
+it.draw();
+}
+finally {
+c.restore();
+}
+}) }));
+}
+function r75Box(k) {
+const now = performance.now();
+if (now - r75.boxT > 30) {
+r75.box = {};
+r75.boxT = now;
+}
+if (r75.box[k] !== undefined)
+return r75.box[k];
+const m = r72.seen["pen:" + selectedStartPlanet + ":" + k];
+let out = null;
+if (m) {
+const box = {};
+try {
+r63Core__r72(r72Canvas().getContext("2d"), m.Ox, m.Oy, m.B, m.unit, m.A, m.build, Object.assign({}, m.opts, { noDraw: true, box }));
+const d = Math.min(window.devicePixelRatio || 1, 2);
+if (box.x1 > box.x0)
+out = { x0: box.x0 / d, y0: box.y0 / d, x1: box.x1 / d, y1: box.y1 / d };
+}
+catch (error) { }
+}
+r75.box[k] = out;
+return out;
+}
+function r75Label(c, text, x, y, col) {
+c.save();
+c.font = "800 11px system-ui,sans-serif";
+const tw = c.measureText(text).width + 12;
+c.fillStyle = "rgba(8,10,18,.82)";
+c.beginPath();
+if (c.roundRect)
+c.roundRect(x - tw / 2, y - 9, tw, 18, 5);
+else
+c.rect(x - tw / 2, y - 9, tw, 18);
+c.fill();
+c.strokeStyle = col || "rgba(255,255,255,.2)";
+c.lineWidth = 1;
+c.stroke();
+c.fillStyle = "#f6f2ea";
+c.textAlign = "center";
+c.textBaseline = "middle";
+c.fillText(text, x, y + 1);
+c.restore();
+}
+function r75Items(c, items, box, ytop, empty) {
+const w = box.x1 - box.x0;
+const n = Math.max(1, items.length);
+const size = Math.min(34, w * .8 / n);
+if (!items.length && empty) {
+c.save();
+c.fillStyle = "rgba(234,252,255,.6)";
+c.font = "700 10px system-ui,sans-serif";
+c.textAlign = "center";
+c.fillText(empty, (box.x0 + box.x1) / 2, box.y0 - 8);
+c.restore();
+}
+items.forEach((d, i) => {
+const p = { x: box.x0 + w * .1 + w * .8 * (i + .5) / n, y: ytop - size * .42 };
+const dragging = world.drag && world.drag.active && worldSameItem(world.drag.desc, d) && world.drag.src && world.drag.src.t === "vault";
+drawWorldItem(c, d, p.x, p.y, size, { dim: dragging, count: d.n });
+world.hits.push({ x: p.x, y: p.y, r: size * .65, z: 8, desc: { k: d.k, r: d.r, n: 1 }, src: { t: "vault" }, draggable: true, onTap: () => worldStockBubble(d, { t: "vault" }, p) });
+});
+}
+function r75UiFade() {
+return Math.max(0, Math.min(1, (r75Raw() - .72) / .28));
+}
+function r27PenFixtures(c, list, planetId, st, time) {
+if (!(r75.pen && r75On()))
+return r27PenFixtures__r75(c, list, planetId, st, time);
+r75PenQueue(c).forEach(it => list.push(it));
+const ui = [];
+const at = (k, v, fn) => ui.push({ v, draw: () => {
+const b = r75Box(k);
+if (b)
+fn(b);
+} });
+at("t", .18, b => {
+r75Items(c, r26FoodItems(planetId), b, b.y0 + (b.y1 - b.y0) * .32, "No food — buy berries in the Shop");
+r75Label(c, "FOOD TABLE", (b.x0 + b.x1) / 2, b.y1 + 8, "#ffcf6b");
+});
+at("s", .25, b => {
+const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2;
+r75Label(c, "PET BOARD", x, b.y0 - 10, "#8dffb0");
+world.hits.push({ x, y, r: Math.max(b.x1 - b.x0, b.y1 - b.y0) * .6, z: 5, onTap: () => worldOpenHolo("pets", { title: "PET BOARD" }) });
+});
+at("v", .25, b => {
+const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2;
+r75Label(c, "PET-O-MATIC", x, b.y1 + 8, "#ff5ec4");
+world.hits.push({ x, y, r: Math.max(b.x1 - b.x0, b.y1 - b.y0) * .6, z: 5, onTap: () => r34VendBubble(planetId, x, b.y0) });
+});
+at("b", .48, b => {
+r75Items(c, r56BenchItems(planetId), b, b.y0 + (b.y1 - b.y0) * .45, null);
+r75Label(c, "GEAR BENCH", (b.x0 + b.x1) / 2, b.y1 + 8, "#d9a066");
+});
+ui.push({ v: 1.08, draw: () => {
+const g = roomGeo;
+const ll = r56LL(g.cen, 0, -r56PatchR(0, planetId) * .98);
+const q = r27PenProject(ll.lat, ll.lon);
+const pulse = .6 + .4 * Math.sin(performance.now() / 1000 * 3);
+const sw = 110, sh = 30, sx = q.x - sw / 2, sy = Math.min(g.H - 150, q.y + 14);
+c.save();
+c.fillStyle = "rgba(6,30,20,.95)";
+c.beginPath();
+if (c.roundRect)
+c.roundRect(sx, sy, sw, sh, 8);
+else
+c.rect(sx, sy, sw, sh);
+c.fill();
+c.strokeStyle = "#7dffb0";
+c.shadowColor = "#7dffb0";
+c.shadowBlur = 8 + 6 * pulse;
+c.lineWidth = 2;
+c.stroke();
+c.shadowBlur = 0;
+c.fillStyle = "#bfffd9";
+c.font = "900 14px system-ui,sans-serif";
+c.textAlign = "center";
+c.textBaseline = "middle";
+c.fillText("▼ EXIT ▼", q.x, sy + sh / 2 + 1);
+c.restore();
+world.hits.push({ x: q.x, y: sy + sh / 2, r: Math.max(54, sw * .6), z: 40, onTap: () => leaveRoom() });
+} });
+const pets = [];
+r26PenPets(c, pets, planetId, time);
+ui.concat(pets).forEach(it => {
+const d = it.draw;
+it.draw = () => {
+const a = r75UiFade();
+if (a <= 0)
+return;
+c.save();
+c.globalAlpha *= a;
+try {
+d();
+}
+finally {
+c.restore();
+}
+};
+list.push(it);
+});
+}
+function r75PetPx(W) {
+const f = r75.from;
+const base = f.petPx > 0 ? f.petPx : Math.max(18, W * .065);
+return Math.max(20, Math.min(W * .24, base * r75Zoom())) / .83;
+}
+function r75PenDraw(c, W, H, time) {
+if (!r75.pen || r75.pen.key !== roomState.key) {
+r75.pen = { key: roomState.key, t0: performance.now() };
+roomState.t0 = -1e9;
+}
+r72.on = false;
+r73.on = false;
+r72.exit = null;
+drawRoomScene__r72(c, W, H, time);
+const raw = r75Raw(), f = r75.from, g = roomGeo;
+if (raw < .6 && r72.snap && g && g.cen) {
+const cen = g.cen;
+const a = projectSphere(cen.lat, cen.lon || 0, f.viewLat, f.viewLon, f.cx, f.cy, f.R);
+const b = r27PenProject(cen.lat, cen.lon || 0);
+const z = g.R / f.R;
+const d = c.canvas.width / W;
+c.save();
+c.setTransform(1, 0, 0, 1, 0, 0);
+c.globalAlpha = Math.max(0, 1 - raw / .6);
+c.translate(b.x * d, b.y * d);
+c.scale(z, z);
+c.translate(-a.x * d, -a.y * d);
+c.drawImage(r72.snap, 0, 0, c.canvas.width, c.canvas.height);
+c.restore();
+}
+}
+const R75_OUT_MS = 650;
+function r75StartExit() {
+const g = roomGeo, f = r75.from;
+if (!g || !g.cen || !f)
+return false;
+const b = r27PenProject(g.cen.lat, g.cen.lon || 0);
+r72.exit = { pen: true, t0: performance.now(), img: r72Copy(r72Canvas(), null), b, R1: g.R, cen: g.cen };
+r75.pen = null;
+return true;
+}
+function r75DrawExit(cv) {
+const X = r72.exit, f = r75.from;
+const p = r72.debugX != null ? r72.debugX : (performance.now() - X.t0) / R75_OUT_MS;
+if (p >= 1 || !f || !X.img) {
+r72.exit = null;
+return;
+}
+const k = r72Ease(p);
+const a = projectSphere(X.cen.lat, X.cen.lon || 0, f.viewLat, f.viewLon, f.cx, f.cy, f.R);
+const z = Math.exp(Math.log(f.R / X.R1) * k);
+const c = cv.getContext("2d");
+const d = cv.width / (cv.clientWidth || cv.width);
+const x = X.b.x + (a.x - X.b.x) * k, y = X.b.y + (a.y - X.b.y) * k;
+c.save();
+c.setTransform(1, 0, 0, 1, 0, 0);
+c.globalAlpha = Math.max(0, 1 - Math.pow(p, 1.6));
+c.translate(x * d, y * d);
+c.scale(z, z);
+c.translate(-X.b.x * d, -X.b.y * d);
+const rx = X.R1 * R26_PEN.r * 1.25 * d, ry = rx * .62;
+c.beginPath();
+c.ellipse(X.b.x * d, X.b.y * d - ry * .15, rx, ry, 0, 0, Math.PI * 2);
+c.clip();
+c.drawImage(X.img, 0, 0);
+c.restore();
+}
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
