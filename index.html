@@ -21325,7 +21325,7 @@ keys.shift();
 }
 }
 const r28Alerts = [];
-function r28AddAlert(lat, lon) {
+function r28AddAlert__r90(lat, lon) {
 const now = performance.now();
 const near = r28Alerts.find(a => Math.hypot(a.lat - lat, a.lon - lon) < .05);
 if (near)
@@ -21438,7 +21438,7 @@ best = p;
 });
 return best ? { lat: best.lat, lon: best.lon, d: bd } : null;
 }
-function r28EnemyPos(en, patrol, now) {
+function r28EnemyPos__r90(en, patrol, now) {
 const key = (en.kind || "e") + ":" + en.i;
 let g = r28Guards[key];
 if (!g || now - g.at > 4000)
@@ -29066,7 +29066,7 @@ runPlanetActionOn(planetId, { "data-action": "customize-ship", "data-style": cur
 });
 }
 let r34BuildStyle = null;
-function createShip(...args) {
+function createShip__r90(...args) {
 const ship = createShip__r34(...args);
 if (ship && r34BuildStyle) {
 ship.styleId = r34BuildStyle;
@@ -47026,7 +47026,7 @@ return JSON.stringify(d);
 catch (error) { }
 return null;
 }
-function r59CurRaw() {
+function r59CurRaw__r90() {
 try {
 const pid = lastLaunchPlanetId || selectedStartPlanet;
 const s = currentShipId && (getShips(pid) || []).find(x => x.id === currentShipId);
@@ -65754,14 +65754,29 @@ const s = r87Bulb(key);
 if (s.gone)
 return;
 const grow = r87BulbGrow(s);
+const ph = (key.length * 1.7) % 6.28;
 sc.sprite(x, y, z, (c, U, t) => {
 const R = r * U;
+const sw = Math.sin(t * 1.3 + ph) * .18;
+const L = R * 1.15;
+const ex = Math.sin(sw) * L, ey = Math.cos(sw) * L;
+c.strokeStyle = r87Mix(R87C.stemD, R87C.dead, (ctx.wither || 0) * .6);
+c.lineWidth = Math.max(1.5, R * .16);
+c.lineCap = "round";
+c.beginPath();
+c.moveTo(0, 0);
+c.quadraticCurveTo(ex * .2 + R * .25, ey * .45, ex, ey);
+c.stroke();
+c.save();
+c.translate(ex, ey);
+c.rotate(Math.PI - sw);
 r87DrawBud(c, R, grow, t, ctx.wither || 0);
+c.restore();
 if (ctx.cap) {
 const m = c.getTransform();
 const w = ctx.cap.toWorld(m.e, m.f);
 const k = ctx.cap.k || 1;
-r87.hits.push({ key, x: w.x, y: w.y - R * 1.05 / k, r: Math.max(16, R * 1.3 / k), grow, lat: ctx.lat, lon: ctx.lon });
+r87.hits.push({ key, x: w.x + ex / k, y: w.y + (ey + R * 1.05) / k, r: Math.max(16, R * 1.3 / k), grow, lat: ctx.lat, lon: ctx.lon });
 }
 }, Object.assign({}, o || {}));
 }
@@ -66302,7 +66317,7 @@ r87.dying.push({ i: part.i, lat: part.lat, lon: part.lon, t0: performance.now(),
 catch (error) { }
 return r;
 }
-function plantSurfaceEntries(queue, p, b, owner, now) {
+function plantSurfaceEntries__r90(queue, p, b, owner, now) {
 r87.hits = [];
 const r = plantSurfaceEntries__r87(queue, p, b, owner, now);
 try {
@@ -66342,6 +66357,26 @@ c.restore();
 });
 }
 const R87_SEG = 18;
+function r87Hang(T, j, q, now) {
+T.sw = T.sw || [];
+let h = T.sw[j];
+if (!h)
+h = T.sw[j] = { a: 0, v: 0, px: q.x, py: q.y, vx: 0, t: now };
+const dt = Math.min(.05, Math.max(.001, (now - h.t) / 1000));
+if (now !== h.t) {
+const vx = (q.x - h.px) / dt;
+const ax = (vx - h.vx) / dt;
+h.v += (-9 * Math.sin(h.a) - ax * .004) * dt;
+h.v *= Math.pow(.25, dt);
+h.a = Math.max(-1.2, Math.min(1.2, h.a + h.v * dt));
+h.px = q.x;
+h.py = q.y;
+h.vx = vx;
+h.t = now;
+}
+const L = 30;
+return { a: h.a, x: q.x + Math.sin(h.a) * L, y: q.y + Math.cos(h.a) * L, L };
+}
 function r87TenCount(b) {
 const hurt = 1 - b.hp / b.maxHp;
 return 3 + (hurt > .5 ? 1 : 0) + (hurt > .75 ? 1 : 0);
@@ -66366,7 +66401,7 @@ return 95;
 }
 }
 function r87RootR() {
-return Math.min(r87PlanetR() * .92, r87MyDist() * .6);
+return r87PlanetR() * .9;
 }
 function r87TenRoot(T, now) {
 const Rr = r87RootR();
@@ -66682,7 +66717,9 @@ floatingText("A SPIKED ROCK IS BORN", s.x, s.y - 24, (R88_SPIKE[kind] || {}).c |
 T.bulbs.forEach(B => {
 if (B.gone)
 return;
-const q = P[B.at], s = bossToScreen(q.x, q.y);
+const q = P[B.at], s0 = bossToScreen(q.x, q.y);
+const hg = r87Hang(T, B.j, s0, now);
+const s = { x: hg.x + Math.sin(hg.a) * 18, y: hg.y + Math.cos(hg.a) * 18 };
 const g = B.bloomed ? 1 : Math.min(1, (now - B.born) / ripen);
 const br = (B.bloomed ? 18 : 12) + 8 * g;
 for (let k = asteroids.length - 1; k >= 0; k--) {
@@ -67067,10 +67104,20 @@ T.bulbs.forEach(B => {
 const q = P[B.at];
 if (!q || B.gone)
 return;
+const hg = r87Hang(T, B.j, q, now);
 c.save();
-c.translate(q.x, q.y);
-const a = P[Math.min(n - 1, B.at + 1)], p0 = P[Math.max(0, B.at - 1)];
-c.rotate(Math.atan2(a.y - p0.y, a.x - p0.x) + (B.j ? -1 : 1) * Math.PI / 2 + Math.PI);
+c.strokeStyle = R87C.stemD;
+c.lineWidth = 5;
+c.lineCap = "round";
+c.beginPath();
+c.moveTo(q.x, q.y);
+c.quadraticCurveTo(q.x + Math.sin(hg.a) * 8 + 6, q.y + hg.L * .5, hg.x, hg.y);
+c.stroke();
+c.strokeStyle = R87C.stem;
+c.lineWidth = 2.5;
+c.stroke();
+c.translate(hg.x, hg.y);
+c.rotate(Math.PI - hg.a);
 if (B.bloomed) {
 c.translate(0, -20);
 r87DrawOpenFlower(c, 20, now / 1000, now - B.bloomed);
@@ -67522,11 +67569,45 @@ const now = performance.now();
 const p = bossToPlane(x, y);
 if (bossFlight.holes.some(h => !h.hostile && now - h.t0 < 500 && Math.hypot(h.px - p.x, h.py - p.y) < 50))
 return;
-bossFlight.holes.push({ px: p.x, py: p.y, r: 130, t0: now, until: now + 2400, hostile: false });
+bossFlight.holes.push({ px: p.x, py: p.y, r: 130, t0: now, until: now + 3000, hostile: false, seed: 1 });
 try {
 bossPushFx({ k: "hole", x: p.x, y: p.y, ms: 2400, small: 1 });
 }
 catch (error) { }
+}
+function r89SeedPull(dt) {
+const now = performance.now();
+bossFlight.holes.forEach(h => {
+if (!h.seed)
+return;
+const c = bossToScreen(h.px, h.py);
+const R = h.r * 2.3;
+const life = Math.min(1, (now - h.t0) / 300) * Math.min(1, (h.until - now) / 500);
+for (let k = asteroids.length - 1; k >= 0; k--) {
+const a = asteroids[k];
+if (!a || a.special === "voidrock" && now - h.t0 < 200)
+continue;
+const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1;
+if (d > R)
+continue;
+const f = (1 - d / R) * .85 + .15;
+a.vx += (dx / d * 620 * f + (-dy / d) * 140 * f) * dt * life;
+a.vy += (dy / d * 620 * f + (dx / d) * 140 * f) * dt * life;
+a.x += dx / d * 90 * f * dt * life;
+a.y += dy / d * 90 * f * dt * life;
+const sp = Math.hypot(a.vx, a.vy);
+if (sp > 420) {
+a.vx *= 420 / sp;
+a.vy *= 420 / sp;
+}
+if (d < 14 + (a.radius || 10) * .4 && bossIsHost()) {
+try {
+detonateAsteroid(k, true, true);
+}
+catch (error) { }
+}
+}
+});
 }
 function r89VoidWatch() {
 if (!running || (worldState !== "field" && worldState !== "orbital")) {
@@ -67560,9 +67641,316 @@ function bossFlightUpdate(dt) {
 const res = bossFlightUpdate__r89(dt);
 try {
 r89VoidWatch();
+r89SeedPull(Math.min(.05, dt || .016));
 }
 catch (error) { }
 return res;
+}
+var r90 = {};
+function r28AddAlert(lat, lon) {
+const now = performance.now();
+const near = r28Alerts.find(a => Math.hypot(a.lat - lat, a.lon - lon) < .05);
+if (near) {
+near.until = now + 12000;
+near.hits = (near.hits || 0) + 1;
+}
+else
+r28Alerts.push({ lat, lon, until: now + 12000, hits: 1, want: 1, called: {}, calledAt: now, hitsAtCall: 1, dist: {} });
+}
+function r90Escalate(a, why) {
+a.want = (a.want || 1) + 1;
+a.calledAt = performance.now();
+a.hitsAtCall = a.hits || 0;
+if (why && bossThrottle("r90esc", 4000))
+showShipToast(why);
+}
+function r28EnemyPos(en, patrol, now) {
+const key = (en.kind || "e") + ":" + en.i;
+let g = r28Guards[key];
+if (!g || now - g.at > 4000)
+g = r28Guards[key] = { lat: patrol.lat, lon: patrol.lon, at: now, dLat: 0, dLon: 0 };
+const dt = Math.min(.1, Math.max(0, (now - g.at) / 1000));
+g.at = now;
+let target = patrol, speed = .034;
+let alert = null;
+for (let i = r28Alerts.length - 1; i >= 0; i--) {
+const a = r28Alerts[i];
+if (a.until < now) {
+r28Alerts.splice(i, 1);
+continue;
+}
+a.called = a.called || {};
+a.dist = a.dist || {};
+a.want = a.want || 1;
+const d = Math.hypot(a.lat - g.lat, r28Wrap(a.lon - g.lon) * Math.cos(g.lat));
+if (a.called[key]) {
+const c = a.called[key];
+if (en.hp < c.hp) {
+c.hp = en.hp;
+r90Escalate(a, "Nemesis sends another guard!");
+}
+c.seen = now;
+if (!alert)
+alert = a;
+continue;
+}
+a.dist[key] = { d, at: now };
+}
+r28Alerts.forEach(a => {
+if (!a.called)
+return;
+Object.keys(a.called).forEach(k => {
+if (now - a.called[k].seen > 2500) {
+delete a.called[k];
+r90Escalate(a, "A guard falls — Nemesis sends another!");
+}
+});
+if ((a.hits || 0) - (a.hitsAtCall || 0) >= 3 && now - (a.calledAt || 0) > 9000)
+r90Escalate(a, "The plant keeps shrieking — another guard is coming!");
+const sent = Object.keys(a.called).length;
+if (sent >= a.want || a.called[key])
+return;
+let best = null;
+Object.keys(a.dist).forEach(k => {
+const v = a.dist[k];
+if (now - v.at > 600 || a.called[k])
+return;
+if (!best || v.d < best.d)
+best = { k, d: v.d };
+});
+if (best && best.k === key) {
+a.called[key] = { hp: en.hp, seen: now };
+if (!alert)
+alert = a;
+}
+});
+if (alert) {
+speed = .05;
+target = { lat: alert.lat + Math.sin(en.seed * 2.7) * .035, lon: alert.lon + Math.cos(en.seed * 2.7) * .06 };
+const prey = r28NearestRoamer(g);
+if (prey && prey.d < .16)
+target = { lat: prey.lat + Math.sin(en.seed * 2.7) * .025, lon: prey.lon + Math.cos(en.seed * 2.7) * .04 };
+}
+const dLat = target.lat - g.lat, dLon = r28Wrap(target.lon - g.lon);
+const dist = Math.hypot(dLat, dLon * Math.cos(g.lat));
+if (!alert && dist < .015) {
+g.dLat = patrol.lat - g.lat;
+g.dLon = r28Wrap(patrol.lon - g.lon);
+g.lat = patrol.lat;
+g.lon = patrol.lon;
+}
+else if (dist > 1e-4) {
+const step = Math.min(dist, speed * dt);
+g.dLat = dLat / dist * step;
+g.dLon = dLon / dist * step;
+g.lat += g.dLat;
+g.lon = r28Wrap(g.lon + g.dLon);
+}
+return { lat: g.lat, lon: g.lon };
+}
+function r59CurRaw() {
+try {
+const pid = lastLaunchPlanetId || selectedStartPlanet;
+const s = currentShipId && (getShips(pid) || []).find(x => x.id === currentShipId);
+const design = (s && s.styleDesign) || currentShipStyleRaw || null;
+return r59StyleRaw(currentShipStyleId || (s && s.styleId), currentShipStyleOwnerId || (s && s.styleOwnerId), design);
+}
+catch (error) {
+return r59CurRaw__r90();
+}
+}
+function createShip(...args) {
+const ship = createShip__r90(...args);
+try {
+if (ship && running && currentShipStyleRaw && !ship.styleDesign)
+ship.styleDesign = currentShipStyleRaw;
+}
+catch (error) { }
+return ship;
+}
+function r90MegaSpots() {
+const pos = world.structureLatLon || {};
+const key = Object.keys(pos).sort().join(",");
+if (r90.spots && r90.spotsKey === key)
+return r90.spots;
+const st = Object.values(pos).filter(v => v && isFinite(v.lat));
+const cands = [];
+for (let la = -1.0; la <= 1.01; la += .25)
+for (let lo = -Math.PI; lo < Math.PI; lo += .3)
+cands.push({ lat: la, lon: lo });
+const dist = (a, b) => {
+const d = Math.sin(a.lat) * Math.sin(b.lat) + Math.cos(a.lat) * Math.cos(b.lat) * Math.cos(a.lon - b.lon);
+return Math.acos(Math.max(-1, Math.min(1, d)));
+};
+const roots = [];
+try {
+PLANT_ROOTS.forEach(r => roots.push({ lat: (r[0] + r[2]) / 2, lon: (r[1] + r[3]) / 2 }));
+PLANT_BLOOMS.forEach(b => roots.push({ lat: b.lat, lon: b.lon }));
+}
+catch (error) { }
+let home = null;
+if (st.length) {
+let x = 0, y = 0, z = 0;
+st.forEach(v => {
+x += Math.cos(v.lat) * Math.cos(v.lon);
+y += Math.cos(v.lat) * Math.sin(v.lon);
+z += Math.sin(v.lat);
+});
+home = { lat: Math.atan2(z, Math.hypot(x, y)), lon: Math.atan2(y, x) };
+}
+const out = [];
+if (home) {
+let la = home.lat + (home.lat >= 0 ? .46 : -.46), lo = home.lon + .55;
+if (la > Math.PI / 2) {
+la = Math.PI - la;
+lo += Math.PI;
+}
+if (la < -Math.PI / 2) {
+la = -Math.PI - la;
+lo += Math.PI;
+}
+out.push({ lat: la, lon: Math.atan2(Math.sin(lo), Math.cos(lo)), i: 0 });
+}
+for (let k = out.length; k < 5; k++) {
+let best = null, bv = -1;
+cands.forEach(c => {
+const ds = Math.min(...st.map(s => dist(c, s)), 9);
+if (ds < .35)
+return;
+const dp = Math.min(...roots.map(s => dist(c, s)), 9);
+if (dp < .12)
+return;
+const dm = Math.min(...out.map(s => dist(c, s)), 9);
+const v = Math.min(dm, 1.6) + Math.min(ds, .8) * .5 + (Math.sin(c.lon * 3 + c.lat * 5) * .05);
+if (v > bv) {
+bv = v;
+best = c;
+}
+});
+if (best)
+out.push({ lat: best.lat, lon: best.lon, i: k });
+}
+r90.spots = out;
+r90.spotsKey = key;
+return out;
+}
+function r90MegaModel(sc, o, m, b) {
+const V = r87View(o);
+const t = o.t || 0;
+const hurt = 1 - b.hp / b.maxHp;
+const wither = hurt * .5;
+const stem = r87Mix(R87C.stem, R87C.wither, wither), stemD = r87Mix(R87C.stemD, R87C.dead, wither * .6);
+const thorn = r87Mix(R87C.thorn, R87C.dead, wither * .5);
+const scar = [];
+for (let k = 0; k < 14; k++) {
+const a = k / 14 * Math.PI * 2;
+scar.push([Math.cos(a) * (.9 + .12 * Math.sin(a * 3 + m.i)), Math.sin(a) * (.75 + .1 * Math.cos(a * 2)), 0]);
+}
+sc.ground(scar, "rgba(26,6,24,.82)");
+for (let r = 0; r < 6; r++) {
+const a = r / 6 * Math.PI * 2 + m.i;
+const pts = [];
+for (let k = 0; k < 12; k++) {
+const u = k / 11;
+const d = .35 + u * 1.45;
+pts.push([Math.cos(a + .15 * Math.sin(u * 4)) * d, Math.sin(a + .15 * Math.sin(u * 4)) * d, .32 * Math.sin(Math.PI * u) * (1 - .3 * u)]);
+}
+r87Ribbon(sc, pts, .3, .12, stemD, V, {});
+r87Ribbon(sc, pts, .19, .07, stem, V, { bias: .0003 });
+r87Thorns(sc, pts, .16, thorn, V, 3, {});
+}
+const Hh = 9;
+const N = 46;
+const sway = u => [.35 * Math.sin(u * 2.2 + t * .35 + m.i) * u, .3 * Math.cos(u * 1.7 + t * .3 + m.i * 2) * u];
+for (let s = 0; s < 3; s++) {
+const pts = [];
+for (let k = 0; k < N; k++) {
+const u = k / (N - 1);
+const z = u * Hh;
+const c0 = sway(u);
+const ph = z * 1.25 + s * 2.09 + t * .15;
+const rr = .36 * (1 - u * .55);
+pts.push([c0[0] + Math.cos(ph) * rr, c0[1] + Math.sin(ph) * rr, z]);
+}
+r87Ribbon(sc, pts, .62, .26, stemD, V, {});
+r87Ribbon(sc, pts, .42, .17, s === 1 ? r87Mix(stem, R87C.leaf, .25) : stem, V, { bias: .0003 });
+if (s === 0)
+r87Ribbon(sc, pts, .11, .05, r87Mix(R87C.stemL, R87C.wither, wither), V, { bias: .0006 });
+r87Thorns(sc, pts, .42, thorn, V, 3, {});
+for (let k = 5 + s * 2; k < N - 3; k += 7) {
+const p = pts[k];
+const a = k * 1.3 + s;
+r87Leaf(sc, p, [Math.cos(a), Math.sin(a), .5], .95, k % 14 ? r87Mix(R87C.leaf, R87C.wither, wither) : r87Mix(R87C.leafD, R87C.dead, wither), V, {});
+}
+[12, 25].forEach((k, j) => {
+const p = pts[k + s * 3];
+if (!p)
+return;
+const ph = m.i * 1.7 + s + j;
+sc.sprite(p[0], p[1], p[2], (c, U, tt) => {
+const R = .32 * U;
+const sw = Math.sin(tt * 1.1 + ph) * .2;
+const L = R * 1.6;
+const ex = Math.sin(sw) * L, ey = Math.cos(sw) * L;
+c.strokeStyle = stemD;
+c.lineWidth = Math.max(2, R * .2);
+c.lineCap = "round";
+c.beginPath();
+c.moveTo(0, 0);
+c.quadraticCurveTo(R * .3, ey * .5, ex, ey);
+c.stroke();
+c.translate(ex, ey);
+c.rotate(Math.PI - sw);
+if ((s + j + m.i) % 3 === 0)
+r87DrawOpenFlower(c, R * 1.1, tt, 99999);
+else
+r87DrawBud(c, R, .55 + .4 * ((s * 3 + j) % 3) / 2, tt, wither);
+}, { bias: .002 });
+});
+}
+}
+function r90MegaEntries(queue, p, b) {
+let n = 3;
+try {
+n = r87TenCount(b);
+}
+catch (error) { }
+const spots = r90MegaSpots().slice(0, n);
+const u = Math.max(r53K * 26, p.width * .11);
+spots.forEach(m => {
+const pr = projectSphere(m.lat, m.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
+const over = !pr.visible && pr.z > SPHERE_VISIBILITY_Z - .3;
+if (!pr.visible && !over)
+return;
+const key = "nm:" + m.i;
+if (r63Faces[key] === undefined)
+r63Faces[key] = m.i * 1.1;
+queue.push({ z: over ? -1e9 : p.groundDepthAt(pr.x, pr.y), alpha: 1, r20Fade: 1, draw: () => {
+const c = p.c;
+c.save();
+try {
+r20Around(c, pr.x, pr.y, "radial", 1);
+c.translate(pr.x, pr.y);
+r63View = { vLat: p.viewLat, vLon: p.viewLon, cx: p.cx, cy: p.cy, R: p.R };
+r63Render(c, pr.x, pr.y, u, key, "keep", (s, o) => r90MegaModel(s, o, m, b), { lat: m.lat, lon: m.lon });
+}
+catch (error) { }
+c.restore();
+world.hits.push({ x: pr.x, y: pr.y - u * .6, r: u * .9, z: 3, passThrough: roamingActive, onTap: () => {
+worldShowBubble({ x: pr.x, y: pr.y - u * 1.2, title: "Mega vine",
+text: "One of the vines Nemesis reaches into orbit with. Up there it swats ships, snatches rocks to throw, and grows pods that open into spiked rocks. Hurt Nemesis and it grows more of them.", buttons: [] });
+} });
+} });
+});
+}
+function plantSurfaceEntries(queue, p, b, owner, now) {
+const r = plantSurfaceEntries__r90(queue, p, b, owner, now);
+try {
+if (b && !b.defeated)
+r90MegaEntries(queue, p, b);
+}
+catch (error) { }
+return r;
 }
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
