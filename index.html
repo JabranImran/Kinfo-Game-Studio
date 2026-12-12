@@ -66963,7 +66963,7 @@ return;
 catch (error) { }
 return handlePointer__r87(event);
 }
-function bossOnBlast(x, y, r, size, special) {
+function bossOnBlast__r89(x, y, r, size, special) {
 const res = bossOnBlast__r87(x, y, r, size, special);
 try {
 if (r87OrbitOn() && bossIsHost()) {
@@ -66983,7 +66983,7 @@ r87BurstOrbitBulb(T, B, s, B.bloomed ? 1 : Math.min(1, (now - B.born) / ripen), 
 catch (error) { }
 return res;
 }
-function bossFlightUpdate(dt) {
+function bossFlightUpdate__r89(dt) {
 const r = bossFlightUpdate__r87(dt);
 try {
 r87OrbitTick(dt);
@@ -67505,7 +67505,7 @@ try {
 if (starMapMode === "destination" && running) {
 const from = typeof r43 !== "undefined" && r43.from && r43.from !== R38_NEXUS ? r43.from : currentPlanetId;
 if (from && getPlanet(from) && !(typeof r38 !== "undefined" && r38.mapMode === "station")) {
-const add = PLANETS.filter(p => p.id !== NEM && p.id !== from && isRoute(from, p.id) && isPlanetUnlocked(p.id)).map(p => p.id);
+const add = PLANETS.filter(p => p.id !== from && isRoute(from, p.id) && isPlanetUnlocked(p.id)).map(p => p.id);
 let out = [...new Set([...(r || []), ...add])];
 if (!out.some(id => id !== NEM && id !== from))
 out.push("earth");
@@ -67515,6 +67515,54 @@ return out;
 }
 catch (error) { }
 return r;
+}
+var r89 = { seen: new Map() };
+function r89VoidHole(x, y) {
+const now = performance.now();
+const p = bossToPlane(x, y);
+if (bossFlight.holes.some(h => !h.hostile && now - h.t0 < 500 && Math.hypot(h.px - p.x, h.py - p.y) < 50))
+return;
+bossFlight.holes.push({ px: p.x, py: p.y, r: 130, t0: now, until: now + 2400, hostile: false });
+try {
+bossPushFx({ k: "hole", x: p.x, y: p.y, ms: 2400, small: 1 });
+}
+catch (error) { }
+}
+function r89VoidWatch() {
+if (!running || (worldState !== "field" && worldState !== "orbital")) {
+r89.seen.clear();
+return;
+}
+const now = new Set();
+asteroids.forEach(a => {
+if (a && a.special === "voidrock") {
+now.add(a);
+r89.seen.set(a, { x: a.x, y: a.y, r: a.radius || 24 });
+}
+});
+r89.seen.forEach((v, a) => {
+if (now.has(a))
+return;
+r89.seen.delete(a);
+if (a.exited || v.x < -v.r || v.y < -v.r || v.x > W + v.r || v.y > H + v.r || Math.hypot(v.x - W / 2, v.y - H / 2) < v.r + 34)
+return;
+r89VoidHole(v.x, v.y);
+});
+}
+function bossOnBlast(x, y, r, size, special) {
+if (special === "voidrock" && (worldState === "field" || worldState === "orbital")) {
+r89VoidHole(x, y);
+special = "voidrock-done";
+}
+return bossOnBlast__r89(x, y, r, size, special);
+}
+function bossFlightUpdate(dt) {
+const res = bossFlightUpdate__r89(dt);
+try {
+r89VoidWatch();
+}
+catch (error) { }
+return res;
 }
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
