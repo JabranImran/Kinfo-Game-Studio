@@ -21644,7 +21644,7 @@ if (planetSave.structHp && planetSave.structHp[planetId])
 delete planetSave.structHp[planetId][id];
 return data || null;
 }
-function r28DrawLabel(c, item, ix, iy, iconSize) {
+function r28DrawLabel__r94(c, item, ix, iy, iconSize) {
 if (item.kind !== "structure" || roomState)
 return;
 const name = r28StructureLabel(item);
@@ -22559,7 +22559,7 @@ job.lastN = siteActiveWorkers(planetId, job).length;
 r30Virtualize(job);
 return job;
 }
-function resolveBuildQueue(planetId) {
+function resolveBuildQueue__r94(planetId) {
 try {
 if (typeof localPlanetSave === "undefined" || !localPlanetSave || planetSave === localPlanetSave)
 r30Siteify(planetId);
@@ -39337,7 +39337,7 @@ c.restore();
 if (opts.hits)
 opts.hits.push({ x, y: y - size * .5, r: size * .6, z: 6, onTap: () => worldPetBubble(pet, x, y - size) });
 }
-function r42Console(c, x, y, s, label, col, tab, t) {
+function r42Console__r94(c, x, y, s, label, col, tab, t) {
 r41Box(c, x, y, 16, 12, 10, s, "#1f2534", "#353e55", null);
 const w = 26 * s, h = 17 * s, top = y - 34 * s;
 c.save();
@@ -45462,7 +45462,7 @@ if (kind === "structure")
 r57ClearNew(selectedStartPlanet, id);
 return enterRoomView__r57.apply(this, arguments);
 }
-function r57DrawNewGlow(c, canvas) {
+function r57DrawNewGlow__r94(c, canvas) {
 const set = planetSave.r57New && planetSave.r57New[selectedStartPlanet];
 if (!set || !canvas._focusHitAreas)
 return;
@@ -53856,10 +53856,10 @@ return fieldLegPointsFor__r65(planetId, full);
 catch (error) { }
 return r65LegPoints();
 }
-function getEffectiveWave() {
+function getEffectiveWave__r94() {
 return getEffectiveWave__r65() + r65K() * 4;
 }
-function getAsteroidSpeedCap() {
+function getAsteroidSpeedCap__r94() {
 return getAsteroidSpeedCap__r65() + r65K() * 38;
 }
 function computeHeartDropChance__r66() {
@@ -70352,7 +70352,7 @@ const dpr = Math.min(window.devicePixelRatio || 1, 2);
 const k = Math.sqrt(Math.abs(B[0] * B[3] - B[1] * B[2])) || dpr;
 const unitCss = r73.cam.unit * k / dpr;
 const smid = .85 * (roomGeo.fs || 1);
-return Math.max(14, Math.min(W * .15, R93_PET * unitCss)) / smid;
+return Math.max(12, R93_PET * unitCss * .7) / smid;
 }
 }
 catch (error) { }
@@ -70419,6 +70419,712 @@ c.shadowBlur = 4;
 c.fillText(getForgedInfo(out).name.toUpperCase(), p.x, y - R * 1.05);
 c.restore();
 } });
+}
+function r89SeedPull(dt) {
+const now = performance.now();
+bossFlight.holes.forEach(h => {
+if (!h.seed)
+return;
+const c = bossToScreen(h.px, h.py);
+const R = h.r * 2.3, core = h.r * .42;
+const life = Math.min(1, (now - h.t0) / 300) * Math.min(1, (h.until - now) / 500);
+for (let k = asteroids.length - 1; k >= 0; k--) {
+const a = asteroids[k];
+if (!a || a.special === "voidrock" && now - h.t0 < 200)
+continue;
+const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1;
+if (d > R)
+continue;
+const f = (1 - d / R) * .85 + .15;
+const inward = d < core ? (d / core) * (d / core) : 1;
+const swirl = d < core ? 1.9 : 1;
+a.vx += (dx / d * 560 * f * inward + (-dy / d) * 170 * f * swirl) * dt * life;
+a.vy += (dy / d * 560 * f * inward + (dx / d) * 170 * f * swirl) * dt * life;
+if (d > core) {
+a.x += dx / d * 70 * f * dt * life;
+a.y += dy / d * 70 * f * dt * life;
+}
+const sp = Math.hypot(a.vx, a.vy);
+if (sp > 420) {
+a.vx *= 420 / sp;
+a.vy *= 420 / sp;
+}
+}
+});
+}
+function bossHolesUpdate(dt, now) {
+bossFlight.holes = bossFlight.holes.filter(h => now < h.until);
+bossFlight.holes.forEach(h => {
+if (h.seed)
+return;
+const c = bossToScreen(h.px, h.py);
+for (let k = asteroids.length - 1; k >= 0; k--) {
+const a = asteroids[k];
+if (!a)
+continue;
+const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1;
+if (d > h.r * 1.7)
+continue;
+const pull = (h.hostile ? 150 : 230) * dt * (1 - d / (h.r * 1.7) + .3);
+a.vx += dx / d * pull;
+a.vy += dy / d * pull;
+if (!h.hostile && d < 16 && bossIsHost())
+detonateAsteroid(k, true, true);
+else if (h.eats && d < 18 && bossIsHost())
+bossBreakAsteroid(k);
+}
+});
+}
+function r94Pace(L) {
+L = L || r65PlayLevel();
+return 1 + .06 * Math.max(0, L - 12);
+}
+function r65LegPoints(L) {
+L = L || r65PlayLevel();
+const raw = (10000 + 14000 * (1 - Math.exp(-(L - 1) / 6))) * r94Pace(L);
+return Math.round(raw / 500) * 500;
+}
+function getAsteroidSpeedCap() {
+return getAsteroidSpeedCap__r94() * (1 + (r94Pace() - 1) * .55);
+}
+function getEffectiveWave() {
+return getEffectiveWave__r94() + (r94Pace() - 1) * 5;
+}
+function r94PointPace() {
+try {
+if (worldState === "field" || worldState === "orbital")
+return Math.sqrt(r94Pace());
+}
+catch (error) { }
+return 1;
+}
+var r94Walk = { phase: 0, at: 0 };
+function r94WalkPhase() {
+const now = performance.now();
+const dt = r94Walk.at ? Math.min(.1, (now - r94Walk.at) / 1000) : 0;
+r94Walk.at = now;
+if (roamingIsMoving) {
+const k = Math.max(.6, Math.min(2.2, roamingPaceNow() * roamingSpeedFraction / ROAM_BASE_PACE));
+r94Walk.phase += dt * ROAM_WALK_ANIM_BOOST * k;
+}
+return r94Walk.phase;
+}
+function r94LabelAlpha() {
+if (roamingActive || roomState)
+return 1;
+try {
+const idle = performance.now() - homeTipLastInteraction;
+return Math.max(0, Math.min(1, (idle - HOME_TIP_IDLE_DELAY) / 600));
+}
+catch (error) {
+return 1;
+}
+}
+function r94RepairJob(pid, id) {
+return (getBuildQueue(pid) || []).find(j => j.type === "repair" && j.structureId === id) || null;
+}
+function r28DrawLabel(c, item, ix, iy, iconSize) {
+if (!item || item.kind !== "structure" || roomState)
+return r28DrawLabel__r94(c, item, ix, iy, iconSize);
+const id = item.structureId;
+let f = 1;
+try {
+if (r29Damageable(id) && !item.site)
+f = Math.max(0, Math.min(1, r29Hp(selectedStartPlanet, id) / R29_STRUCT_MAX));
+}
+catch (error) { }
+const hurt = f < 1 && selectedStartPlanet !== NEM;
+const a = hurt ? 1 : r94LabelAlpha();
+if (a <= .01)
+return;
+c.save();
+c.globalAlpha *= a;
+r28DrawLabel__r94(c, item, ix, iy, iconSize);
+c.restore();
+if (!hurt)
+return;
+const M = r20Matrix(ix, iy, "radial");
+const x = ix - M.c * iconSize, y = iy - M.d * iconSize;
+const job = r94RepairJob(selectedStartPlanet, id);
+if (job) {
+const p = Math.max(0, Math.min(1, siteProgressMs(job) / Math.max(1, siteNeedMs(job))));
+c.save();
+c.font = "900 9px system-ui,sans-serif";
+c.textAlign = "center";
+c.fillStyle = "#ffd76b";
+c.shadowColor = "#000";
+c.shadowBlur = 3;
+c.fillText("REPAIRING " + Math.round(p * 100) + "%", x, y + 16);
+c.restore();
+}
+world.hits.push({ x, y, r: Math.max(26, iconSize * .35), z: 12, onTap: () => r94RepairBubble(selectedStartPlanet, id, x, y + 14) });
+}
+function r94RepairBubble(pid, id, x, y) {
+const name = r92Name ? r92Name(id) : id;
+const hp = r29Hp(pid, id), f = hp / R29_STRUCT_MAX;
+const job = r94RepairJob(pid, id);
+const worker = job && (job.workers || []).map(w => getPets(pid).find(p => p.id === w)).find(Boolean);
+worldShowBubble({ x, y, iconHtml: r93ThumbImg(id, 30),
+title: name + " · " + Math.round(f * 100) + "% health",
+meta: job ? (worker ? petShortName(pid, worker) + " is repairing it" : "Waiting for a free builder") : "Damaged by the Nemesis",
+text: job ? "Repairs finish on their own; more builders on the planet make it quicker." : "A builder can patch it back to full health.",
+buttons: job ? [] : [{ label: "Send a builder", primary: true, action: () => r94StartRepair(pid, id) }] });
+}
+function r94StartRepair(pid, id) {
+withMySave(() => {
+if (!planetSave.buildQueue)
+planetSave.buildQueue = {};
+if (!planetSave.buildQueue[pid])
+planetSave.buildQueue[pid] = [];
+if (r94RepairJob(pid, id))
+return;
+const missing = 1 - r29Hp(pid, id) / R29_STRUCT_MAX;
+const secs = Math.max(20, Math.round(120 * missing));
+const job = { type: "repair", structureId: id, site: true, repair: true, planetId: pid, startedAt: Date.now(), durationSeconds: secs,
+needMs: secs * 1000, workMs: 0, lastTick: Date.now(), workers: [], lastN: 0 };
+const pet = r30PickFree(pid);
+if (pet)
+job.workers = [pet.id];
+planetSave.buildQueue[pid].push(job);
+try {
+job.lastN = siteActiveWorkers(pid, job).length;
+r30Virtualize(job);
+}
+catch (error) { }
+savePlanetProgress();
+showShipToast(pet ? petShortName(pid, pet) + " is off to repair the " + r92Name(id) : "Repair queued — it starts when a builder is free");
+});
+}
+function resolveBuildQueue(planetId) {
+try {
+const q = getBuildQueue(planetId) || [];
+for (let i = q.length - 1; i >= 0; i--) {
+const j = q[i];
+if (j.type !== "repair")
+continue;
+if (!hasStructure(planetId, j.structureId) && !(typeof r30IsCore === "function" && r30IsCore(j.structureId))) {
+q.splice(i, 1);
+continue;
+}
+try {
+siteSync(planetId, j);
+}
+catch (error) { }
+if (siteProgressMs(j) >= siteNeedMs(j)) {
+q.splice(i, 1);
+if (planetSave.structHp && planetSave.structHp[planetId])
+delete planetSave.structHp[planetId][j.structureId];
+addRankPoints(10, "Repaired the " + r92Name(j.structureId));
+showShipToast("The " + r92Name(j.structureId) + " is fully repaired");
+savePlanetProgress();
+}
+}
+}
+catch (error) {
+console.error(error);
+}
+const rep = [];
+const q = getBuildQueue(planetId) || [];
+for (let i = q.length - 1; i >= 0; i--)
+if (q[i].type === "repair")
+rep.unshift(q.splice(i, 1)[0]);
+try {
+return resolveBuildQueue__r94(planetId);
+}
+finally {
+const q2 = getBuildQueue(planetId);
+if (q2)
+rep.forEach(j => q2.push(j));
+}
+}
+function r94Proj(m, p, dpr) {
+const A = m.A, B = m.B, u = m.unit;
+const v0 = p[0] * A[0][0] + p[1] * A[1][0] + p[2] * A[2][0];
+const v1 = p[0] * A[0][1] + p[1] * A[1][1] + p[2] * A[2][1];
+return { x: (m.Ox + (B[0] * v0 - B[2] * v1) * u) / dpr, y: (m.Oy + (B[1] * v0 - B[3] * v1) * u) / dpr };
+}
+var r94Foot = {};
+function r94FootBox(id) {
+if (r94Foot[id])
+return r94Foot[id];
+let b = null;
+try {
+const sc = r63Scene();
+R63_MODELS[id](sc, { t: 0, beta: 0, U: 100, near: () => true });
+b = r93FacesBox(sc.F, 0, sc.F.length);
+}
+catch (error) { }
+r94Foot[id] = b;
+setTimeout(() => {
+delete r94Foot[id];
+}, 5000);
+return b;
+}
+function r57DrawNewGlow(c, canvas) {
+const set = planetSave.r57New && planetSave.r57New[selectedStartPlanet];
+if (!set)
+return;
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+const t = r57Now() / 1000;
+const pulse = .5 + .5 * Math.sin(t * 3.2);
+const leftover = [];
+Object.keys(set).forEach(id => {
+const m = r72.seen["s:" + selectedStartPlanet + ":" + id];
+const b = m && r94FootBox(id);
+if (!m || !b || b.lo[0] >= b.hi[0]) {
+leftover.push(id);
+return;
+}
+const g = .05 + .02 * pulse;
+const ring = [[b.lo[0] - g, b.lo[1] - g, 0], [b.hi[0] + g, b.lo[1] - g, 0], [b.hi[0] + g, b.hi[1] + g, 0], [b.lo[0] - g, b.hi[1] + g, 0]].map(p => r94Proj(m, p, dpr));
+c.save();
+c.globalCompositeOperation = "lighter";
+c.beginPath();
+ring.forEach((q, i) => i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y));
+c.closePath();
+c.fillStyle = "rgba(125,255,200," + (.1 + .08 * pulse) + ")";
+c.fill();
+c.strokeStyle = "rgba(125,255,200," + (.45 + .4 * pulse) + ")";
+c.shadowColor = "#7dffc8";
+c.shadowBlur = 12;
+c.lineWidth = 2;
+c.lineJoin = "round";
+c.stroke();
+c.restore();
+const top = r94Proj(m, [(b.lo[0] + b.hi[0]) / 2, (b.lo[1] + b.hi[1]) / 2, b.hi[2]], dpr);
+c.save();
+for (let i = 0; i < 6; i++) {
+const k = (t * .5 + i / 6) % 1;
+const e = ring[i % 4], f2 = ring[(i + 1) % 4], w = (i * .37) % 1;
+const bx = e.x + (f2.x - e.x) * w, by = e.y + (f2.y - e.y) * w;
+c.globalAlpha = Math.sin(k * Math.PI) * .9;
+c.fillStyle = "#bfffe6";
+c.beginPath();
+c.arc(bx, by - k * (by - top.y) * .8, 1.8, 0, Math.PI * 2);
+c.fill();
+}
+c.globalAlpha = 1;
+const ty = top.y - 14 - Math.sin(t * 3.2) * 2;
+c.font = "900 9px system-ui,sans-serif";
+const tw = c.measureText("NEW").width + 10;
+c.fillStyle = "rgba(8,40,30,.92)";
+c.beginPath();
+if (c.roundRect)
+c.roundRect(top.x - tw / 2, ty - 7, tw, 14, 7);
+else
+c.rect(top.x - tw / 2, ty - 7, tw, 14);
+c.fill();
+c.strokeStyle = "#7dffc8";
+c.lineWidth = 1.2;
+c.stroke();
+c.fillStyle = "#d8fff0";
+c.textAlign = "center";
+c.textBaseline = "middle";
+c.fillText("NEW", top.x, ty + .5);
+c.restore();
+});
+if (leftover.length) {
+const keep = {};
+leftover.forEach(id => keep[id] = set[id]);
+const save = planetSave.r57New[selectedStartPlanet];
+planetSave.r57New[selectedStartPlanet] = keep;
+try {
+r57DrawNewGlow__r94(c, canvas);
+}
+finally {
+planetSave.r57New[selectedStartPlanet] = save;
+}
+}
+}
+function r42Console(c, x, y, s, label, col, tab, t) {
+if (label === "FORGE CONSOLE" || label === "ORBITAL WORKS" || label === "SERVICE BAY")
+return;
+if (label === "GUEST BOARD") {
+const pid = selectedStartPlanet;
+let n = 0, cap = 2;
+try {
+n = getForeignPetCount(pid);
+cap = getBioDomeForeignCapacity(pid);
+}
+catch (error) { }
+const w = Math.max(70, 12 + cap * 14) * s, h = 26 * s;
+c.save();
+c.fillStyle = "rgba(6,24,16,.92)";
+c.strokeStyle = "#7dffb0";
+c.shadowColor = "#7dffb0";
+c.shadowBlur = 8;
+c.lineWidth = 1.4;
+c.beginPath();
+if (c.roundRect)
+c.roundRect(x - w / 2, y - h - 14 * s, w, h, 8 * s);
+else
+c.rect(x - w / 2, y - h - 14 * s, w, h);
+c.fill();
+c.stroke();
+c.shadowBlur = 0;
+c.fillStyle = "#bfffd9";
+c.font = "900 " + Math.round(8 * s + 1) + "px system-ui,sans-serif";
+c.textAlign = "center";
+c.textBaseline = "middle";
+c.fillText("GUESTS " + n + "/" + cap, x, y - h * .72 - 14 * s);
+for (let i = 0; i < cap; i++) {
+const px = x + (i - (cap - 1) / 2) * 11 * s, py = y - h * .3 - 14 * s;
+c.beginPath();
+c.arc(px, py, 3.2 * s, 0, Math.PI * 2);
+if (i < n) {
+c.fillStyle = "#7dffb0";
+c.fill();
+}
+else {
+c.strokeStyle = "#4c7a62";
+c.lineWidth = 1.2;
+c.stroke();
+}
+}
+c.restore();
+world.hits.push({ x, y: y - h * .5 - 14 * s, r: Math.max(w, h) * .6, z: 6, onTap: () => r92DomeBubble(pid, x, y - h - 14 * s) });
+return;
+}
+return r42Console__r94(c, x, y, s, label, col, tab, t);
+}
+function r42ForgeBubble(pid, x, y) {
+r92ForgeOpen(pid);
+}
+const R94_SVG = (d, vb) => '<svg class="r94-i" viewBox="' + (vb || "0 0 24 24") + '" aria-hidden="true">' + d + '</svg>';
+const R94_P = {
+paw: '<circle cx="7" cy="9" r="2.2" fill="currentColor"/><circle cx="12" cy="6.5" r="2.2" fill="currentColor"/><circle cx="17" cy="9" r="2.2" fill="currentColor"/><path d="M12 11.5c-3.2 0-5.5 3.2-5.5 5.4 0 1.9 1.6 2.6 3 2.1l2.5-.9 2.5.9c1.4.5 3-.2 3-2.1 0-2.2-2.3-5.4-5.5-5.4z" fill="currentColor"/>',
+sat: '<rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/><rect x="2" y="10" width="6" height="4" fill="currentColor" opacity=".6"/><rect x="16" y="10" width="6" height="4" fill="currentColor" opacity=".6"/><path d="M12 9V5M10 5h4" stroke="currentColor" stroke-width="1.6"/>',
+crate: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z" fill="currentColor" opacity=".35"/><path d="M3 8l9 4 9-4M12 12v9" stroke="currentColor" stroke-width="1.6" fill="none"/>',
+rocket: '<path d="M12 2c3 2.5 4.5 6 4.5 10l-2 4h-5l-2-4C7.5 8 9 4.5 12 2z" fill="currentColor"/><circle cx="12" cy="9" r="1.8" fill="#0b1630"/><path d="M9.5 16l-3 3 3.5-.5M14.5 16l3 3-3.5-.5M11 18h2l-1 3z" fill="currentColor" opacity=".7"/>',
+lock: '<rect x="5" y="10" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2" fill="none"/>',
+bolt: '<path d="M13 2L5 13h6l-1 9 8-11h-6z" fill="currentColor"/>',
+crane: '<path d="M5 21V5h2v16M7 6h13l-2 2H7M17 8v5" stroke="currentColor" stroke-width="1.8" fill="none"/><rect x="15" y="13" width="4" height="3" fill="currentColor"/><path d="M3 21h8" stroke="currentColor" stroke-width="2"/>',
+plane: '<path d="M21 12l-8-2-3-7H8l1.5 7L4 11 2.5 9H1l1 3-1 3h1.5L4 13l5.5 1L8 21h2l3-7 8-2z" fill="currentColor"/>',
+skull: '<path d="M12 3a8 8 0 0 0-8 8c0 2.6 1.3 4.4 3 5.5V20h10v-3.5c1.7-1.1 3-2.9 3-5.5a8 8 0 0 0-8-8z" fill="currentColor"/><circle cx="9" cy="11" r="2" fill="#0b1630"/><circle cx="15" cy="11" r="2" fill="#0b1630"/>',
+swirl: '<path d="M12 12m-1 0a1 1 0 1 1 2 0a3 3 0 1 1-6 0a5 5 0 1 1 10 0a7 7 0 1 1-14 0" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+warn: '<path d="M12 3l10 18H2z" fill="currentColor"/><path d="M12 9v5" stroke="#0b1630" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1.3" fill="#0b1630"/>',
+star: '<path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z" fill="currentColor"/>',
+tools: '<path d="M14.5 3.5a4.5 4.5 0 0 0-4.3 5.8L3.5 16a2 2 0 0 0 2.8 2.8l6.7-6.7a4.5 4.5 0 0 0 5.8-4.3l-2.6 2.6-2.4-.6-.6-2.4z" fill="currentColor"/>',
+burst: '<path d="M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 3z" fill="currentColor"/>',
+flower: '<circle cx="12" cy="8" r="3" fill="currentColor"/><circle cx="8" cy="11" r="3" fill="currentColor"/><circle cx="16" cy="11" r="3" fill="currentColor"/><circle cx="10" cy="15" r="3" fill="currentColor"/><circle cx="14" cy="15" r="3" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="#ffd76b"/>',
+sprout: '<path d="M12 21v-8" stroke="currentColor" stroke-width="2"/><path d="M12 13c0-4-3-6-7-6 0 4 3 6 7 6zM12 11c0-4 3-6 7-6 0 4-3 6-7 6z" fill="currentColor"/>',
+trophy: '<path d="M7 3h10v5a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M10 13h4v4h-4zM7 19h10v2H7z" fill="currentColor"/>',
+heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" fill="currentColor"/>',
+shield: '<path d="M12 2.8l7.5 3v6c0 4.6-3.2 8-7.5 9.4C7.7 19.8 4.5 16.4 4.5 11.8v-6z" fill="currentColor"/>',
+planet: '<circle cx="12" cy="12" r="6" fill="currentColor"/><ellipse cx="12" cy="12" rx="10.5" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.5" transform="rotate(-20 12 12)" opacity=".8"/>',
+dish: '<path d="M4 9a9 9 0 0 0 11 11z" fill="currentColor"/><path d="M10 14l6-6M15 5a4 4 0 0 1 4 4M15 2a7 7 0 0 1 7 7" stroke="currentColor" stroke-width="1.6" fill="none"/>',
+sparkle: '<path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" fill="currentColor"/>',
+bag: '<path d="M5 8h14l-1 13H6z" fill="currentColor"/><path d="M9 8V6a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="1.8" fill="none"/>',
+atom: '<circle cx="12" cy="12" r="2" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="1.4"><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-60 12 12)"/></g>',
+check: '<path d="M4 12.5l5 5L20 6.5" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+pad: '<rect x="3" y="12" width="18" height="8" rx="3" fill="currentColor"/><path d="M12 12V6" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="5" r="2.6" fill="currentColor"/>',
+compass: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 5l2.6 7L12 19l-2.6-7z" fill="currentColor"/>',
+flame: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" fill="currentColor"/>',
+web: '<g stroke="currentColor" stroke-width="1.3" fill="none"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/></g>',
+person: '<circle cx="12" cy="7" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" fill="currentColor"/>',
+helmet: '<path d="M4 15a8 8 0 0 1 16 0v4H4z" fill="currentColor"/><ellipse cx="12" cy="13.5" rx="5" ry="3.5" fill="#0b1630" opacity=".8"/>',
+gear: '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8 5.2v-3.4l-2.2-.5-.6-1.4 1.2-1.9-2.4-2.4-1.9 1.2-1.4-.6L12.2 2H8.8l-.5 2.2-1.4.6L5 3.6 2.6 6l1.2 1.9-.6 1.4-2.2.5v3.4l2.2.5.6 1.4L2.6 17 5 19.4l1.9-1.2 1.4.6.5 2.2h3.4l.5-2.2 1.4-.6 1.9 1.2 2.4-2.4-1.2-1.9.6-1.4z" fill="currentColor" transform="translate(1.5 0)"/>',
+cap: '<path d="M2 9l10-5 10 5-10 5z" fill="currentColor"/><path d="M6 11v4c3 2.5 9 2.5 12 0v-4" fill="currentColor" opacity=".7"/>',
+medal: '<path d="M7 2h4l1 5-3 1zM17 2h-4l-1 5 3 1z" fill="currentColor" opacity=".6"/><circle cx="12" cy="15" r="6" fill="currentColor"/>',
+palette: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.6-2.1-.4-1 .3-2 1.4-2H17a4 4 0 0 0 4-4c0-5.5-4-9.9-9-9.9z" fill="currentColor"/><circle cx="7.5" cy="11" r="1.6" fill="#0b1630"/><circle cx="10" cy="7" r="1.6" fill="#0b1630"/><circle cx="14.5" cy="7" r="1.6" fill="#0b1630"/>',
+ufo: '<ellipse cx="12" cy="14" rx="10" ry="3.5" fill="currentColor"/><path d="M7 13a5 5 0 0 1 10 0z" fill="currentColor" opacity=".6"/>',
+card: '<rect x="2" y="5" width="20" height="14" rx="2" fill="currentColor"/><circle cx="8" cy="12" r="2.6" fill="#0b1630"/><path d="M13 10h6M13 14h4" stroke="#0b1630" stroke-width="1.6"/>',
+face: '<circle cx="12" cy="12" r="9" fill="currentColor"/><circle cx="9" cy="10" r="1.4" fill="#0b1630"/><circle cx="15" cy="10" r="1.4" fill="#0b1630"/><path d="M8.5 14.5c2 1.8 5 1.8 7 0" stroke="#0b1630" stroke-width="1.5" fill="none"/>',
+people: '<circle cx="8" cy="8" r="3" fill="currentColor"/><circle cx="16" cy="8" r="3" fill="currentColor" opacity=".7"/><path d="M2 19c0-3.3 2.7-6 6-6s6 2.7 6 6zM12 19c0-3.3 1.8-6 4-6s6 2.7 6 6z" fill="currentColor"/>',
+coin: '<circle cx="12" cy="12" r="9" fill="#ffd25a"/><circle cx="12" cy="12" r="6" fill="none" stroke="#b8860b" stroke-width="1.6"/>',
+gem: '<path d="M6 4h12l4 6-10 11L2 10z" fill="currentColor"/><path d="M2 10h20M9 4l3 17M15 4l-3 17" stroke="#0b1630" stroke-width="1" opacity=".4"/>',
+dot: '<circle cx="12" cy="12" r="6" fill="currentColor"/>',
+comet: '<circle cx="17" cy="7" r="4" fill="currentColor"/><path d="M14 10L3 21M13 8L5 13M16 11l-5 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".6"/>',
+moon: '<path d="M15 3a9 9 0 1 0 6 15 7 7 0 0 1-6-15z" fill="currentColor"/>',
+sun: '<circle cx="12" cy="12" r="5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></g>',
+cabinet: '<rect x="5" y="3" width="14" height="18" rx="1.5" fill="currentColor"/><path d="M5 12h14M10 7.5h4M10 16.5h4" stroke="#0b1630" stroke-width="1.6"/>',
+note: '<path d="M9 18V5l11-2v13" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="6.5" cy="18" r="2.8" fill="currentColor"/><circle cx="17.5" cy="16" r="2.8" fill="currentColor"/>',
+scope: '<path d="M3 15l12-7 2 4-12 7z" fill="currentColor"/><path d="M10 17l-2 5M10 17l3 5" stroke="currentColor" stroke-width="1.6"/>',
+brain: '<path d="M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 1 5 3 3 0 0 0 4 4h1V3zM15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-1 5 3 3 0 0 1-4 4h-1V3z" fill="currentColor"/>',
+orb: '<circle cx="12" cy="11" r="7" fill="currentColor"/><path d="M6 20h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="9.5" cy="8.5" r="1.8" fill="#fff" opacity=".6"/>',
+robot: '<rect x="5" y="7" width="14" height="11" rx="3" fill="currentColor"/><circle cx="9.5" cy="12" r="1.6" fill="#0b1630"/><circle cx="14.5" cy="12" r="1.6" fill="#0b1630"/><path d="M12 7V4" stroke="currentColor" stroke-width="2"/>',
+map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="currentColor" opacity=".8"/><path d="M9 4v14M15 6v14" stroke="#0b1630" stroke-width="1.2" opacity=".5"/>',
+castle: '<path d="M3 21V8h3v2h2V8h3v2h2V8h3v2h2V8h3v13z" fill="currentColor"/><path d="M10 21v-4a2 2 0 0 1 4 0v4" fill="#0b1630"/>',
+swords: '<path d="M4 4l10 10M20 4L10 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 16l2 2-3 3-2-2zM18 16l-2 2 3 3 2-2z" fill="currentColor"/>',
+magnet: '<path d="M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0z" fill="currentColor"/><path d="M5 4h4v3H5zM15 4h4v3h-4z" fill="#fff" opacity=".6"/>',
+eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="currentColor"/><circle cx="12" cy="12" r="3" fill="#0b1630"/>',
+crown: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" fill="currentColor"/>',
+book: '<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z" fill="currentColor"/><path d="M12 6v14" stroke="#0b1630" stroke-width="1.2"/>',
+food: '<path d="M3 12h18a9 9 0 0 1-18 0z" fill="currentColor"/><path d="M8 9c0-2 1-2 1-4M12 9c0-2 1-2 1-4M16 9c0-2 1-2 1-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+target: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/>',
+snow: '<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/></g>',
+hole: '<ellipse cx="12" cy="13" rx="9" ry="4.5" fill="currentColor"/><ellipse cx="12" cy="13" rx="5.5" ry="2.4" fill="#0b1630"/>',
+arrowL: '<path d="M20 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+arrowD: '<path d="M12 4v15M6 13l6 6 6-6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+arrowU: '<path d="M12 20V5M6 11l6-6 6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+arrowR: '<path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+broken: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.2l-1.5 3.3 2.5 2-1.5 3 2-2.5-2.5-2 1.2-3.8A4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" fill="currentColor"/>',
+car: '<path d="M3 15l2-5h14l2 5v4H3z" fill="currentColor"/><circle cx="7" cy="19" r="2" fill="#0b1630"/><circle cx="17" cy="19" r="2" fill="#0b1630"/>',
+cart: '<path d="M2 4h3l2.5 11h11L21 7H6.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.8" fill="currentColor"/><circle cx="17" cy="19" r="1.8" fill="currentColor"/>',
+hammer: '<path d="M14 3l5 5-3 3-5-5z" fill="currentColor"/><path d="M12 9L3 18l3 3 9-9" fill="currentColor" opacity=".7"/>',
+island: '<path d="M2 17c3-3 17-3 20 0v3H2z" fill="currentColor"/><path d="M12 15V7M12 7c-3-2-6-1-7 1M12 7c3-2 6-1 7 1M12 7c-1-2-3-3-5-3M12 7c1-2 3-3 5-3" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+cookie: '<circle cx="12" cy="12" r="9" fill="currentColor"/><circle cx="9" cy="9" r="1.3" fill="#0b1630"/><circle cx="14" cy="13" r="1.3" fill="#0b1630"/><circle cx="10" cy="15" r="1.1" fill="#0b1630"/><circle cx="15.5" cy="8.5" r="1" fill="#0b1630"/>',
+factory: '<path d="M2 21V10l6 3V10l6 3V6h4l2 15z" fill="currentColor"/>',
+bank: '<path d="M12 2l10 5H2z" fill="currentColor"/><path d="M4 9h3v9H4zM10.5 9h3v9h-3zM17 9h3v9h-3zM2 19h20v3H2z" fill="currentColor"/>',
+fish: '<path d="M2 12c4-6 12-6 16 0-4 6-12 6-16 0z" fill="currentColor"/><path d="M18 12l4-4v8z" fill="currentColor"/><circle cx="7" cy="11" r="1.2" fill="#0b1630"/>',
+pin: '<path d="M14 3l7 7-3 1-3 3 1 4-2 2-4-4-5 5-1-1 5-5-4-4 2-2 4 1 3-3z" fill="currentColor"/>',
+x: '<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+pencil: '<path d="M4 20l1-5L16 4l4 4L9 19z" fill="currentColor"/>'
+};
+const R94_MAP = {
+"🐾": "paw", "🐧": "paw", "🐱": "paw", "🦊": "paw", "🐶": "paw", "🐰": "paw", "🐹": "paw", "🐼": "paw", "🐨": "paw", "🐸": "paw", "🦉": "paw", "🐢": "paw", "🦎": "paw", "🐙": "paw",
+"🛰": "sat", "📦": "crate", "🚀": "rocket", "🔒": "lock", "🔓": "lock", "⚡": "bolt", "🏗": "crane", "✈": "plane", "☠": "skull", "💀": "skull", "🌀": "swirl", "⚠": "warn",
+"⭐": "star", "🌟": "star", "⚒": "tools", "🔧": "tools", "🛠": "tools", "🔨": "hammer", "💥": "burst", "🌸": "flower", "🌺": "flower", "🌷": "flower", "🌼": "flower", "🥀": "flower", "🌱": "sprout", "🌿": "sprout", "🍀": "sprout",
+"🏆": "trophy", "❤": "heart", "💙": "heart", "🖤": "heart", "💚": "heart", "💜": "heart", "💛": "heart", "🧡": "heart", "💖": "heart", "💔": "broken", "🛡": "shield", "🏝": "island",
+"📡": "dish", "✨": "sparkle", "💫": "sparkle", "🛒": "cart", "🛍": "bag", "⚛": "atom", "🪐": "planet", "🌍": "planet", "🌎": "planet", "🌏": "planet", "🌑": "moon", "🌕": "moon", "🌙": "moon", "🌌": "planet",
+"🏦": "bank", "🏧": "bank", "✅": "check", "🕹": "pad", "🎮": "pad", "🧭": "compass", "🔥": "flame", "♨": "flame", "🕸": "web", "🧑": "helmet", "👩": "person", "👨": "person", "👤": "person",
+"⚙": "gear", "🍪": "cookie", "🥧": "food", "🍲": "food", "🍢": "food", "🍰": "food", "🦪": "food", "🫐": "food", "🍌": "food", "🥫": "food", "🍧": "food", "🍖": "food", "🍎": "food", "🥕": "food", "🍓": "food",
+"🏭": "factory", "🎓": "cap", "🎖": "medal", "🏅": "medal", "🎨": "palette", "🛸": "ufo", "🪪": "card", "😈": "face", "👻": "face", "👽": "face", "😀": "face", "🙂": "face", "😎": "face",
+"👥": "people", "🪙": "coin", "💰": "coin", "💵": "coin", "💠": "gem", "💎": "gem", "🔵": "dot", "🟣": "dot", "🔴": "dot", "🟠": "dot", "🟢": "dot", "🟡": "dot", "⚪": "dot", "⚫": "dot",
+"🔶": "gem", "🔷": "gem", "🔹": "gem", "🔸": "gem", "🔺": "gem", "🔻": "gem", "☄": "comet", "☀": "sun", "🌞": "sun", "🗄": "cabinet", "🐠": "fish", "🐟": "fish", "🎵": "note", "🎶": "note",
+"🔭": "scope", "🧠": "brain", "🔮": "orb", "🤖": "robot", "🗺": "map", "🏰": "castle", "⚔": "swords", "🧲": "magnet", "👁": "eye", "👀": "eye", "👑": "crown", "📖": "book", "📘": "book",
+"🎯": "target", "❄": "snow", "🕳": "hole", "⬅": "arrowL", "⬇": "arrowD", "⬆": "arrowU", "➡": "arrowR", "🚙": "car", "🚗": "car", "📌": "pin", "❌": "x", "✖": "x", "✏": "pencil", "🎁": "crate", "🧪": "orb"
+};
+function r94RealPic(ch) {
+try {
+if (ch === "🚀") {
+const sh = (getShips(selectedStartPlanet) || []).find(s => s.id === selectedLaunchShipId) || (getShips(selectedStartPlanet) || [])[0];
+const u = sh && shipThumbUrl(sh);
+if (u)
+return '<img class="r94-pic" src="' + u + '" alt="">';
+}
+if (ch === "🏦" || ch === "🏧")
+return r93ThumbImg("stock", 18).replace('class="r93-bthumb"', 'class="r93-bthumb r94-pic"');
+if (ch === "🏭")
+return r93ThumbImg("ship-factory", 18).replace('class="r93-bthumb"', 'class="r93-bthumb r94-pic"');
+if (ch === "🛒" || ch === "🛍")
+return r93ThumbImg("shop", 18).replace('class="r93-bthumb"', 'class="r93-bthumb r94-pic"');
+}
+catch (error) { }
+return "";
+}
+const R94_EMO = /(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{2B05}-\u{2B07}\u{2B50}\u{2B55}](?:\u{FE0F})?(?:\u{200D}[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}](?:\u{FE0F})?)*)/gu;
+const R94_KEEP = new Set(["♥", "♡", "★", "☆", "✓", "✔", "✕", "✗", "✦", "✶", "☾", "☽", "♪", "♫", "✎", "☐", "☑", "♦", "♣", "♠", "✧", "✩", "✪", "✳", "⚬", "⛭"]);
+function r94IconFor(e) {
+const ch = Array.from(e)[0];
+const real = r94RealPic(ch);
+if (real)
+return real;
+const n = R94_MAP[ch];
+return n ? R94_SVG(R94_P[n]) : "";
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = ".r94-i{width:1.05em;height:1.05em;vertical-align:-.16em;display:inline-block;flex:none;}" +
+".r94-pic{width:1.35em!important;height:1.35em!important;vertical-align:-.3em;object-fit:contain;display:inline-block;}" +
+".r94-n{display:inline-flex;align-items:center;gap:3px;vertical-align:bottom;}" +
+".r94-n img{width:1.5em!important;height:1.5em!important;margin:-.2em 0;object-fit:contain;}";
+document.head.appendChild(st);
+})();
+function r94HasEmoji(t) {
+R94_EMO.lastIndex = 0;
+let m;
+while ((m = R94_EMO.exec(t))) {
+if (!R94_KEEP.has(m[0].replace(/️/g, "")))
+return true;
+}
+return false;
+}
+function r94FixText(node) {
+const t = node.nodeValue;
+if (!t || !r94HasEmoji(t))
+return;
+const par = node.parentNode;
+if (!par || /^(SCRIPT|STYLE|TEXTAREA|OPTION|TITLE)$/.test(par.nodeName) || par.isContentEditable)
+return;
+const frag = document.createDocumentFragment();
+let last = 0;
+R94_EMO.lastIndex = 0;
+let m;
+while ((m = R94_EMO.exec(t))) {
+const e = m[0];
+if (R94_KEEP.has(e.replace(/️/g, "")))
+continue;
+if (m.index > last)
+frag.appendChild(document.createTextNode(t.slice(last, m.index)));
+const html = r94IconFor(e);
+if (html) {
+const sp = document.createElement("span");
+sp.className = "r94-ico";
+sp.innerHTML = html;
+frag.appendChild(sp.firstChild);
+}
+last = m.index + e.length;
+if (!html && t[last] === " " && (m.index === 0 || t[m.index - 1] === " "))
+last++;
+}
+if (last < t.length)
+frag.appendChild(document.createTextNode(t.slice(last)));
+par.replaceChild(frag, node);
+}
+function r94Sweep(root) {
+if (!root)
+return;
+if (root.nodeType === 3) {
+r94FixText(root);
+return;
+}
+if (root.nodeType !== 1 || /^(SCRIPT|STYLE|CANVAS|SVG|svg)$/.test(root.nodeName))
+return;
+const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+const list = [];
+let n;
+while ((n = w.nextNode()))
+if (r94HasEmoji(n.nodeValue))
+list.push(n);
+list.forEach(r94FixText);
+}
+var r94Obs = null;
+function r94StartSweeper() {
+if (r94Obs || !document.body)
+return;
+r94Sweep(document.body);
+r94Obs = new MutationObserver(muts => {
+muts.forEach(m => {
+if (m.type === "characterData")
+r94FixText(m.target);
+else
+m.addedNodes.forEach(r94Sweep);
+});
+r94NameSoon();
+});
+r94Obs.observe(document.body, { subtree: true, childList: true, characterData: true });
+}
+if (document.readyState === "loading")
+document.addEventListener("DOMContentLoaded", r94StartSweeper);
+else
+setTimeout(r94StartSweeper, 0);
+(function () {
+const P = CanvasRenderingContext2D.prototype;
+const strip = t => {
+if (typeof t !== "string" || !/[A-Za-z0-9]/.test(t) || !r94HasEmoji(t))
+return t;
+R94_EMO.lastIndex = 0;
+return t.replace(R94_EMO, e => R94_KEEP.has(e.replace(/️/g, "")) ? e : "").replace(/\s{2,}/g, " ").trim();
+};
+["fillText", "strokeText", "measureText"].forEach(k => {
+const o = P[k];
+P[k] = function (t) {
+const a = Array.prototype.slice.call(arguments);
+a[0] = strip(t);
+return o.apply(this, a);
+};
+});
+})();
+var r94Names = { at: 0, re: null, map: {} };
+function r94NameTable() {
+const now = performance.now();
+if (now - r94Names.at < 2500 && r94Names.re)
+return r94Names;
+r94Names.at = now;
+const map = {};
+try {
+const pid = selectedStartPlanet;
+const pets = (getPets(pid) || []).slice();
+(getShips(pid) || []).forEach(s => {
+if (s.pendingPilot)
+pets.push(s.pendingPilot);
+(s.cargoPets || []).forEach(p => pets.push(p));
+});
+pets.forEach(p => {
+try {
+const n = petShortName(pid, p);
+if (n && n.length >= 3 && !map[n])
+map[n] = { pet: p, pid };
+}
+catch (error) { }
+});
+Object.keys(SHOP_ITEMS).forEach(id => {
+try {
+if (!isBasePowerupId(id))
+return;
+const n = getItemInfo(id).name;
+if (n && n.length >= 4 && !map[n])
+map[n] = { item: id };
+}
+catch (error) { }
+});
+}
+catch (error) { }
+const keys = Object.keys(map).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+r94Names.map = map;
+r94Names.re = keys.length ? new RegExp("\\b(" + keys.join("|") + ")\\b", "g") : null;
+return r94Names;
+}
+const R94_NAME_ZONES = "#worldBubble,.ship-toast,#roomHolo,.r92-card,#planetDetailContent,.milestone-flourish,.r57-landing,.r51-sheet";
+var r94NameBusy = false, r94NameTimer = 0;
+function r94NameSoon() {
+if (r94NameTimer)
+return;
+r94NameTimer = setTimeout(() => {
+r94NameTimer = 0;
+r94NameIcons();
+}, 120);
+}
+function r94NameIcons() {
+if (r94NameBusy)
+return;
+r94NameBusy = true;
+try {
+const T = r94NameTable();
+if (!T.re)
+return;
+document.querySelectorAll(R94_NAME_ZONES).forEach(zone => {
+const w = document.createTreeWalker(zone, NodeFilter.SHOW_TEXT);
+const list = [];
+let n;
+while ((n = w.nextNode())) {
+const par = n.parentNode;
+if (!par || par.closest(".r94-n,button .pet-row,.pet-row,.tp-name,.r92-chip,.r92-nm,.r92-oname,svg,canvas"))
+continue;
+T.re.lastIndex = 0;
+if (T.re.test(n.nodeValue))
+list.push(n);
+}
+list.forEach(node => {
+const t = node.nodeValue;
+const frag = document.createDocumentFragment();
+let last = 0;
+T.re.lastIndex = 0;
+let m;
+while ((m = T.re.exec(t))) {
+const e = T.map[m[1]];
+if (!e)
+continue;
+const prev = last === 0 && node.previousSibling;
+if (m.index === 0 && prev && prev.nodeName === "IMG")
+continue;
+if (m.index > last)
+frag.appendChild(document.createTextNode(t.slice(last, m.index)));
+const sp = document.createElement("span");
+sp.className = "r94-n";
+let src = "";
+try {
+src = e.pet ? petThumbUrl(e.pid, e.pet) : "";
+}
+catch (error) { }
+sp.innerHTML = (e.pet ? (src ? '<img src="' + src + '" alt="">' : "") : getItemIconHtml(e.item)) + "<span></span>";
+sp.lastChild.textContent = m[1];
+frag.appendChild(sp);
+last = m.index + m[1].length;
+}
+if (last === 0)
+return;
+if (last < t.length)
+frag.appendChild(document.createTextNode(t.slice(last)));
+node.parentNode.replaceChild(frag, node);
+});
+});
+}
+catch (error) { }
+finally {
+r94NameBusy = false;
+}
 }
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
@@ -83678,12 +84384,7 @@ for (let i = 0; i < pet.id.length; i++) {
 roamSeed +=
 pet.id.charCodeAt(i);
 }
-const roamAnimSeed = roamingIsMoving
-? roamSeed +
-performance.now() / 1000 *
-ROAM_WALK_ANIM_BOOST *
-Math.max(.6, Math.min(2.2, roamingPaceNow() * roamingSpeedFraction / ROAM_BASE_PACE))
-: roamSeed;
+const roamAnimSeed = roamSeed + r94WalkPhase();
 const roamPetSize = r93PetBase();
 let roamPetScale = 1;
 let roamPetAlpha = 1;
@@ -90991,7 +91692,7 @@ const speedRatio = clamp((asteroid.speed || 0) /
 getAsteroidSpeedCap(), 0, 1);
 const speedBonus = 1 + speedRatio * .5;
 earned =
-Math.round(basePoints *
+Math.round(basePoints * r94PointPace() *
 combo *
 asteroid.type.multiplier *
 speedBonus *
