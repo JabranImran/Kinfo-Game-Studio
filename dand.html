@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Realms of Eldoria — 3D Adventure</title>
+<style>
+:root{--gold:#f4c66a;--panel:rgba(8,13,22,.88);--line:rgba(244,198,106,.42);--ink:#f3ead5}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d16;color:var(--ink);font-family:Georgia,serif}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 40px #0009;border-radius:14px;backdrop-filter:blur(9px)}
+#hud{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+#stats{padding:10px 14px;min-width:210px;font-size:13px;line-height:1.65}
+#stats b{color:var(--gold)}.bar{height:7px;background:#333;border-radius:8px;overflow:hidden;margin:3px 0 5px}.fill{height:100%;width:100%;background:linear-gradient(90deg,#a52828,#ef6752)}
+#rightHud{padding:10px 14px;text-align:right;font-size:13px;line-height:1.6;max-width:230px}
+#quest{position:absolute;top:120px;left:12px;padding:10px 13px;max-width:245px;font-size:13px;line-height:1.5}
+#message{position:absolute;left:50%;top:17%;transform:translateX(-50%);padding:10px 18px;max-width:min(90vw,520px);text-align:center;font-size:16px;opacity:0;transition:opacity .25s;pointer-events:none}
+#message.show{opacity:1}
+#prompt{position:absolute;left:50%;bottom:105px;transform:translateX(-50%);padding:9px 15px;font-size:14px;display:none;white-space:nowrap}
+#controls{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+#movePad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,43px);gap:4px;pointer-events:auto}
+.ctrl,.action{border:1px solid #d8b56c88;background:#111b2ddd;color:#fff;border-radius:12px;font-size:18px;touch-action:none;user-select:none}
+.ctrl{width:48px;height:43px}.ctrl.blank{visibility:hidden}
+#actions{display:flex;gap:7px;align-items:end;pointer-events:auto;flex-wrap:wrap;justify-content:end;max-width:65%}
+.action{padding:11px 12px;font-size:12px;min-width:58px}.action strong{display:block;color:var(--gold);font-size:14px}
+#overlay{position:absolute;inset:0;background:radial-gradient(ellipse at center,#172538dd,#05080ef5);display:flex;align-items:center;justify-content:center;padding:18px;z-index:5}
+#intro{width:min(760px,100%);padding:24px;max-height:94vh;overflow:auto;text-align:center}
+h1{font-size:clamp(30px,6vw,54px);margin:0;color:#f5d58e;text-shadow:0 4px 22px #d48a2c66;letter-spacing:2px}
+.sub{color:#c9b995;margin:8px 0 20px}.classes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.classCard{padding:12px 8px;border:1px solid #78643e;border-radius:12px;background:#111a27;cursor:pointer}
+.classCard.selected{border:2px solid var(--gold);background:#293044}.classCard .emoji{font-size:30px}.classCard b{display:block;color:var(--gold);margin:5px}
+button{cursor:pointer}.start{border:0;border-radius:10px;background:linear-gradient(135deg,#f2ce7e,#a86b2e);padding:13px 28px;color:#21170a;font-weight:bold;font-size:17px}
+#dialogue{position:absolute;z-index:4;left:50%;bottom:95px;transform:translateX(-50%);width:min(560px,92vw);padding:16px;display:none}
+#dialogue h3{margin:0 0 7px;color:var(--gold)}#dialogue p{margin:0 0 12px;line-height:1.5}#dialogue button{background:#26364b;color:white;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:3px}
+#inventory{position:absolute;z-index:4;right:12px;top:100px;width:220px;padding:13px;display:none;font-size:13px;line-height:1.7}
+#inventory h3{margin:0;color:var(--gold)}
+#help{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font:11px Arial;color:#d6d0c2aa;pointer-events:none;white-space:nowrap}
+@media(max-width:600px){#stats{min-width:155px;padding:8px;font-size:11px}#rightHud{font-size:11px;padding:8px;max-width:155px}#quest{top:103px;max-width:185px;font-size:11px}.classes{grid-template-columns:repeat(2,1fr)}#intro{padding:18px}.action{padding:9px 8px;min-width:51px}.ctrl{width:43px;height:40px}#movePad{grid-template-columns:repeat(3,43px);grid-template-rows:repeat(2,40px)}#help{display:none}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud" style="display:none">
+ <div id="stats" class="panel"><b id="heroName">Adventurer</b><br>❤️ <span id="hpText">100</span>/<span id="maxHp">100</span><div class="bar"><div id="hpBar" class="fill"></div></div>✨ Mana: <span id="mana">60</span> · Level <span id="level">1</span><br>⚔️ <span id="weapon">Novice blade</span></div>
+ <div id="rightHud" class="panel">🪙 <span id="gold">0</span> gold<br>🐉 <span id="dragons">0</span> dragons bonded<br>🏆 <span id="xp">0</span> XP<br><span id="zone">The Green March</span></div>
+</div>
+<div id="quest" class="panel" style="display:none"><b style="color:var(--gold)">CURRENT QUEST</b><div id="questText">Speak with the village elder.</div></div>
+<div id="message" class="panel"></div><div id="prompt" class="panel">E — Interact</div>
+<div id="dialogue" class="panel"><h3 id="dialogueTitle">Villager</h3><p id="dialogueText"></p><div id="dialogueChoices"></div></div>
+<div id="inventory" class="panel"><h3>Satchel</h3><div id="inventoryText"></div><button onclick="toggleInventory()">Close</button></div>
+<div id="controls" style="display:none">
+ <div id="movePad">
+  <button class="ctrl blank"></button><button class="ctrl" data-key="w">▲</button><button class="ctrl blank"></button>
+  <button class="ctrl" data-key="a">◀</button><button class="ctrl" data-key="s">▼</button><button class="ctrl" data-key="d">▶</button>
+ </div>
+ <div id="actions">
+  <button class="action" onclick="attack()"><strong>⚔</strong>Attack</button>
+  <button class="action" onclick="castSpell()"><strong>✦</strong>Magic</button>
+  <button class="action" onclick="interact()"><strong>◎</strong>Talk</button>
+  <button class="action" onclick="toggleInventory()"><strong>▣</strong>Bag</button>
+ </div>
+</div>
+<div id="help">WASD move · Mouse drag / ← → turn · E interact · Space attack · Q magic · I satchel · Explore the world</div>
+<div id="overlay"><div id="intro" class="panel">
+ <h1>REALMS OF ELDORIA</h1><div class="sub">A living 3D fantasy realm. Choose your path, then step into the wild.</div>
+ <div style="color:#e5d2a8">Choose your adventurer</div>
+ <div class="classes" id="classList">
+  <div class="classCard selected" data-class="Knight"><div class="emoji">🛡️</div><b>Knight</b><small>Sturdy · Sword · High health</small></div>
+  <div class="classCard" data-class="Mage"><div class="emoji">🧙</div><b>Mage</b><small>Arcane · Firebolt · High mana</small></div>
+  <div class="classCard" data-class="Ranger"><div class="emoji">🏹</div><b>Ranger</b><small>Agile · Bow · Keen senses</small></div>
+  <div class="classCard" data-class="Druid"><div class="emoji">🌿</div><b>Druid</b><small>Nature · Healing · Beast lore</small></div>
+ </div>
+ <p style="font-size:13px;color:#c7c0b1;line-height:1.5">Meet villagers and elf clans, discover ancient ruins, fight monsters and a mighty boss, cast spells, collect treasure, and earn a dragon's trust. The realm is yours to explore.</p>
+ <button class="start" onclick="startGame()">ENTER ELDORIA</button>
+ <p style="font-size:11px;color:#9f9a90">Best experienced with keyboard and mouse. Touch controls are provided for phones.</p>
+ </div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+let scene,camera,renderer,clock,player,selectedClass='Knight',started=false;
+let keys={},objects=[],enemies=[],npcs=[],loot=[],effects=[],dragon=null,boss=null;
+let hp=100,maxHp=100,mana=60,gold=0,xp=0,level=1,dragons=0,potions=2,herbs=0,questStage=0;
+let yaw=0,attackCooldown=0,spellCooldown=0,near=null,dialogueOpen=false,inventoryOpen=false;
+const $=id=>document.getElementById(id);
+const mat=(c,rough=0.85,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
+const mats={grass:mat(0x315b37),darkgrass:mat(0x24462e),trunk:mat(0x513823),leaf:mat(0x285d3b),stone:mat(0x737a78),gold:mat(0xf5bd45,.35,.65),wood:mat(0x69442a),roof:mat(0x693b35),skin:mat(0xd6a77d),blue:mat(0x335e9c),red:mat(0x9e342b),purple:mat(0x794ab5),fire:mat(0xff772c,.3),water:mat(0x276d91,.25),white:mat(0xe4e1d6)};
+function mesh(geo,material,x,y,z,parent=scene){let m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function group(x=0,y=0,z=0){let g=new THREE.Group();g.position.set(x,y,z);scene.add(g);return g}
+function makeTree(x,z,s=1){let g=group(x,0,z);mesh(new THREE.CylinderGeometry(.18*s,.28*s,1.8*s,7),mats.trunk,0,.9*s,0,g);mesh(new THREE.ConeGeometry(1.15*s,2.5*s,8),mats.leaf,0,2.55*s,0,g);mesh(new THREE.ConeGeometry(.8*s,1.8*s,8),mats.darkgrass,0,3.45*s,0,g);objects.push({kind:'tree',mesh:g,x,z,r:1.1*s});}
+function makeHouse(x,z,scale=1){let g=group(x,0,z);mesh(new THREE.BoxGeometry(3*scale,2.2*scale,2.6*scale),mats.wood,0,1.1*scale,0,g);let roof=mesh(new THREE.ConeGeometry(2.4*scale,1.5*scale,4),mats.roof,0,2.65*scale,0,g);roof.rotation.y=Math.PI/4;mesh(new THREE.BoxGeometry(.65*scale,1.25*scale,.08),mats.trunk,0,.62*scale,1.34*scale,g);mesh(new THREE.BoxGeometry(.55*scale,.55*scale,.08),mats.blue,-.85*scale,1.35*scale,1.34*scale,g);objects.push({kind:'house',mesh:g,x,z,r:2});}
+function makeHumanoid(x,z,color=0x4d75a0,kind='npc',name='Villager'){let g=group(x,0,z);mesh(new THREE.CylinderGeometry(.28,.36,.95,8),mat(color),0,1.05,0,g);mesh(new THREE.SphereGeometry(.28,10,8),mats.skin,0,1.72,0,g);mesh(new THREE.ConeGeometry(.22,.45,8),mat(0x493323),0,2.05,0,g);let a=mesh(new THREE.BoxGeometry(.14,.65,.18),mat(0x8a6745),.38,1.12,0,g);g.userData={kind,name,health:kind==='enemy'?45:0,max:45};let o={kind,name,mesh:g,x,z,r:.8,health:45};if(kind==='enemy')enemies.push(o);else npcs.push(o);return o;}
+function makeWolf(x,z){let g=group(x,0,z);mesh(new THREE.BoxGeometry(1.2,.65,.55),mat(0x65696c),0,.65,0,g);mesh(new THREE.SphereGeometry(.32,8,7),mat(0x73777a),.65,.8,0,g);for(let i=0;i<4;i++)mesh(new THREE.CylinderGeometry(.08,.1,.55,6),mat(0x484c50),-.35+(i%2)*.65,.28,(i<2?-.2:.2),g);let o={kind:'enemy',name:'Dire wolf',mesh:g,x,z,r:.8,health:55,max:55,damage:8};enemies.push(o);return o;}
+function makeDragon(x,z){let g=group(x,0,z);mesh(new THREE.SphereGeometry(.75,12,10),mat(0x348c68),0,1,0,g);mesh(new THREE.SphereGeometry(.42,10,8),mat(0x48a77c),.75,1.25,0,g);mesh(new THREE.ConeGeometry(.17,.55,6),mat(0xe6bd62),.9,1.7,0,g).rotation.z=-.6;for(let s of [-1,1]){let w=mesh(new THREE.BoxGeometry(1.5,.08,.8),mat(0x2d765a),-.1,1.55,s*.65,g);w.rotation.z=s*.35;}mesh(new THREE.ConeGeometry(.25,.7,7),mat(0x286b52),-.8,1.1,0,g).rotation.z=Math.PI/2;dragon={kind:'dragon',name:'Emerald Wyrmling',mesh:g,x,z,r:1.5,health:100};}
+function makeBoss(x,z){let g=group(x,0,z);mesh(new THREE.BoxGeometry(1.5,2.4,1.2),mat(0x5d2533),0,1.55,0,g);mesh(new THREE.SphereGeometry(.7,12,9),mat(0x7b3341),0,3,0,g);for(let s of [-1,1])mesh(new THREE.ConeGeometry(.22,1,7),mats.gold,s*.48,3.8,0,g).rotation.z=s*.5;let o={kind:'boss',name:'Gorath the Ashen',mesh:g,x,z,r:1.5,health:260,max:260,damage:18};enemies.push(o);boss=o;}
+function makeChest(x,z){let g=group(x,0,z);mesh(new THREE.BoxGeometry(1,.6,.7),mats.wood,0,.4,0,g);mesh(new THREE.BoxGeometry(1.04,.18,.74),mats.gold,0,.78,0,g);mesh(new THREE.BoxGeometry(.15,.2,.08),mats.gold,0,.55,.39,g);loot.push({kind:'chest',name:'Ancient chest',mesh:g,x,z,r:1,opened:false});}
+function makeWorld(){
+ scene.background=new THREE.Color(0x9bb7c1);scene.fog=new THREE.Fog(0x9bb7c1,35,105);
+ mesh(new THREE.PlaneGeometry(180,180),mats.grass,0,-.08,0).rotation.x=-Math.PI/2;
+ // rolling hills and forest border
+ for(let i=0;i<95;i++){let a=Math.random()*Math.PI*2,r=18+Math.random()*62,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<10&&Math.abs(z)<10)continue;makeTree(x,z,.7+Math.random()*.8)}
+ // path
+ let path=mesh(new THREE.PlaneGeometry(5,65),mat(0x9b8055),0,.005,3);path.rotation.x=-Math.PI/2;path.rotation.z=0;
+ // village
+ makeHouse(-6,2,1.1);makeHouse(6,3,.95);makeHouse(-5,10,.85);
+ makeHumanoid(-2,1,0x466c9c,'elder','Elder Rowan');makeHumanoid(3,6,0x8b6040,'npc','Mira the merchant');makeHumanoid(8,10,0x496d4a,'elf','Elven scout');
+ // stones / lake
+ let lake=mesh(new THREE.CircleGeometry(8,32),mats.water,23,-.015,10);lake.rotation.x=-Math.PI/2;
+ for(let i=0;i<12;i++){let a=i/12*Math.PI*2;mesh(new THREE.DodecahedronGeometry(.6+Math.random()*.5),mats.stone,23+Math.cos(a)*8,.35,10+Math.sin(a)*8)}
+ // ruins, forest monsters
+ for(let i=0;i<5;i++){let x= -25+i*3.5,z=-20-(i%2)*2;mesh(new THREE.CylinderGeometry(.35,.5,4,7),mats.stone,x,2,z);mesh(new THREE.BoxGeometry(1.3,.3,1.2),mats.stone,x,4,z)}
+ makeWolf(-15,-8);makeWolf(-20,-15);makeHumanoid(17,-12,0x5d3838,'enemy','Goblin raider');makeHumanoid(20,-18,0x713b32,'enemy','Goblin raider');
+ makeChest(-25,-25);makeChest(27,23);makeChest(11,-28);
+ makeDragon(34,4);
+ makeBoss(0,-48);
+ // mountains in distance
+ for(let i=0;i<16;i++){let x=-75+i*10;mesh(new THREE.ConeGeometry(8+Math.random()*5,20+Math.random()*12,5),mat(0x657b80),x,9,-82)}
+ // campfires
+ for(let [x,z] of [[-8,7],[12,-8]]){mesh(new THREE.CylinderGeometry(.5,.6,.25,8),mats.trunk,x,.15,z);let f=mesh(new THREE.ConeGeometry(.38,1.1,7),mats.fire,x,.8,z);f.userData.flicker=true}
+}
+function makePlayer(){
+ player=group(0,0,0);let color=selectedClass==='Mage'?0x4f4b9d:selectedClass==='Ranger'?0x477a49:selectedClass==='Druid'?0x4b8060:0x52677e;
+ mesh(new THREE.CylinderGeometry(.35,.42,1.05,9),mat(color),0,1.05,0,player);
+ mesh(new THREE.SphereGeometry(.3,10,8),mats.skin,0,1.78,0,player);
+ mesh(new THREE.ConeGeometry(.25,.45,8),mat(selectedClass==='Mage'?0x34275e:0x8a653d),0,2.08,0,player);
+ let weapon=mesh(new THREE.BoxGeometry(.09,1.15,.12),selectedClass==='Mage'?mat(0x9e7ae8):mats.gold,.52,1.15,0,player);weapon.rotation.z=-.2;player.userData.weapon=weapon;
+}
+function startGame(){
+ selectedClass=document.querySelector('.classCard.selected').dataset.class;
+ maxHp=selectedClass==='Knight'?140:selectedClass==='Druid'?110:95;hp=maxHp;mana=selectedClass==='Mage'?100: selectedClass==='Druid'?85:60;
+ $('overlay').style.display='none';$('hud').style.display='flex';$('controls').style.display='flex';$('quest').style.display='block';
+ init3D();makeWorld();makePlayer();started=true;updateHud();say('Welcome to Eldoria. Elder Rowan awaits in the village.');animate();
+}
+document.querySelectorAll('.classCard').forEach(c=>c.onclick=()=>{document.querySelectorAll('.classCard').forEach(x=>x.classList.remove('selected'));c.classList.add('selected')});
+function init3D(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb7c1);scene.fog=new THREE.Fog(0x9bb7c1,35,105);
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);camera.position.set(0,5,8);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;$('game').appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xe2f2ff,0x34402b,1.5));let sun=new THREE.DirectionalLight(0xffe3b2,1.6);sun.position.set(-30,55,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);clock=new THREE.Clock();
+}
+function updateHud(){
+ $('heroName').textContent=selectedClass;$('hpText').textContent=Math.max(0,Math.ceil(hp));$('maxHp').textContent=maxHp;$('hpBar').style.width=(hp/maxHp*100)+'%';$('mana').textContent=Math.floor(mana);$('level').textContent=level;$('gold').textContent=gold;$('dragons').textContent=dragons;$('xp').textContent=xp;$('weapon').textContent=selectedClass==='Mage'?'Arcane focus':selectedClass==='Ranger'?'Oak bow':selectedClass==='Druid'?'Thorn staff':'Iron longsword';
+}
+function say(t){$('message').textContent=t;$('message').classList.add('show');clearTimeout(say.timer);say.timer=setTimeout(()=>$('message').classList.remove('show'),2600)}
+function openDialogue(title,text,choices){dialogueOpen=true;$('dialogueTitle').textContent=title;$('dialogueText').textContent=text;$('dialogueChoices').innerHTML='';choices.forEach(c=>{let b=document.createElement('button');b.textContent=c.label;b.onclick=()=>{c.run();closeDialogue()};$('dialogueChoices').appendChild(b)});$('dialogue').style.display='block'}
+function closeDialogue(){dialogueOpen=false;$('dialogue').style.display='none'}
+function toggleInventory(){inventoryOpen=!inventoryOpen;$('inventory').style.display=inventoryOpen?'block':'none';$('inventoryText').innerHTML=`Gold: ${gold}<br>Healing potions: ${potions}<br>Moon herbs: ${herbs}<br>Dragon bonds: ${dragons}<br>Relics: ${questStage>2?'Ashen Sigil':'None yet'}<br><br><button onclick="usePotion()">Drink potion (+45 HP)</button>`}
+function usePotion(){if(potions>0&&hp<maxHp){potions--;hp=Math.min(maxHp,hp+45);updateHud();toggleInventory();say('The potion restores your strength.')}else say('No potion needed or none remain.')}
+function nearest(){
+ let list=[...npcs,...enemies.filter(e=>e.health>0),...loot.filter(l=>!l.opened)];if(dragon&&dragons===0)list.push(dragon);
+ let best=null,bd=4.2;for(let o of list){let d=Math.hypot(player.position.x-o.x,player.position.z-o.z);if(d<bd){bd=d;best=o}}return best;
+}
+function interact(){
+ if(!started||dialogueOpen)return;let o=nearest();if(!o){say('Nothing nearby to interact with. Explore the paths and ruins.');return}
+ if(o.kind==='elder'){openDialogue('Elder Rowan','The old seals are failing. Goblins haunt the western ruins, and an ancient wyrmling circles the lake. Will you help our people?',[
+ {label:'I will help.',run:()=>{questStage=Math.max(questStage,1);$('questText').textContent='Defeat a goblin raider in the western ruins.';gold+=10;say('The elder gives you 10 gold and a blessing.');updateHud()}},
+ {label:'Tell me of the dragon.',run:()=>say('The emerald wyrmling is young. Approach gently, and show it you mean no harm.')},
+ {label:'Goodbye.',run:()=>{}}
+ ]);}
+ else if(o.kind==='npc'){openDialogue('Mira the Merchant','I trade in useful things. The road is dangerous, friend.',[
+ {label:'Buy healing potion (12 gold)',run:()=>{if(gold>=12){gold-=12;potions++;say('Potion added to your satchel.')}else say('You need 12 gold.');updateHud()}},
+ {label:'Any rumours?',run:()=>say('A sealed chest lies beyond the old stones. The Ashen King guards something deeper.')},
+ {label:'Leave',run:()=>{}}
+ ]);}
+ else if(o.kind==='elf'){openDialogue('Aelwen, Elven Scout','Our clan guards the lake and the old forest. Prove your respect for nature, and the young dragon may trust you.',[
+ {label:'Ask about the dragon',run:()=>say('Do not strike it. Stand close, and offer a moon herb or a little patience.')},
+ {label:'Ask about the ruins',run:()=>say('The goblins serve Gorath, an ancient warlord beneath the mountains.')},
+ {label:'Leave',run:()=>{}}
+ ]);}
+ else if(o.kind==='enemy'||o.kind==='boss'){say(`${o.name} snarls! Prepare for battle.`)}
+ else if(o.kind==='chest'){o.opened=true;o.mesh.rotation.x=-.35;let reward=18+Math.floor(Math.random()*35);gold+=reward;xp+=20;potions++;say(`Treasure found: ${reward} gold, a potion and 20 XP!`);checkLevel();updateHud();$('questText').textContent=questStage<2?'Explore the world and seek the dragon by the lake.':'Find the Ashen King beyond the forest.'}
+ else if(o.kind==='dragon'){if(herbs>0||xp>=60){if(herbs>0)herbs--;dragons=1;dragon.mesh.rotation.y=1;say('The wyrmling accepts you! A dragon bond is formed.');xp+=50;updateHud();$('questText').textContent='Travel north and challenge Gorath the Ashen.'}else openDialogue('Emerald Wyrmling','The dragon watches you with bright, wary eyes. It is curious, but does not yet trust you.',[{label:'Offer moon herb',run:()=>say('You need a moon herb. Search the forest floor for glowing plants.')},{label:'Approach calmly',run:()=>say('The wyrmling chirps, then flutters away. Find a moon herb to earn its trust.')}])}
+}
+function checkLevel(){if(xp>=level*100){level++;maxHp+=12;hp=maxHp;mana=Math.min(100,mana+20);say(`Level up! You are now level ${level}.`)}}
+function attack(){
+ if(!started||dialogueOpen||attackCooldown>0)return;attackCooldown=.55;player.userData.weapon.rotation.z=-1.3;setTimeout(()=>{if(player)player.userData.weapon.rotation.z=-.2},170);
+ let target=enemies.filter(e=>e.health>0).sort((a,b)=>Math.hypot(player.position.x-a.x,player.position.z-a.z)-Math.hypot(player.position.x-b.x,player.position.z-b.z))[0];
+ if(target&&Math.hypot(player.position.x-target.x,player.position.z-target.z)<4.3){let dmg=selectedClass==='Knight'?28:selectedClass==='Ranger'?23:17;target.health-=dmg;hitEffect(target.mesh.position);say(`${target.name}: ${Math.max(0,target.health)} HP`);if(target.health<=0){target.mesh.visible=false;let gain=target.kind==='boss'?150:35;xp+=gain;gold+=target.kind==='boss'?100:8;checkLevel();if(target.kind==='boss'){questStage=4;$('questText').textContent='The Ashen King has fallen. Eldoria is free!';say('GORATH DEFEATED! The realm is free. Legendary treasure is yours!');makeChest(2,-45)}else if(questStage===1){questStage=2;$('questText').textContent='Explore the lake and find a moon herb to befriend the dragon.';say('The villagers will hear of your victory.')}else say(`${target.name} defeated! +${gain} XP`);updateHud()}}
+ else say('Your strike cuts through empty air.');
+}
+function castSpell(){
+ if(!started||dialogueOpen||spellCooldown>0)return;if(mana<22){say('Not enough mana.');return}mana-=22;spellCooldown=1.1;
+ let target=enemies.filter(e=>e.health>0).sort((a,b)=>Math.hypot(player.position.x-a.x,player.position.z-a.z)-Math.hypot(player.position.x-b.x,player.position.z-b.z))[0];
+ if(selectedClass==='Druid'&&hp<maxHp){hp=Math.min(maxHp,hp+32);say('Nature answers your call. +32 health.')}
+ else if(target&&Math.hypot(player.position.x-target.x,player.position.z-target.z)<18){let dmg=selectedClass==='Mage'?48:32;target.health-=dmg;hitEffect(target.mesh.position);say(`Arcane burst hits ${target.name} for ${dmg}!`);if(target.health<=0){target.mesh.visible=false;xp+=target.kind==='boss'?150:35;gold+=target.kind==='boss'?100:8;checkLevel();if(target.kind==='boss'){$('questText').textContent='The Ashen King has fallen. Eldoria is free!';say('GORATH DEFEATED! The realm is free!')}updateHud()}}
+ else say('A swirl of magic dances around you.');
+ updateHud();
+}
+function hitEffect(pos){let s=mesh(new THREE.SphereGeometry(.5,8,8),new THREE.MeshBasicMaterial({color:0xffb33f,transparent:true,opacity:.8}),pos.x,pos.y+1,pos.z);effects.push({mesh:s,life:.35})}
+function update(dt){
+ if(!player)return;attackCooldown=Math.max(0,attackCooldown-dt);spellCooldown=Math.max(0,spellCooldown-dt);
+ if(!dialogueOpen){let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=(keys.d?1:0)-(keys.a?1:0);let speed=selectedClass==='Ranger'?8:6;let dx=Math.sin(yaw)*f+Math.cos(yaw)*side,dz=-Math.cos(yaw)*f+Math.sin(yaw)*side;let len=Math.hypot(dx,dz)||1;player.position.x+=dx/len*speed*dt;player.position.z+=dz/len*speed*dt;
+ if(keys.arrowleft)yaw+=dt*2.2;if(keys.arrowright)yaw-=dt*2.2;
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-78,78);player.position.z=THREE.MathUtils.clamp(player.position.z,-78,78);
+ }
+ player.rotation.y=yaw;
+ camera.position.set(player.position.x+Math.sin(yaw)*7,5.2,player.position.z+Math.cos(yaw)*7);camera.lookAt(player.position.x,1.2,player.position.z);
+ // Enemy AI
+ enemies.forEach(e=>{if(e.health<=0||!e.mesh.visible)return;let dx=player.position.x-e.x,dz=player.position.z-e.z,d=Math.hypot(dx,dz);if(d<13){e.x+=dx/(d||1)*dt*(e.kind==='boss'?1.7:2.2);e.z+=dz/(d||1)*dt*(e.kind==='boss'?1.7:2.2);e.mesh.position.x=e.x;e.mesh.position.z=e.z;if(d<1.8){e.cool=(e.cool||0)-dt;if(e.cool<=0){e.cool=e.kind==='boss'?1.2:1.7;hp-=e.damage||9;say(`${e.name} strikes you!`);if(hp<=0){hp=0;setTimeout(()=>{openDialogue('Fallen Adventurer','Your journey is not over. The village healers bring you back to life.',[{label:'Rise again',run:()=>{hp=Math.ceil(maxHp*.65);player.position.set(0,0,0);updateHud();say('You awaken in the village.')} }])},250)}updateHud()}}}});
+ if(dragon&&dragons>0){dragon.mesh.position.set(player.position.x-2,Math.sin(clock.elapsedTime*2)*.25,player.position.z-2);dragon.mesh.rotation.y=clock.elapsedTime}
+ let n=nearest();$('prompt').style.display=n&&!dialogueOpen?'block':'none';if(n)$('prompt').textContent=n.kind==='chest'?'E — Open chest':n.kind==='dragon'?'E — Befriend dragon':'E — '+(n.name||'Interact');
+ effects.forEach((e,i)=>{e.life-=dt;e.mesh.scale.multiplyScalar(1+dt*3);e.mesh.material.opacity=Math.max(0,e.life*2);if(e.life<=0){scene.remove(e.mesh);effects.splice(i,1)}});
+ // zone label
+ let zone=player.position.z<-35?'The Ashen Approach':Math.abs(player.position.x)>18&&player.position.z<0?'Whispering Ruins':Math.abs(player.position.x)>18?'Moonlit Lake':'The Green March';$('zone').textContent=zone;
+}
+function animate(){if(!started)return;requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera)}
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();keys[k]=true;if(k==='e')interact();if(k===' '){e.preventDefault();attack()}if(k==='q')castSpell();if(k==='i')toggleInventory();if(k==='escape')closeDialogue()});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+let dragX=null;document.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.target.closest('.panel')||e.clientY>innerHeight-100)return;dragX=e.clientX});
+document.addEventListener('pointermove',e=>{if(dragX!==null&&started){yaw-=(e.clientX-dragX)*.006;dragX=e.clientX}});
+document.addEventListener('pointerup',()=>dragX=null);
+window.addEventListener('resize',()=>{if(camera&&renderer){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}});
+</script>
+</body></html>
