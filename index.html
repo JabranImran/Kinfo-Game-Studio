@@ -28774,7 +28774,7 @@ wrap.appendChild(el);
 content.appendChild(wrap);
 return true;
 }
-function worldOpenPetHolo(pet) {
+function worldOpenPetHolo__r97(pet) {
 if (!pet)
 return;
 const head = world.petScreen && world.petScreen[pet.id];
@@ -72376,11 +72376,11 @@ setInterval(r96LogoSync, 300);
 const R96 = { hw: .5, hl: 1.05, alpha: .98, wallH: .15 };
 var r96 = { key: null, frames: 0, seen: {}, arrive: {}, stars: null };
 const R96_WALLS = [
-{ a: "h", v: .3, u0: 0, u1: 1, gap: [.4, .6] },
-{ a: "v", u: .36, v0: .3, v1: .76, gap: [.46, .6] },
-{ a: "v", u: .64, v0: .3, v1: .76, gap: [.46, .6] },
-{ a: "h", v: .76, u0: 0, u1: .36 },
-{ a: "h", v: .76, u0: .64, u1: 1 }
+{ a: "h", v: .4, u0: 0, u1: 1, gap: [.4, .6] },
+{ a: "v", u: .36, v0: .4, v1: .8, gap: [.54, .68] },
+{ a: "v", u: .64, v0: .4, v1: .8, gap: [.54, .68] },
+{ a: "h", v: .8, u0: 0, u1: .36 },
+{ a: "h", v: .8, u0: .64, u1: 1 }
 ];
 function r96Ship() {
 return !!(roomState && roomState.kind === "ship");
@@ -72388,10 +72388,10 @@ return !!(roomState && roomState.kind === "ship");
 function r96Geo(W, H) {
 const sa = Math.sin(R96.alpha), ca = Math.cos(R96.alpha);
 const pause = typeof r57PauseDraw !== "undefined" && r57PauseDraw;
-const top = pause ? H * .04 : Math.max(70, H * .1);
-const bot = pause ? H * .97 : H * .8;
-const span = 2 * R96.hl * sa + .75 * ca;
-const U = Math.min(W * .82, (bot - top) / span);
+const top = pause ? H * .04 : Math.max(64, H * .085);
+const bot = pause ? H * .97 : H * .995;
+const span = pause ? 2 * R96.hl * sa + .75 * ca : 2 * R96.hl * sa + .4 * ca;
+const U = Math.min(pause ? W * .82 : W * .97, (bot - top) / span);
 const Ox = W / 2;
 const Oy = top + .36 * ca * U + R96.hl * sa * U;
 const back = Oy - R96.hl * sa * U, front = Oy + R96.hl * sa * U;
@@ -72438,8 +72438,9 @@ if (Math.abs(y) <= cy)
 return Math.abs(x) <= R96.hw - m;
 return Math.hypot(x, y - Math.sign(y) * cy) <= R96.hw - m;
 }
+const R96_HATCH = .74;
 function r96Blocked(u, v) {
-if (!r96Inside(u, v))
+if (!r96Inside(u, v) || r96XY(u, v)[1] > .88)
 return true;
 for (const w of R96_WALLS) {
 if (w.a === "h") {
@@ -72455,9 +72456,12 @@ function r96Move(dirX, dirY, speed, dt) {
 const pace = .34 * speed * dt;
 const du = dirX * pace * .95 / (2 * R96.hw), dv = dirY * pace * 1.1 / (2 * R96.hl);
 const u = roomState.u, v = roomState.v;
-if (dirY > 0 && v + dv > .965 && Math.abs(u - .5) < .11) {
+{
+const [hx, hy] = r96XY(u + du, v + dv);
+if (dirY > 0 && Math.abs(hx) < .11 && hy > R96_HATCH + .02) {
 leaveRoom();
 return;
+}
 }
 if (!r96Blocked(u + du, v + dv)) {
 roomState.u = u + du;
@@ -72477,6 +72481,8 @@ catch (error) { }
 if (r96.key !== roomState.key) {
 r96.key = roomState.key;
 r96.frames = 0;
+if (!roomState.viewOnly && roomState.v > .84)
+roomState.v = .8;
 }
 r96.frames++;
 return drawRoomScene__r72(c, W, H, time);
@@ -72619,12 +72625,12 @@ const a = r96P(x0, y0, 0), b = r96P(x1, y1, 0);
 c.fillStyle = col;
 c.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
 };
-rect(-.6, -1.1, .6, -.42, "rgba(95,243,255,.075)");
-rect(-.6, -.42, -.14, .546, "rgba(255,228,92,.06)");
-rect(.14, -.42, .6, .546, "rgba(255,159,58,.07)");
-rect(-.14, -.42, .14, 1.1, "rgba(0,0,0,.28)");
-rect(-.6, .546, -.14, 1.1, "rgba(255,120,60,.05)");
-rect(.14, .546, .6, 1.1, "rgba(255,120,60,.05)");
+rect(-.6, -1.1, .6, -.21, "rgba(95,243,255,.075)");
+rect(-.6, -.21, -.14, .63, "rgba(255,228,92,.06)");
+rect(.14, -.21, .6, .63, "rgba(255,159,58,.07)");
+rect(-.14, -.21, .14, 1.1, "rgba(0,0,0,.28)");
+rect(-.6, .63, -.14, 1.1, "rgba(255,120,60,.05)");
+rect(.14, .63, .6, 1.1, "rgba(255,120,60,.05)");
 c.strokeStyle = "rgba(150,180,230,.09)";
 c.lineWidth = 1;
 for (let x = -.5; x <= .5; x += .1) {
@@ -72641,7 +72647,7 @@ c.moveTo(a.x, a.y);
 c.lineTo(b.x, b.y);
 c.stroke();
 }
-for (let y = -.38; y < .98; y += .09) {
+for (let y = -.17; y < .98; y += .09) {
 const k = .35 + .65 * Math.max(0, Math.sin(t * 3 - y * 6));
 [-.1, .1].forEach(x => {
 const p = r96P(x, y, 0);
@@ -72651,7 +72657,7 @@ c.ellipse(p.x, p.y, 2.2, 1.4, 0, 0, Math.PI * 2);
 c.fill();
 });
 }
-const h = r96P(0, .93, 0);
+const h = r96P(0, R96_HATCH, 0);
 const rx = .11 * roomGeo.U, ry = .07 * roomGeo.U * roomGeo.sa;
 c.fillStyle = "#0b0f1a";
 c.beginPath();
@@ -72850,8 +72856,8 @@ r33Pill(c, q.x, q.y, f.label, f.col, true, f.act);
 world.hits.push({ x: b.x, y: b.y, r: .06 * U, z: 9, onTap: f.act });
 }
 } });
-list.push({ v: .2, walk: pause ? null : { u: .5, v: .2, r: .08, id: "seat", onWalk: () => roomSitInSeat(ship) }, draw: () => {
-const y = -.63;
+list.push({ v: .26, walk: pause ? null : { u: .5, v: .26, r: .08, id: "seat", onWalk: () => roomSitInSeat(ship) }, draw: () => {
+const y = -.5;
 r96Draw(c, (sc) => {
 sc.g = 1;
 sc.cyl(0, y, .035, .03, 0, .07, 10, "#4a5468");
@@ -72876,10 +72882,10 @@ r96Label(c, pp ? "PILOT" : "PILOT SEAT", p.x, p.y + .12 * U * g.sa, "#5ff3ff");
 if (!pause)
 world.hits.push({ x: p.x, y: p.y - .14 * U, r: .13 * U, z: 6, onTap: () => roomSeatBubble(ship, { x: p.x, y: p.y, s }) });
 } });
-list.push({ v: .318, draw: () => {
-const x = -.3, y = -.38;
+list.push({ v: .418, draw: () => {
+const x = -.31, y = -.18;
 const base = r96P(x, y, 0);
-const w = .35 * U, h = Math.max(146, w * 1.3);
+const w = Math.min(.27 * U, 112), h = Math.max(138, w * 1.22);
 const bx = base.x - w / 2, by = base.y - h - .05 * U;
 r96Draw(c, (sc) => {
 sc.g = 1;
@@ -72902,8 +72908,8 @@ r57ShipBoard(c, planetId, ship, { x: bx, y: by, w, h });
 }
 catch (error) { }
 } });
-list.push({ v: .52, draw: () => {
-const x = -.3, y = r96XY(0, .53)[1];
+list.push({ v: .62, draw: () => {
+const x = -.3, y = r96XY(0, .63)[1];
 const d = { k: "item", r: ship.equipment || "emp", n: 1 };
 const info = worldItemInfo(d);
 const col = (info && info.colour) || "#ffe45c";
@@ -72957,8 +72963,8 @@ worldMove(src, { t: "bay", s: ship.id }, dd);
 world.hits.push({ x: p0.x, y: iy, r: size * 1.1, z: 7, onTap: () => r61CoreMenu(ship, p0.x, p1.y - 10) });
 }
 } });
-list.push({ v: .318, draw: () => {
-const x = .32, y = -.37;
+list.push({ v: .418, draw: () => {
+const x = .32, y = -.17;
 const boards = [.03, .2, .37];
 r96Draw(c, (sc) => {
 sc.g = 1;
@@ -72990,11 +72996,11 @@ r96Label(c, "+" + (cargo.length - 9), q.x + size * .6, q.y - size, "#ffd7a0");
 const mid = r96P(x, y, .25);
 if (!pause)
 world.drops.push({ x: mid.x, y: mid.y, r: .22 * U, kind: "cargo", accept: (d, src) => !(src && src.t === "ship" && src.s === ship.id), drop: (d, src) => worldMove(src, { t: "ship", s: ship.id }, d) });
-const base = r96P(x, r96XY(0, .72)[1], 0);
+const base = r96P(x, r96XY(0, .77)[1], 0);
 r96Label(c, "CARGO " + getShipCargoUsed(ship) + "/" + getShipCargoCapacity(ship.materialCapBonus), base.x, base.y, "#ff9f3a");
 } });
-list.push({ v: .66, walk: pause ? null : { u: .72, v: .64, r: .06, id: "petdoor", onWalk: () => roomBoardPetBay(ship) }, draw: () => {
-const [x, y] = r96XY(.86, .68);
+list.push({ v: .73, walk: pause ? null : { u: .84, v: .7, r: .06, id: "petdoor", onWalk: () => roomBoardPetBay(ship) }, draw: () => {
+const [x, y] = r96XY(.9, .74);
 const room = shipCargoRoom(ship);
 const ok = room >= PET_CARGO_SLOTS;
 const col = ok ? "#ff9f3a" : "#ff6b6b";
@@ -73038,8 +73044,8 @@ buttons: petChoiceButtons(planetId, () => ok, pp => "Invite " + petShortName(pla
 }) });
 } });
 r96CargoPets(c, list, planetId, ship, pause);
-[-.32, .32].forEach(x => list.push({ v: .86, draw: () => {
-const y = r96XY(0, .87)[1];
+[-.3, .3].forEach(x => list.push({ v: .83, draw: () => {
+const y = r96XY(0, .83)[1];
 r96Draw(c, (sc) => {
 sc.g = 1;
 sc.cyl(x, y, .075, .065, 0, .06, 12, "#3a4458", null, { topCol: "#1a1210" });
@@ -73058,9 +73064,9 @@ c.restore();
 } }));
 if (!pause)
 list.push({ v: 1.2, draw: () => {
-const q = r96P(0, R96.hl, 0);
+const q = r96P(0, R96_HATCH, 0);
 const pulse = .6 + .4 * Math.sin(performance.now() / 1000 * 3);
-const sw = 110, sh = 30, sx = q.x - sw / 2, sy = Math.min(g.H - 120, q.y + .4 * g.ca * U + 8);
+const sw = 104, sh = 28, sx = q.x - sw / 2, sy = q.y + .075 * g.sa * U + 4;
 c.save();
 c.fillStyle = "rgba(6,30,20,.95)";
 c.beginPath();
@@ -73086,7 +73092,7 @@ world.hits.push({ x: q.x, y: sy + sh / 2, r: Math.max(54, sw * .6), z: 40, onTap
 if (!pause)
 r60LoiterFixtures(c, list, planetId);
 }
-const R96_SPOTS = [[.76, .43], [.88, .47], [.74, .56], [.88, .6], [.8, .7], [.7, .68]];
+const R96_SPOTS = [[.74, .5], [.88, .5], [.72, .61], [.86, .6], [.75, .72], [.7, .78]];
 function r96Path(pts, k) {
 let total = 0;
 const L = [];
@@ -73130,7 +73136,7 @@ const k = (now - at) / 2600;
 if (k >= 1)
 delete r96.arrive[cp.id];
 else {
-const w = r96Path([[.5, .95], [.5, .53], [.68, .53], [home[0], home[1]]], k);
+const w = r96Path([[.5, .86], [.5, .61], [.68, .61], [home[0], home[1]]], k);
 u = w.u;
 v = w.v;
 moving = true;
@@ -73198,7 +73204,7 @@ const now = performance.now();
 r60Loiter = r60Loiter.filter(l => now - l.t0 < 8000 && (typeof r61LoiterValid !== "function" || r61LoiterValid(l, planetId)));
 r60Loiter.forEach(L => {
 const age = (now - L.t0) / 1000;
-const start = [Math.max(.7, Math.min(.9, L.u || .78)), Math.max(.4, Math.min(.7, (L.v || .5) + .05))];
+const start = [Math.max(.7, Math.min(.9, L.u || .78)), Math.max(.48, Math.min(.76, (L.v || .5) + .12))];
 let w, alpha = 1, moving = true;
 if (age < 2.2) {
 w = { u: start[0] + Math.sin(age * 1.3 + L.seed) * .02, v: start[1], dir: Math.cos(age * 1.3 + L.seed) > 0 ? 1 : -1, up: false };
@@ -73206,7 +73212,7 @@ moving = Math.abs(Math.cos(age * 1.3 + L.seed)) > .5;
 }
 else {
 const k = Math.min(1, (age - 2.2) / 4.2);
-w = r96Path([start, [.68, .53], [.5, .53], [.5, .97]], k);
+w = r96Path([start, [.68, .61], [.5, .61], [.5, .86]], k);
 alpha = k > .85 ? (1 - k) / .15 : 1;
 }
 L.cu = w.u;
@@ -73231,6 +73237,722 @@ worldPetBubble(real, p.x, p.y - size * 1.1);
 } });
 });
 }
+function r97Hash(s) {
+let h = 0;
+for (let i = 0; i < s.length; i++)
+h = (h * 31 + s.charCodeAt(i)) | 0;
+return Math.abs(h);
+}
+function r97Night() {
+try {
+if (r39IsStn(selectedStartPlanet))
+return 1;
+return r57Night(r57DayPhase());
+}
+catch (error) {
+return 0;
+}
+}
+var r97Bg = { cv: null, key: "" };
+function r97BgPlanets(lc, list, width, height, time, canvas) {
+const rim = (typeof r53Rim === "number" && r53Rim) ? r53Rim : height * .44;
+const side = r97Hash(selectedStartPlanet || "x") % 2 ? 1 : -1;
+const nem = selectedStartPlanet === "nemesis";
+const slots = [
+{ x: .5 + side * .4, r: Math.min(width * .36, 190), lift: .4 },
+{ x: .5 - side * .39, r: Math.min(width * .13, 70), lift: .8 },
+{ x: .5 - side * .1, r: Math.min(width * .07, 38), lift: 2.9 },
+{ x: .5 + side * .12, r: Math.min(width * .05, 28), lift: 4.6 }
+];
+const night = r97Night();
+const day = 1 - night;
+const shown = list.slice(0, 4);
+const spots = shown.map((p, i) => {
+const sl = slots[i];
+const pr = sl.r * (nem ? 1.15 : 1);
+return { p, pr, px: width * sl.x, py: rim - pr * sl.lift, lit: p.requirement <= highScore };
+});
+const dpr = lc.getTransform().a || 1;
+const key = [selectedStartPlanet, Math.round(width), Math.round(height), Math.round(rim), Math.round(day * 20), dpr].concat(spots.map(s => s.p.id + (s.lit ? 1 : 0))).join("|");
+if (!r97Bg.cv)
+r97Bg.cv = document.createElement("canvas");
+const cv = r97Bg.cv;
+if (r97Bg.key !== key) {
+r97Bg.key = key;
+cv.width = lc.canvas.width;
+cv.height = lc.canvas.height;
+const bc = cv.getContext("2d");
+bc.setTransform(dpr, 0, 0, dpr, 0, 0);
+bc.clearRect(0, 0, width, height);
+spots.forEach(s => {
+bc.save();
+bc.globalAlpha = s.lit ? .96 : .62;
+try {
+drawSpacePlanet(bc, s.p.id, s.px, s.py, s.pr, {});
+}
+catch (error) { }
+bc.restore();
+});
+if (day > .02)
+r97Fog(bc, day);
+}
+lc.save();
+lc.setTransform(1, 0, 0, 1, 0, 0);
+lc.drawImage(cv, 0, Math.sin(time * .3) * 2 * dpr);
+lc.restore();
+spots.forEach(s => {
+const top = s.py - s.pr, vis = Math.max(0, rim - top);
+if (vis > 8) {
+const cx = Math.max(s.pr * .3, Math.min(width - s.pr * .3, s.px));
+const cy = Math.max(top + vis * .5, top + Math.min(vis, s.pr) * .5);
+canvas._focusHitAreas.push({ x: cx, y: cy, r: Math.max(18, Math.min(s.pr, vis * .6)), planetId: s.p.id });
+}
+});
+}
+function r97Fog(lc, k) {
+try {
+const col = getPlanetAtmosphere(selectedStartPlanet) || "#7fd6ff";
+const H = lc.canvas.height, W = lc.canvas.width;
+lc.save();
+lc.setTransform(1, 0, 0, 1, 0, 0);
+lc.globalCompositeOperation = "source-atop";
+const g = lc.createLinearGradient(0, 0, 0, H * .62);
+const a = x => Math.round(Math.min(255, x * k)).toString(16).padStart(2, "0");
+g.addColorStop(0, col + a(60));
+g.addColorStop(.7, col + a(120));
+g.addColorStop(1, col + a(170));
+lc.fillStyle = g;
+lc.fillRect(0, 0, W, H);
+lc.globalCompositeOperation = "destination-in";
+lc.fillStyle = "rgba(0,0,0," + (1 - .3 * k) + ")";
+lc.fillRect(0, 0, W, H);
+lc.restore();
+}
+catch (error) { }
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = "#gameOverScreen{background:linear-gradient(180deg,rgba(150,210,255,.10),rgba(40,90,160,.18))!important;backdrop-filter:blur(2.5px) saturate(1.15)!important;-webkit-backdrop-filter:blur(2.5px) saturate(1.15)!important;}" +
+"#gameOverScreen>.card{background:linear-gradient(170deg,rgba(215,240,255,.20),rgba(140,200,255,.10) 45%,rgba(90,150,230,.14))!important;" +
+"border:1px solid rgba(225,245,255,.55)!important;box-shadow:0 20px 60px rgba(0,10,30,.35),inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 40px rgba(200,235,255,.12)!important;" +
+"backdrop-filter:blur(16px) saturate(1.35)!important;-webkit-backdrop-filter:blur(16px) saturate(1.35)!important;text-shadow:0 1px 3px rgba(0,20,50,.55);}" +
+"#gameOverScreen>.card:before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;" +
+"background:radial-gradient(120% 60% at 20% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 60%);}" +
+"#gameOverScreen>.card{position:relative;}" +
+"#gameOverScreen .stat-box,#gameOverScreen .panel,#gameOverScreen .metric,#gameOverScreen [class*='stat']{background-color:rgba(10,30,60,.28)!important;border-color:rgba(220,240,255,.28)!important;}" +
+"#gameOverScreen .go-panel{background:rgba(8,26,56,.32)!important;border-color:rgba(220,240,255,.3)!important;}" +
+"#gameOverScreen .go-planet,#gameOverScreen .game-over-return-btn{background:rgba(10,30,64,.36)!important;}" +
+"#gameOverScreen .name-input{background:rgba(4,14,34,.45)!important;border-color:rgba(220,240,255,.35)!important;}" +
+"#gameOverScreen .neon-btn,#gameOverScreen button{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}";
+document.head.appendChild(st);
+})();
+const R97_SVG = {
+hat: '<svg viewBox="0 0 48 48"><path d="M8 32c0-10 7-18 16-18s16 8 16 18" fill="#ffd23f" stroke="#8a5a00" stroke-width="2"/><rect x="4" y="31" width="40" height="6" rx="3" fill="#ffb81f" stroke="#8a5a00" stroke-width="2"/><rect x="21" y="12" width="6" height="12" rx="2" fill="#ffe27a" stroke="#8a5a00" stroke-width="1.6"/></svg>',
+helmet: '<svg viewBox="0 0 48 48"><circle cx="24" cy="23" r="16" fill="rgba(170,225,255,.35)" stroke="#e8f6ff" stroke-width="2.4"/><path d="M13 20a11 9 0 0 1 22 0v6a11 7 0 0 1-22 0z" fill="#16305a" stroke="#7fd6ff" stroke-width="1.6"/><path d="M16 19c2-3 5-4 8-4" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/><rect x="12" y="37" width="24" height="6" rx="3" fill="#c9d6e8" stroke="#6b7d96" stroke-width="1.6"/></svg>',
+lock: '<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2" fill="#ffd76b"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="#ffd76b" stroke-width="2.2" fill="none"/></svg>',
+paw: '<svg viewBox="0 0 24 24" fill="#ff9fd8"><ellipse cx="12" cy="15.5" rx="5" ry="4"/><circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6.5" r="2"/><circle cx="14" cy="6.5" r="2"/><circle cx="17.5" cy="10" r="2"/></svg>',
+star: '<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="#ffd76b"/></svg>',
+close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#eafcff" stroke-width="2.6" stroke-linecap="round"/></svg>'
+};
+(function () {
+const st = document.createElement("style");
+st.textContent = "#r97Pet{position:fixed;inset:0;z-index:70;display:flex;justify-content:center;touch-action:none;" +
+"background:radial-gradient(90% 60% at 50% 36%,rgba(60,120,200,.28),rgba(2,6,18,.62));backdrop-filter:blur(9px) saturate(1.2);-webkit-backdrop-filter:blur(9px) saturate(1.2);" +
+"animation:r97Fade .28s ease-out;font-family:system-ui,sans-serif;color:#eafcff;}" +
+"@keyframes r97Fade{from{opacity:0;}to{opacity:1;}}" +
+"#r97Pet .r97-stage{position:relative;width:min(420px,100%);height:100%;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));box-sizing:border-box;" +
+"display:flex;flex-direction:column;align-items:center;transform-origin:var(--ox,50%) var(--oy,40%);animation:r97Zoom .36s cubic-bezier(.2,.9,.25,1.05);}" +
+"@keyframes r97Zoom{from{transform:scale(.18);opacity:.2;}to{transform:none;opacity:1;}}" +
+"#r97Pet .r97-x{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(200,235,255,.35);background:rgba(10,20,40,.5);padding:9px;}" +
+"#r97Pet .r97-name{margin-top:18px;font:900 24px/1.1 system-ui,sans-serif;letter-spacing:.03em;text-shadow:0 0 14px rgba(95,243,255,.5);}" +
+"#r97Pet .r97-sub{margin-top:4px;font:700 12px system-ui,sans-serif;color:#9fc4e8;display:flex;gap:8px;align-items:center;}" +
+"#r97Pet .r97-en{width:150px;height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px;}" +
+"#r97Pet .r97-en i{display:block;height:100%;border-radius:5px;transition:width .4s ease;}" +
+"#r97Pet .r97-ring{position:relative;width:min(290px,74vw);height:min(290px,74vw);margin-top:6px;flex:none;}" +
+"#r97Pet canvas.r97-cv{position:absolute;inset:0;width:100%;height:100%;}" +
+"#r97Pet .r97-orb{position:absolute;width:62px;height:62px;border-radius:50%;border:1.5px solid rgba(200,235,255,.45);background:rgba(10,22,46,.62);" +
+"backdrop-filter:blur(6px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;color:#eafcff;" +
+"box-shadow:0 0 16px rgba(95,243,255,.22);font:800 9.5px system-ui,sans-serif;transform:translate(-50%,-50%);}" +
+"#r97Pet .r97-orb:active{transform:translate(-50%,-50%) scale(.92);}" +
+"#r97Pet .r97-orb .ic{width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:24px;}" +
+"#r97Pet .r97-orb .ic img,#r97Pet .r97-orb .ic svg{width:30px!important;height:30px!important;}" +
+"#r97Pet .r97-orb .forged-icon{display:flex;}#r97Pet .r97-orb .forged-icon img,#r97Pet .r97-orb .forged-icon svg{width:19px!important;height:19px!important;}" +
+"#r97Pet .r97-orb.perk{border-color:rgba(201,168,255,.7);box-shadow:0 0 16px rgba(176,107,255,.35);}" +
+"#r97Pet .r97-orb.forge{border-color:rgba(255,139,240,.7);box-shadow:0 0 16px rgba(255,139,240,.3);}" +
+"#r97Pet .r97-orb.roam{border-color:rgba(255,159,216,.7);}" +
+"#r97Pet .r97-orb.carry{border-color:rgba(255,215,107,.7);}" +
+"#r97Pet .r97-orb.on{background:rgba(60,40,90,.75);}" +
+"#r97Pet .r97-role{position:relative;margin-top:4px;width:200px;height:56px;border-radius:30px;background:rgba(10,22,46,.6);border:1.5px solid rgba(200,235,255,.35);display:flex;padding:0;overflow:hidden;}" +
+"#r97Pet .r97-role .knob{position:absolute;top:4px;bottom:4px;width:calc(50% - 6px);left:4px;border-radius:26px;transition:left .28s cubic-bezier(.3,1.3,.5,1),background .28s;" +
+"background:linear-gradient(180deg,rgba(255,210,63,.55),rgba(255,160,30,.35));box-shadow:0 0 14px rgba(255,200,60,.45);}" +
+"#r97Pet .r97-role.pilot .knob{left:calc(50% + 2px);background:linear-gradient(180deg,rgba(127,214,255,.55),rgba(60,120,255,.35));box-shadow:0 0 14px rgba(95,243,255,.45);}" +
+"#r97Pet .r97-role .side{position:relative;flex:1;display:flex;align-items:center;justify-content:center;}" +
+"#r97Pet .r97-role .side svg{width:38px;height:38px;}" +
+"#r97Pet .r97-role .side .lk{position:absolute;right:16px;top:8px;width:16px;height:16px;}" +
+"#r97Pet .r97-role .side .fee{position:absolute;bottom:3px;font:800 9px system-ui;color:#ffd76b;}" +
+"#r97Pet .r97-cap{margin-top:6px;font:700 11.5px/1.35 system-ui,sans-serif;color:#bcd6f0;text-align:center;max-width:320px;min-height:16px;}" +
+"#r97Pet .r97-stats{display:flex;gap:8px;margin-top:8px;}" +
+"#r97Pet .r97-stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;border-radius:12px;background:rgba(10,22,46,.6);border:1px solid rgba(127,214,255,.35);font:800 10px system-ui;color:#bcecff;min-width:70px;}" +
+"#r97Pet .r97-stat b{font-size:12px;color:#fff;}" +
+"#r97Pet .r97-stat button{all:unset;white-space:nowrap;margin-top:2px;padding:3px 8px;border-radius:9px;background:rgba(127,214,255,.18);color:#dff6ff;font:800 9.5px system-ui;cursor:pointer;}" +
+"#r97Pet .r97-stat button[disabled]{opacity:.4;}" +
+"#r97Pet .r97-pop{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:min(320px,86vw);padding:14px;border-radius:18px;z-index:3;" +
+"background:linear-gradient(170deg,rgba(30,40,80,.94),rgba(12,18,40,.96));border:1px solid rgba(200,235,255,.4);box-shadow:0 18px 50px rgba(0,0,0,.55);animation:r97Pop .2s ease-out;font:600 12px/1.45 system-ui,sans-serif;color:#cfe6ff;}" +
+"@keyframes r97Pop{from{opacity:0;transform:translate(-50%,-46%) scale(.95);}to{opacity:1;transform:translate(-50%,-50%);}}" +
+"#r97Pet .r97-pop h4{margin:0 0 6px;font:900 15px system-ui;color:#fff;display:flex;align-items:center;gap:8px;}" +
+"#r97Pet .r97-pop h4 img,#r97Pet .r97-pop h4 svg{width:26px!important;height:26px!important;}" +
+"#r97Pet .r97-pop .row{display:flex;align-items:center;gap:6px;margin:8px 0;flex-wrap:wrap;}" +
+"#r97Pet .r97-pop .row img,#r97Pet .r97-pop .row svg{width:24px!important;height:24px!important;}" +
+"#r97Pet .r97-pop .btns{display:flex;gap:8px;margin-top:10px;}" +
+"#r97Pet .r97-pop .btns button{flex:1;}" +
+"#r97Pet .r97-tray{margin-top:auto;width:100%;max-width:380px;padding:10px 10px 8px;border-radius:20px;background:rgba(10,22,46,.55);border:1px solid rgba(200,235,255,.25);box-sizing:border-box;}" +
+"#r97Pet .r97-tray .t{font:800 10px system-ui;letter-spacing:.12em;color:#8fb3d8;text-align:center;margin-bottom:6px;}" +
+"#r97Pet .r97-foods{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}" +
+"#r97Pet .r97-food{position:relative;width:56px;height:56px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(200,235,255,.25);display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;}" +
+"#r97Pet .r97-food .fi{width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:28px;pointer-events:none;}" +
+"#r97Pet .r97-food .fi img,#r97Pet .r97-food .fi svg{width:36px!important;height:36px!important;}" +
+"#r97Pet .r97-food b{position:absolute;right:4px;bottom:2px;font:900 11px system-ui;color:#fff;text-shadow:0 1px 2px #000;}" +
+"#r97Pet .r97-food.perkfood{border-color:rgba(201,168,255,.6);}" +
+"#r97Pet .r97-food.empty{opacity:.35;cursor:default;}" +
+"#r97Pet .r97-food.nudge{animation:r97Nudge .5s ease;}" +
+"@keyframes r97Nudge{30%{transform:translateY(-14px);}60%{transform:translateY(2px);}}" +
+"#r97Ghost{position:fixed;z-index:80;width:52px;height:52px;margin:-26px 0 0 -26px;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:40px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5));}" +
+"#r97Ghost img,#r97Ghost svg{width:48px!important;height:48px!important;}";
+document.head.appendChild(st);
+})();
+var r97 = { pet: null, pid: null, raf: 0, fx: [], pop: null, hover: false };
+function r97Close() {
+const el = document.getElementById("r97Pet");
+if (el)
+el.remove();
+cancelAnimationFrame(r97.raf);
+r97.pet = null;
+}
+function r97PetNow() {
+if (!r97.pet)
+return null;
+return getPets(r97.pid).find(p => p.id === r97.pet.id) || null;
+}
+function r97Food(pid, pet) {
+const out = [];
+let items = [];
+try {
+items = r26FoodItems(pid);
+}
+catch (error) { }
+if (!items.some(d => d.k === "snack"))
+out.push({ k: "snack", r: "berry", n: 0 });
+items.forEach(d => {
+if (d.k === "food" && !(PERKS[d.r] && PERKS[d.r].species === pet.species))
+return;
+out.push(d);
+});
+return out.slice(0, 6);
+}
+function r97Feed(pet, d) {
+const pid = r97.pid;
+if (d.k === "snack") {
+if (pet.energy >= 100) {
+showShipToast((SPECIES_DISPLAY_NAMES[pet.species] || "Your pet") + " isn't hungry right now");
+return false;
+}
+worldRunAction({ "data-action": "feed-pet", "data-pet": pet.id });
+}
+else if (d.k === "extra")
+worldRunAction({ "data-action": "feed-extra", "data-pet": pet.id, "data-item": d.r });
+else if (d.k === "food")
+worldRunAction({ "data-action": "feed-perk-food", "data-pet": pet.id, "data-perk": d.r });
+else
+return false;
+try {
+r57PetHop(pet.id, "love");
+}
+catch (error) { }
+for (let i = 0; i < 7; i++)
+r97.fx.push({ t0: performance.now() + i * 70, x: (Math.random() - .5) * .5, k: Math.random() });
+setTimeout(r97Render, 90);
+return true;
+}
+function r97Act(attrs) {
+try {
+worldRunAction(attrs);
+}
+catch (error) { }
+setTimeout(r97Render, 90);
+}
+function r97RoleInfo(pid, pet) {
+const role = (pet.role || "builder");
+const hasTraining = hasStructure(pid, "pilot-training");
+let fee = 0;
+try {
+fee = r54LicenceFee(pid);
+}
+catch (error) { }
+return { role, hasTraining, licensed: !!pet.pilotLicensed, fee };
+}
+function r97Pop(kind) {
+const pet = r97PetNow();
+const el = document.getElementById("r97Pet");
+if (!pet || !el)
+return;
+const old = el.querySelector(".r97-pop");
+if (old) {
+old.remove();
+if (r97.pop === kind) {
+r97.pop = null;
+return;
+}
+}
+r97.pop = kind;
+const pid = r97.pid;
+const box = document.createElement("div");
+box.className = "r97-pop";
+let html = "";
+if (kind === "perk") {
+const perk = getPerkForSpecies(pet.species);
+if (!perk)
+html = '<h4>' + R97_SVG.star + ' No perk yet</h4>' + (SPECIES_DISPLAY_NAMES[pet.species] || "This pet") + " doesn't carry a perk — but it still knows a forge recipe.";
+else {
+const lvl = pet.perkLevel || 1;
+const req = getPerkFoodRequirement(perk, lvl);
+const can = req.every(r => getPerkStock(pid, r.perkId) >= r.amount);
+html = '<h4><span style="font-size:24px">' + perk.icon + '</span> ' + perk.name + ' · Lv ' + lvl + '</h4>' + perk.description +
+'<div class="row">Next level: ' + req.map(r => '<span>' + r.amount + ' × ' + (PERKS[r.perkId] && PERKS[r.perkId].icon) + ' <span style="opacity:.7">(' + getPerkStock(pid, r.perkId) + ')</span></span>').join(" + ") + '</div>' +
+'<div class="btns"><button class="neon-btn primary" data-k="lvl" ' + (can ? "" : "disabled") + '>Level up</button></div>' +
+(can ? "" : '<div style="margin-top:6px;opacity:.7">Not enough perk food here yet — drag it from the tray when you have it.</div>');
+}
+}
+else if (kind === "forge") {
+const rec = forgeRecipeFor(pet);
+if (!rec)
+html = '<h4>Forge</h4>This pet doesn\'t know a recipe.';
+else {
+const out = forgedItemId(rec[0], rec[1]);
+const info = getForgedInfo(out);
+const block = hasStructure(pid, "powerup-forge") ? forgeBlocker(pid, pet) : "no Powerup Forge here yet";
+html = '<h4>' + forgedIconHtml(out) + ' ' + info.name + '</h4>' +
+'<div class="row">' + getItemIconHtml(rec[0]) + '<b>+</b>' + getItemIconHtml(rec[1]) + '<b>=</b>' + forgedIconHtml(out) + '</div>' + info.description +
+'<div class="btns">' + (hasStructure(pid, "powerup-forge") ? '<button class="neon-btn primary" data-k="forge" ' + (block ? "disabled" : "") + '>Forge · ' + forgeCost(pid, rec) + ' ' + COIN_ICON_HTML + '</button><button class="neon-btn" data-k="wheels">Wheels</button>' :
+'<button class="neon-btn" data-k="shopforge">Build a Powerup Forge</button>') + '</div>' +
+(block && hasStructure(pid, "powerup-forge") ? '<div style="margin-top:6px;opacity:.75">' + petShortName(pid, pet) + ' ' + block + '</div>' : "");
+}
+}
+else if (kind === "carry") {
+const d = pet.carry;
+if (!d)
+return;
+const info = worldItemInfo(d);
+html = '<h4>' + (info.iconHtml || "") + ' ' + info.name + '</h4>' + (SPECIES_DISPLAY_NAMES[pet.species] || "Your pet") + " is carrying this. Drop it in the vault, or take it for a walk and drop it somewhere." +
+'<div class="btns"><button class="neon-btn primary" data-k="stash">Put it in the vault</button></div>';
+}
+else if (kind === "pilotinfo") {
+html = '<h4>' + R97_SVG.helmet + ' Astronaut</h4>Flies spare ships out on missions from Pilot Training, bringing back materials. Earns pilot points riding along as cargo.';
+}
+box.innerHTML = html;
+box.addEventListener("click", e => {
+const b = e.target.closest("button[data-k]");
+if (!b)
+return;
+const k = b.dataset.k;
+if (k === "lvl") {
+const perk = getPerkForSpecies(pet.species);
+r97Act({ "data-action": "feed-perk-food", "data-pet": pet.id, "data-perk": perk.id });
+}
+else if (k === "forge")
+r97Act({ "data-action": "forge-powerup", "data-pet": pet.id });
+else if (k === "wheels") {
+const rec = forgeRecipeFor(pet);
+const L = r92BasePowerups();
+r92Forge.sel = [Math.max(0, L.indexOf(rec[0])), Math.max(0, L.indexOf(rec[1]))];
+r97Close();
+r92ForgeOpen(pid);
+return;
+}
+else if (k === "shopforge") {
+r97Close();
+worldRunAction({ "data-action": "goto-structure-shop", "data-structure": "powerup-forge" });
+return;
+}
+else if (k === "stash") {
+const d = pet.carry;
+pet.carry = null;
+worldPlacePut(pid, { t: "vault" }, d);
+savePlanetProgress();
+showShipToast("Put away in the vault");
+}
+box.remove();
+r97.pop = null;
+setTimeout(r97Render, 90);
+});
+el.querySelector(".r97-stage").appendChild(box);
+}
+function r97Render() {
+const el = document.getElementById("r97Pet");
+const pet = r97PetNow();
+if (!el)
+return;
+if (!pet) {
+r97Close();
+return;
+}
+const pid = r97.pid;
+const name = SPECIES_DISPLAY_NAMES[pet.species] || "Pet";
+const en = Math.round(pet.energy || 0);
+const enCol = en > 60 ? "#7dffb0" : en > 25 ? "#ffd76b" : "#ff6b6b";
+el.querySelector(".r97-name").textContent = name;
+const fed = (pet.wellFedUntil || 0) > Date.now();
+el.querySelector(".r97-sub").innerHTML = 'Energy <b style="color:' + enCol + '">' + en + '%</b>' + (fed ? ' · <span style="color:#ffcf9a">well fed</span>' : "");
+el.querySelector(".r97-en i").style.width = en + "%";
+el.querySelector(".r97-en i").style.background = "linear-gradient(90deg," + enCol + ",#ffffff)";
+const ring = el.querySelector(".r97-ring");
+ring.querySelectorAll(".r97-orb").forEach(o => o.remove());
+const orb = (cls, ang, ic, label, fn) => {
+const b = document.createElement("button");
+b.className = "r97-orb " + cls;
+const a = ang * Math.PI / 180;
+b.style.left = (50 + Math.cos(a) * 47) + "%";
+b.style.top = (50 + Math.sin(a) * 47) + "%";
+b.innerHTML = '<span class="ic">' + ic + '</span>' + label;
+b.addEventListener("click", e => {
+e.stopPropagation();
+try {
+sound("click");
+}
+catch (error) { }
+fn();
+});
+ring.appendChild(b);
+};
+const perk = getPerkForSpecies(pet.species);
+orb("perk", 200, perk ? '<span style="font-size:26px">' + perk.icon + '</span>' : R97_SVG.star, perk ? "Lv " + (pet.perkLevel || 1) : "Perk", () => r97Pop("perk"));
+const rec = forgeRecipeFor(pet);
+if (rec)
+orb("forge", 340, forgedIconHtml(forgedItemId(rec[0], rec[1])), "Forge", () => r97Pop("forge"));
+if (!roamingActive)
+orb("roam", 145, R97_SVG.paw, "Roam", () => {
+const id = pet.id;
+r97Close();
+try {
+worldHideBubble();
+}
+catch (error) { }
+if (pid !== selectedStartPlanet)
+selectStartPlanet(pid);
+startRoamingPet(id);
+});
+if (pet.carry) {
+let ic = "";
+try {
+ic = worldItemInfo(pet.carry).iconHtml;
+}
+catch (error) { }
+orb("carry", 35, ic, "Carrying", () => r97Pop("carry"));
+}
+const R = r97RoleInfo(pid, pet);
+const role = el.querySelector(".r97-role");
+role.classList.toggle("pilot", R.role === "pilot");
+role.innerHTML = '<span class="knob"></span><span class="side b">' + R97_SVG.hat + '</span><span class="side p">' + R97_SVG.helmet +
+(!R.hasTraining ? '<span class="lk">' + R97_SVG.lock + '</span>' : (!R.licensed && R.fee ? '<span class="fee">' + R.fee + ' coins</span>' : "")) + '</span>';
+const cap = el.querySelector(".r97-cap");
+cap.innerHTML = R.role === "pilot" ? "<b>Astronaut</b> · flies missions from Pilot Training" :
+"<b>Builder</b> · works here, building structures and ships";
+const stats = el.querySelector(".r97-stats");
+stats.innerHTML = "";
+if (R.role === "pilot" && R.hasTraining) {
+const pts = pet.pilotPoints || 0;
+const maxL = getPetStatMaxLevel(pid);
+[["range", "Range"], ["endurance", "Endurance"], ["survival", "Survival"]].forEach(([k, lab]) => {
+const lv = getPetStatLevel(pet, k);
+const cost = computePilotPointTrainCost(lv);
+const maxed = lv >= maxL;
+const d = document.createElement("div");
+d.className = "r97-stat";
+d.innerHTML = lab + '<b>Lv ' + lv + '</b><button ' + (maxed || pts < cost ? "disabled" : "") + '>' + (maxed ? "Maxed" : "Train · " + cost + " ★") + '</button>';
+d.querySelector("button").addEventListener("click", () => r97Act({ "data-action": "train-pet-stat", "data-pet": pet.id, "data-stat": k }));
+stats.appendChild(d);
+});
+const p = document.createElement("div");
+p.className = "r97-stat";
+p.innerHTML = 'Pilot points<b>' + pts + ' ★</b>';
+stats.appendChild(p);
+}
+const foods = el.querySelector(".r97-foods");
+foods.innerHTML = "";
+r97Food(pid, pet).forEach(d => {
+let ic = "";
+try {
+ic = worldItemInfo(d).iconHtml;
+}
+catch (error) {
+ic = SNACK_ICON;
+}
+const f = document.createElement("div");
+f.className = "r97-food" + (d.n ? "" : " empty") + (d.k === "food" ? " perkfood" : "");
+f.innerHTML = '<span class="fi">' + ic + '</span><b>' + d.n + '</b>';
+if (d.n)
+r97DragFood(f, d, ic);
+foods.appendChild(f);
+});
+el.querySelector(".r97-tray .t").textContent = (r97Food(pid, pet).some(d => d.n) ? "DRAG FOOD ONTO " + name.toUpperCase() + " TO FEED IT" : "NO FOOD IN THE VAULT — BUY BERRIES AT THE SHOP");
+}
+function r97DragFood(f, d, ic) {
+f.addEventListener("pointerdown", e => {
+e.preventDefault();
+e.stopPropagation();
+const x0 = e.clientX, y0 = e.clientY;
+let ghost = null, moved = false;
+const ring = document.querySelector("#r97Pet .r97-ring");
+const over = (x, y) => {
+if (!ring)
+return false;
+const r = ring.getBoundingClientRect();
+return Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) < r.width * .42;
+};
+const move = ev => {
+if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) {
+moved = true;
+ghost = document.createElement("div");
+ghost.id = "r97Ghost";
+ghost.innerHTML = ic;
+document.body.appendChild(ghost);
+}
+if (ghost) {
+ghost.style.left = ev.clientX + "px";
+ghost.style.top = ev.clientY + "px";
+r97.hover = over(ev.clientX, ev.clientY);
+}
+};
+const up = ev => {
+window.removeEventListener("pointermove", move, true);
+window.removeEventListener("pointerup", up, true);
+window.removeEventListener("pointercancel", up, true);
+if (ghost)
+ghost.remove();
+r97.hover = false;
+if (moved && over(ev.clientX, ev.clientY)) {
+const pet = r97PetNow();
+if (pet)
+r97Feed(pet, d);
+}
+else if (!moved) {
+f.classList.remove("nudge");
+void f.offsetWidth;
+f.classList.add("nudge");
+}
+};
+window.addEventListener("pointermove", move, true);
+window.addEventListener("pointerup", up, true);
+window.addEventListener("pointercancel", up, true);
+});
+}
+function r97Draw() {
+const el = document.getElementById("r97Pet");
+const pet = r97PetNow();
+if (!el || !pet)
+return;
+const cv = el.querySelector("canvas.r97-cv");
+const dpr = Math.min(2, window.devicePixelRatio || 1);
+const W = cv.clientWidth, H = cv.clientHeight;
+if (cv.width !== Math.round(W * dpr)) {
+cv.width = Math.round(W * dpr);
+cv.height = Math.round(H * dpr);
+}
+const c = cv.getContext("2d");
+c.setTransform(dpr, 0, 0, dpr, 0, 0);
+c.clearRect(0, 0, W, H);
+const t = performance.now() / 1000;
+const cx = W / 2, cy = H / 2;
+const g = c.createRadialGradient(cx, cy, W * .05, cx, cy, W * .46);
+g.addColorStop(0, r97.hover ? "rgba(125,255,176,.35)" : "rgba(95,243,255,.22)");
+g.addColorStop(1, "rgba(95,243,255,0)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(cx, cy, W * .46, 0, Math.PI * 2);
+c.fill();
+c.strokeStyle = r97.hover ? "rgba(125,255,176,.8)" : "rgba(200,235,255,.25)";
+c.lineWidth = r97.hover ? 3 : 1.5;
+c.setLineDash([4, 8]);
+c.lineDashOffset = -t * 12;
+c.beginPath();
+c.arc(cx, cy, W * .38, 0, Math.PI * 2);
+c.stroke();
+c.setLineDash([]);
+c.fillStyle = "rgba(0,0,0,.35)";
+c.beginPath();
+c.ellipse(cx, cy + W * .2, W * .16, W * .04, 0, 0, Math.PI * 2);
+c.fill();
+const size = W * .42;
+const bob = Math.sin(t * 2.2) * size * .025;
+const py = cy + W * .2 - size * .5 + bob;
+const pilot = (pet.role || "builder") === "pilot";
+try {
+r57Cur = pet;
+drawSpacePet(c, pet.homePlanetId || r97.pid, cx, py, size, pet.energy, Math.floor(t * .7) % 2 ? .3 : 0, pet.species, false, "builder", 1);
+}
+catch (error) { }
+r57Cur = null;
+try {
+if (!pilot) {
+c.save();
+c.translate(cx, py);
+drawBuilderHat(c, size, 10);
+c.restore();
+}
+else
+r97Helmet(c, cx, py, size, t);
+}
+catch (error) { }
+const now = performance.now();
+r97.fx = r97.fx.filter(f => now - f.t0 < 1300);
+r97.fx.forEach(f => {
+const k = (now - f.t0) / 1300;
+if (k < 0)
+return;
+const x = cx + f.x * W * .6 + Math.sin(k * 6 + f.k * 5) * 6, y = cy - k * W * .4;
+c.save();
+c.globalAlpha = 1 - k;
+c.fillStyle = "#ff6bb0";
+c.font = Math.round(14 + f.k * 10) + "px system-ui";
+c.textAlign = "center";
+c.fillText("\u2665", x, y);
+c.restore();
+});
+r97.raf = requestAnimationFrame(r97Draw);
+}
+function r97Helmet(c, x, y, size, t) {
+const r = size * .66, hy = y - size * .06;
+c.save();
+const g = c.createRadialGradient(x - r * .35, hy - r * .4, r * .1, x, hy, r);
+g.addColorStop(0, "rgba(255,255,255,.35)");
+g.addColorStop(.6, "rgba(170,225,255,.12)");
+g.addColorStop(1, "rgba(120,200,255,.28)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(x, hy, r, 0, Math.PI * 2);
+c.fill();
+c.strokeStyle = "rgba(230,246,255,.85)";
+c.lineWidth = Math.max(2, size * .025);
+c.shadowColor = "#7fd6ff";
+c.shadowBlur = 10;
+c.stroke();
+c.shadowBlur = 0;
+c.strokeStyle = "rgba(255,255,255,.75)";
+c.lineWidth = Math.max(2, size * .03);
+c.lineCap = "round";
+c.beginPath();
+c.arc(x, hy, r * .78, Math.PI * 1.12, Math.PI * 1.42);
+c.stroke();
+c.fillStyle = "#c9d6e8";
+c.strokeStyle = "#6b7d96";
+c.lineWidth = 2;
+c.beginPath();
+c.ellipse(x, hy + r * .86, r * .62, r * .14, 0, 0, Math.PI * 2);
+c.fill();
+c.stroke();
+c.fillStyle = "#7dffb0";
+c.beginPath();
+c.arc(x + r * .42, hy + r * .84, size * .025, 0, Math.PI * 2);
+c.fill();
+c.restore();
+}
+function r97PetView(pet, at) {
+const pid = selectedStartPlanet;
+if (!pet || !getPets(pid).some(p => p.id === pet.id))
+return false;
+r97Close();
+try {
+worldHideBubble();
+worldCloseHolo();
+}
+catch (error) { }
+r97.pet = pet;
+r97.pid = pid;
+r97.pop = null;
+r97.fx = [];
+const el = document.createElement("div");
+el.id = "r97Pet";
+el.innerHTML = '<div class="r97-stage"><button class="r97-x" aria-label="Close">' + R97_SVG.close + '</button>' +
+'<div class="r97-name"></div><div class="r97-en"><i></i></div><div class="r97-sub"></div>' +
+'<div class="r97-ring"><canvas class="r97-cv"></canvas></div>' +
+'<button class="r97-role" aria-label="Builder or astronaut"></button><div class="r97-cap"></div><div class="r97-stats"></div>' +
+'<div class="r97-tray"><div class="t"></div><div class="r97-foods"></div></div></div>';
+if (at && Number.isFinite(at.x) && Number.isFinite(at.y)) {
+const st = el.querySelector(".r97-stage");
+st.style.setProperty("--ox", Math.round(at.x - Math.max(0, (innerWidth - Math.min(420, innerWidth)) / 2)) + "px");
+st.style.setProperty("--oy", Math.round(at.y) + "px");
+}
+document.body.appendChild(el);
+el.querySelector(".r97-x").addEventListener("click", () => {
+try {
+sound("click");
+}
+catch (error) { }
+r97Close();
+});
+el.addEventListener("pointerdown", e => e.stopPropagation());
+el.addEventListener("click", e => {
+if (e.target === el)
+r97Close();
+else if (!e.target.closest(".r97-pop") && !e.target.closest(".r97-orb") && el.querySelector(".r97-pop")) {
+el.querySelector(".r97-pop").remove();
+r97.pop = null;
+}
+});
+el.querySelector(".r97-role").addEventListener("click", e => {
+e.stopPropagation();
+const p = r97PetNow();
+if (!p)
+return;
+const R = r97RoleInfo(pid, p);
+const cap = el.querySelector(".r97-cap");
+if (R.role === "pilot") {
+r97Act({ "data-action": "set-pet-role", "data-pet": p.id, "data-role": "builder" });
+return;
+}
+if (!R.hasTraining) {
+cap.innerHTML = '<b>Astronauts</b> need a Pilot Training centre on this planet — build one in the Shop.';
+return;
+}
+if (!R.licensed && R.fee && getTotalAvailableCoins(pid) < R.fee) {
+cap.innerHTML = "A pilot licence costs " + R.fee + " coins — not enough here yet.";
+return;
+}
+r97Act({ "data-action": "set-pet-role", "data-pet": p.id, "data-role": "pilot" });
+});
+r97Render();
+r97Draw();
+return true;
+}
+function worldPetBubble__r57(pet, x, y) {
+if (r97PetView(pet, { x, y }))
+return;
+return worldPetBubble__r57old(pet, x, y);
+}
+function worldOpenPetHolo(pet) {
+if (!pet)
+return;
+let at = null;
+try {
+const head = world.petScreen && world.petScreen[pet.id];
+const host = (document.getElementById("planetFocus") || document.body).getBoundingClientRect();
+if (head)
+at = { x: host.left + head.x, y: host.top + head.y };
+}
+catch (error) { }
+if (r97PetView(pet, at))
+return;
+return worldOpenPetHolo__r97(pet);
+}
+function r97OpenById(pid, petId) {
+if (pid !== selectedStartPlanet)
+return false;
+const pet = getPets(pid).find(p => p.id === petId);
+return pet ? r97PetView(pet, null) : false;
+}
+setInterval(() => {
+if (r97.pet && document.getElementById("r97Pet") && !document.getElementById("r97Ghost") && !document.querySelector("#r97Pet .r97-pop"))
+r97Render();
+}, 1500);
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
@@ -82479,7 +83201,7 @@ if (!overlay || overlay.classList.contains("hidden"))
 planetDetailId = null;
 }
 }
-function worldPetBubble__r57(pet, x, y) {
+function worldPetBubble__r57old(pet, x, y) {
 const planetId = selectedStartPlanet;
 worldShowBubble({
 x, y,
@@ -85775,28 +86497,7 @@ const lc = layer.getContext("2d");
 lc.setTransform(1, 0, 0, 1, 0, 0);
 lc.clearRect(0, 0, layer.width, layer.height);
 lc.setTransform(dpr, 0, 0, dpr, 0, 0);
-nextTier.forEach((p, index) => {
-const spread = nextTier.length > 1
-? index / (nextTier.length - 1)
-: .5;
-const px = width * (selectedStartPlanet === "nemesis" ? .8 : .2 + spread * .6);
-const py = r53SkyY(height) +
-Math.sin(time * .35 + index) * 6;
-const pr = Math.max(r53K * 13, r53U * .038) * (selectedStartPlanet === "nemesis" ? 1.5 : 1);
-const unlockedNext = p.requirement <= highScore;
-lc.save();
-lc.globalAlpha =
-unlockedNext ? .8 : .35;
-drawSpacePlanet(lc, p.id, px, py, pr, {});
-lc.restore();
-canvas._focusHitAreas.push({
-x: px,
-y: py,
-r: pr + 10,
-planetId: p.id
-});
-});
-r96FogLayer(lc, width, height);
+r97BgPlanets(lc, nextTier, width, height, time, canvas);
 c.save();
 c.globalAlpha =
 backgroundAlpha;
@@ -90904,12 +91605,15 @@ startRoamingPet(roamPetId);
 }
 else if (action === "toggle-pet-card") {
 const cardPetId = target.getAttribute("data-pet");
+if (expandedPetCardId !== cardPetId && r97OpenById(planetDetailId, cardPetId)) { }
+else {
 expandedPetCardId =
 expandedPetCardId ===
 cardPetId
 ? null
 : cardPetId;
 renderPlanetDetail(planetDetailId);
+}
 }
 else if (action === "toggle-pet-perk") {
 const perkPetId = target.getAttribute("data-pet");
