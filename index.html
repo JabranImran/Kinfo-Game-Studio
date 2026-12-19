@@ -16620,7 +16620,7 @@ st.revive = null;
 st.reward = null;
 savePlanetProgress();
 }
-function trapSurfaceEntries__r40(queue, p) {
+function trapSurfaceEntries__r40old(queue, p) {
 if (roomState)
 return;
 const planetId = selectedStartPlanet;
@@ -16662,7 +16662,7 @@ c.arc(0, 0, size * .12, 0, Math.PI * 2);
 c.fill();
 c.restore();
 }
-function trapDraw(c, x, y, s, st, planetId, idx) {
+function trapDraw__r98(c, x, y, s, st, planetId, idx) {
 let fruit = null;
 const now = performance.now();
 const t = now / 1000;
@@ -43291,7 +43291,7 @@ out.push([side * (.135 + rank * .15), .6 + (rank % 2) * .05, .085]);
 }
 return out;
 }
-function r53Scenery(planetId) {
+function r53Scenery__r98(planetId) {
 if (r53SceneryCache[planetId])
 return r53SceneryCache[planetId];
 const list = [];
@@ -43396,7 +43396,7 @@ add(lat, lon, false);
 return list;
 }
 var r53Sprites = new Map();
-function r53Sprite(d, size, planetId) {
+function r53Sprite__r98(d, size, planetId) {
 const px = Math.round(14 * Math.pow(1.3, Math.max(0, Math.ceil(Math.log(Math.max(14, size) / 14) / Math.log(1.3)))));
 const dpr = Math.min(2, window.devicePixelRatio || 1);
 const key = planetId + "|" + d.type + "|" + px + "|" + d.flip + "|" + d.seed;
@@ -73953,6 +73953,676 @@ setInterval(() => {
 if (r97.pet && document.getElementById("r97Pet") && !document.getElementById("r97Ghost") && !document.querySelector("#r97Pet .r97-pop"))
 r97Render();
 }, 1500);
+function r98Norm(v) {
+const l = Math.hypot(v[0], v[1], v[2]) || 1;
+return [v[0] / l, v[1] / l, v[2] / l];
+}
+function r98Frame(D) {
+const d = r98Norm(D);
+const a = Math.abs(d[2]) < .9 ? [0, 0, 1] : [1, 0, 0];
+let u = [a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0]];
+u = r98Norm(u);
+const v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+return { d, u, v };
+}
+function r98Prism(sc, B, D, len, r0, r1, tip, n, col, o) {
+const F = r98Frame(D);
+const ring = (r, t) => {
+const out = [];
+for (let i = 0; i < n; i++) {
+const a = i / n * Math.PI * 2;
+const ca = Math.cos(a), sa = Math.sin(a);
+out.push([B[0] + F.d[0] * t + (F.u[0] * ca + F.v[0] * sa) * r, B[1] + F.d[1] * t + (F.u[1] * ca + F.v[1] * sa) * r, B[2] + F.d[2] * t + (F.u[2] * ca + F.v[2] * sa) * r]);
+}
+return out;
+};
+const A = ring(r0, 0), T = ring(Math.max(1e-4, r1), len);
+for (let i = 0; i < n; i++) {
+const j = (i + 1) % n;
+const am = (i + .5) / n * Math.PI * 2;
+const nm = [F.u[0] * Math.cos(am) + F.v[0] * Math.sin(am), F.u[1] * Math.cos(am) + F.v[1] * Math.sin(am), F.u[2] * Math.cos(am) + F.v[2] * Math.sin(am)];
+const sl = (r0 - r1) / Math.max(1e-3, len);
+sc.poly([T[i], T[j], A[j], A[i]], r98Norm([nm[0] + F.d[0] * sl, nm[1] + F.d[1] * sl, nm[2] + F.d[2] * sl]), col, o);
+if (tip > 0) {
+const P = [B[0] + F.d[0] * (len + tip), B[1] + F.d[1] * (len + tip), B[2] + F.d[2] * (len + tip)];
+const k = r1 / Math.max(1e-3, tip);
+sc.poly([P, T[j], T[i]], r98Norm([nm[0] + F.d[0] * k, nm[1] + F.d[1] * k, nm[2] + F.d[2] * k]), (o && o.tipCol) || col, o);
+}
+}
+if (!(tip > 0) && r1 > 1e-3)
+sc.poly(T.slice().reverse(), F.d, (o && o.topCol) || col, o);
+}
+function r98Ball(sc, x, y, z, r, col, o, n) {
+n = n || 7;
+sc.dome(x, y, r, z, n, 2, col, o);
+const st = Math.PI * 2 / n;
+for (let b = 0; b < 2; b++) {
+const e0 = -b / 2 * Math.PI / 2, e1 = -(b + 1) / 2 * Math.PI / 2, em = (e0 + e1) / 2;
+for (let i = 0; i < n; i++) {
+const a0 = i * st, a1 = (i + 1) * st, am = (a0 + a1) / 2;
+const p = (a, e) => [x + Math.sin(a) * Math.cos(e) * r, y + Math.cos(a) * Math.cos(e) * r, z + Math.sin(e) * r];
+sc.poly([p(a0, e0), p(a1, e0), p(a1, e1), p(a0, e1)], [Math.sin(am) * Math.cos(em), Math.cos(am) * Math.cos(em), Math.sin(em)], col, o);
+}
+}
+}
+function r98Leaf(sc, B, D, len, wid, col, o) {
+const F = r98Frame(D);
+const up = [0, 0, 1];
+let side = [F.d[1] * up[2] - F.d[2] * up[1], F.d[2] * up[0] - F.d[0] * up[2], F.d[0] * up[1] - F.d[1] * up[0]];
+if (Math.hypot(...side) < .1)
+side = F.u;
+side = r98Norm(side);
+const nrm = r98Norm([F.d[1] * side[2] - F.d[2] * side[1], F.d[2] * side[0] - F.d[0] * side[2], F.d[0] * side[1] - F.d[1] * side[0]]);
+const m = [B[0] + F.d[0] * len * .45, B[1] + F.d[1] * len * .45, B[2] + F.d[2] * len * .45 + len * .06];
+const tip = [B[0] + F.d[0] * len, B[1] + F.d[1] * len, B[2] + F.d[2] * len];
+const l = [m[0] + side[0] * wid, m[1] + side[1] * wid, m[2] + side[2] * wid], r = [m[0] - side[0] * wid, m[1] - side[1] * wid, m[2] - side[2] * wid];
+const N = nrm[2] < 0 ? [-nrm[0], -nrm[1], -nrm[2]] : nrm;
+sc.poly([B, l, tip, r], N, col, Object.assign({ glass: false }, o));
+sc.poly([B, r, tip, l], [-N[0], -N[1], -N[2]], col, o);
+}
+function r98GrassCol(pid) {
+return pid === "mars" ? "#ff9f6a" : pid === "titan" ? "#ffd27a" : pid === "kepler" ? "#d394f5" : pid === "aurora" ? "#f39bff" : "#7dff8c";
+}
+function r98Neon(d, pid) {
+const t = d.type;
+if (t === "tree" || t === "bush" || t === "cactus")
+return t === "cactus" ? "#7dffb0" : "#7dff8c";
+if (t === "pine")
+return "#5dffc8";
+if (t === "flower")
+return ["#ff7ac8", "#ffd76b", "#b98cff"][Math.floor(d.seed) % 3];
+if (t === "emberflower")
+return "#ff8a3a";
+if (t === "rock")
+return exploreColourFor(pid);
+if (t === "spire")
+return pid === "helios" ? "#ff6a2a" : "#ff8a5c";
+if (t === "icecrystal" || t === "icicle")
+return "#bff6ff";
+if (t === "crystal")
+return pid === "zenith" ? "#d6c0ff" : "#f39bff";
+if (t === "mushroom")
+return "#ffb050";
+if (t === "glowshroom")
+return "#7dffb0";
+if (t === "sporepod")
+return "#ff8bf0";
+if (t === "coral")
+return "#ff7ac8";
+if (t === "kelp")
+return "#5dffc8";
+if (t === "cloudpuff")
+return "#d2fffb";
+if (t === "grass")
+return r98GrassCol(pid);
+if (t === "monolith")
+return "#b98cff";
+return "#7fd6ff";
+}
+function r98Model(sc, d, pid, px) {
+const v = Math.floor(d.seed || 0) % 4;
+const rnd = k => {
+const x = Math.sin((v + 1) * 12.9898 + k * 78.233) * 43758.5453;
+return x - Math.floor(x);
+};
+const neon = r98Neon(d, pid);
+const lw = Math.max(.008, 1.15 / px);
+const E = (col, extra) => Object.assign({ stroke: col || neon, lw }, extra || {});
+const t = d.type;
+if (t === "tree") {
+r98Prism(sc, [0, 0, 0], [.04 * (rnd(1) - .5), 0, 1], .44, .055, .04, 0, 6, "#5a3a24", E("#c8915a"));
+const lumps = [[0, 0, .62, .27], [-.2, .06, .5, .2], [.19, -.05, .52, .2], [.03, .12, .48, .17]];
+lumps.forEach(([x, y, z, r], i) => r98Ball(sc, x, y, z, r * (.9 + .2 * rnd(i + 3)), ["#14512e", "#0f4426", "#1a5c36", "#12482a"][i], E(), 7));
+}
+else if (t === "pine") {
+r98Prism(sc, [0, 0, 0], [0, 0, 1], .16, .04, .035, 0, 6, "#5a3a24", E("#c8915a"));
+[[.12, .34, .36], [.36, .27, .32], [.58, .19, .32]].forEach(([z, r, h], i) => r98Prism(sc, [0, 0, z], [0, 0, 1], .001, r * (.95 + .1 * rnd(i)), r, h, 7, ["#0b3a30", "#0d4436", "#0f4d3c"][i], E()));
+}
+else if (t === "flower" || t === "emberflower") {
+const lean = [.12 * (rnd(1) - .5), .12 * (rnd(2) - .5), 1];
+const top = [lean[0] * .52, lean[1] * .52, .52];
+r98Prism(sc, [0, 0, 0], lean, .52, .018, .014, 0, 5, "#1d5a2c", E("#7dff8c"));
+r98Leaf(sc, [0, 0, .1], [.6, .2, .5], .2, .05, "#1d6a34", E("#7dff8c"));
+r98Leaf(sc, [0, 0, .16], [-.6, -.1, .55], .18, .045, "#1d6a34", E("#7dff8c"));
+const pc = t === "emberflower" ? "#7a2a10" : ["#6a1a4a", "#6a5214", "#3e2a6e"][Math.floor(d.seed) % 3];
+for (let i = 0; i < 6; i++) {
+const a = i / 6 * Math.PI * 2 + rnd(4);
+r98Leaf(sc, top, [Math.cos(a), Math.sin(a), .35], .15, .055, pc, E());
+}
+r98Ball(sc, top[0], top[1], top[2] + .01, .045, t === "emberflower" ? "#ffd27a" : "#ffe680", E("#ffffff"), 6);
+}
+else if (t === "rock") {
+const n = 6 + v % 2;
+r98Prism(sc, [0, 0, 0], [.15 * (rnd(1) - .5), .15 * (rnd(2) - .5), 1], .14, .3, .22, 0, n, "#262c46", E(null, { topCol: "#323a5a" }));
+r98Ball(sc, .04, -.02, .13, .19, "#2c3352", E(), 6);
+r98Prism(sc, [.24, .08, 0], [.3, 0, 1], .09, .11, .06, .05, 5, "#222840", E());
+}
+else if (t === "spire") {
+r98Prism(sc, [0, 0, 0], [.08 * (rnd(1) - .5), .06, 1], .55, .16, .07, .32, 5, "#3a1418", E());
+r98Prism(sc, [.12, -.05, 0], [.35, -.1, 1], .25, .08, .03, .18, 5, "#30101a", E());
+r98Prism(sc, [-.12, .06, 0], [-.3, .1, 1], .18, .07, .03, .12, 5, "#30101a", E());
+}
+else if (t === "cactus") {
+r98Prism(sc, [0, 0, 0], [0, 0, 1], .62, .075, .07, 0, 8, "#14422a", E());
+r98Ball(sc, 0, 0, .62, .07, "#14422a", E(), 8);
+[[-1, .32, .55], [1, .42, .6]].forEach(([s, z, h]) => {
+const dx = s * .7, dy = s * .55;
+r98Prism(sc, [dx * .07, dy * .07, z], [dx, dy, 0], .16, .05, .05, 0, 6, "#14422a", E());
+r98Prism(sc, [dx * .21, dy * .21, z - .04], [0, 0, 1], h - z, .05, .045, 0, 6, "#14422a", E());
+r98Ball(sc, dx * .21, dy * .21, h - .04, .045, "#14422a", E(), 6);
+});
+}
+else if (t === "icecrystal" || t === "crystal") {
+const body = t === "icecrystal" ? "#1c3a66" : (pid === "zenith" ? "#2e2460" : "#4a1e5e");
+const tipc = t === "icecrystal" ? "#7ad6ff" : (pid === "zenith" ? "#a98cff" : "#d070ff");
+[[0, 0, .62, [0, 0, 1], .085], [-.16, .05, .38, [-.4, .15, 1], .065], [.15, -.04, .44, [.38, -.1, 1], .07], [.04, .15, .28, [.1, .45, 1], .055]].forEach(([x, y, h, D, r], i) => r98Prism(sc, [x, y, 0], D, h * (.9 + .2 * rnd(i)), r, r, h * .32, 6, body, E(null, { tipCol: tipc })));
+}
+else if (t === "icicle") {
+[[0, 0, .66, .08], [-.18, .06, .42, .06], [.17, -.04, .5, .065], [.06, .14, .3, .05], [-.06, -.14, .26, .045]].forEach(([x, y, h, r], i) => r98Prism(sc, [x, y, 0], [x * .6, y * .6, 1], h * .2, r, r * .8, h * .8 * (.9 + .2 * rnd(i)), 5, "#1a3a62", E(null, { tipCol: "#4ec4ee" })));
+}
+else if (t === "mushroom" || t === "glowshroom") {
+const glow = t === "glowshroom";
+const caps = glow ? [[0, 0, .46, .26], [-.2, .1, .26, .14], [.18, -.08, .3, .15]] : [[0, 0, .44, .3], [.2, .08, .22, .13]];
+caps.forEach(([x, y, h, r], i) => {
+r98Prism(sc, [x, y, 0], [x * .25, y * .25, 1], h, .05 * r / .26, .04 * r / .26, 0, 6, "#e6d8c2", E("#fff2dc"));
+const z = h - .02;
+r98Prism(sc, [x + x * .25 * h, y + y * .25 * h, z], [0, 0, 1], r * .35, r, r * .45, 0, 8, glow ? "#0f4a33" : "#5a2a12", E(null, { topCol: glow ? "#147a52" : "#7a3a18" }));
+r98Ball(sc, x + x * .25 * h, y + y * .25 * h, z + r * .35, r * .45, glow ? "#147a52" : "#7a3a18", E(), 8);
+});
+}
+else if (t === "sporepod") {
+[[0, 0, .7, .17], [.2, .06, .45, .11]].forEach(([x, y, h, r]) => {
+r98Prism(sc, [x, y, 0], [0, 0, 1], h * .3, r * .3, r, 0, 7, "#3a1450", E());
+r98Prism(sc, [x, y, h * .3], [0, 0, 1], h * .4, r, r * .85, 0, 7, "#4a1a62", E());
+r98Prism(sc, [x, y, h * .7], [0, 0, 1], h * .3, r * .85, .01, 0, 7, "#5a2272", E());
+});
+}
+else if (t === "coral") {
+const br = (B, D, len, r, dep) => {
+r98Prism(sc, B, D, len, r, r * .75, 0, 5, "#5a1a3e", E());
+const e = [B[0] + D[0] * len, B[1] + D[1] * len, B[2] + D[2] * len];
+if (dep >= 3) {
+r98Ball(sc, e[0], e[1], e[2], r * 1.2, "#ff7ac8", E("#ffd0ec"), 5);
+return;
+}
+const a = rnd(dep + 5) * 6;
+br(e, r98Norm([D[0] + .55 * Math.cos(a), D[1] + .55 * Math.sin(a), D[2]]), len * .72, r * .75, dep + 1);
+br(e, r98Norm([D[0] - .55 * Math.cos(a), D[1] - .55 * Math.sin(a), D[2]]), len * .72, r * .75, dep + 1);
+};
+br([0, 0, 0], [0, 0, 1], .28, .05, 0);
+}
+else if (t === "kelp") {
+for (let s = 0; s < 3; s++) {
+let P = [(s - 1) * .1, (s % 2) * .06, 0];
+for (let i = 0; i < 6; i++) {
+const D = r98Norm([Math.sin(i * .9 + s * 2 + v) * .35, Math.cos(i * .7 + s) * .15, 1]);
+r98Prism(sc, P, D, .13, .022, .02, 0, 4, "#0f4a3c", E("#1f8a6c"));
+P = [P[0] + D[0] * .13, P[1] + D[1] * .13, P[2] + D[2] * .13];
+r98Leaf(sc, P, [i % 2 ? 1 : -1, (i % 3 - 1) * .4, .7], .2, .06, "#14624e", E());
+}
+}
+}
+else if (t === "cloudpuff") {
+[[-.15, 0, .5, .15], [.08, .03, .56, .19], [.28, -.02, .48, .11], [.02, -.1, .44, .12]].forEach(([x, y, z, r]) => r98Ball(sc, x, y, z, r, "#bfe6f2", E(), 7));
+r98Prism(sc, [0, 0, 0], [0, 0, 1], .34, .012, .008, 0, 4, "#7fbcd0", E("rgba(210,255,251,.6)"));
+}
+else if (t === "grass") {
+const col = r98GrassCol(pid);
+const dark = pid === "mars" ? "#5a2a14" : pid === "titan" ? "#5a4614" : pid === "kepler" ? "#4a2460" : pid === "aurora" ? "#5a1e5e" : "#145a24";
+for (let k = 0; k < 9; k++) {
+const a = k / 9 * Math.PI * 2 + rnd(k);
+const r = .04 + .07 * rnd(k + 20);
+r98Leaf(sc, [Math.cos(a) * r, Math.sin(a) * r, 0], [Math.cos(a) * .35, Math.sin(a) * .35, 1], .22 + .12 * rnd(k + 40), .022, dark, E(col));
+}
+}
+else if (t === "monolith") {
+sc.box(-.12, .12, -.06, .06, 0, .8, "#140f2e", null, E(null, { cols: { top: "#221a48" } }));
+sc.box(-.16, .16, -.09, .09, 0, .06, "#1c1640", null, E());
+sc.sprite(0, .065, .5, (c, U) => {
+c.fillStyle = "rgba(214,192,255,.85)";
+c.shadowColor = "#d6c0ff";
+c.shadowBlur = U * .08;
+c.fillRect(-U * .04, -U * .04, U * .08, U * .08);
+c.fillRect(-U * .015, -U * .16, U * .03, U * .07);
+}, { bias: .002 });
+}
+else if (t === "bush") {
+[[-.15, .02, .2, .19], [.15, -.02, .2, .19], [0, .08, .3, .21], [0, -.1, .18, .17]].forEach(([x, y, z, r], i) => r98Ball(sc, x, y, z, r, ["#10402a", "#0e3a26", "#14502f", "#0d3624"][i], E(), 7));
+if (d.ripe)
+[[-.2, .12, .26], [.06, .14, .44], [.2, .12, .24], [-.05, .18, .18], [.22, -.05, .36], [-.14, -.06, .38]].forEach(([x, y, z]) => sc.sprite(x, y, z, (c, U) => {
+c.fillStyle = "#9fb4ff";
+c.shadowColor = "#9fb4ff";
+c.shadowBlur = U * .1;
+c.beginPath();
+c.arc(0, 0, U * .045, 0, Math.PI * 2);
+c.fill();
+c.fillStyle = "rgba(255,255,255,.7)";
+c.beginPath();
+c.arc(-U * .014, -U * .014, U * .014, 0, Math.PI * 2);
+c.fill();
+}, { bias: .004 }));
+}
+else
+return false;
+return true;
+}
+const R98_PITCH = .44;
+var r98Sprites = new Map();
+var r98Budget = { at: 0, n: 0 };
+const R98_GROW = 1.2;
+function r98Has(type) {
+return ["tree", "pine", "flower", "emberflower", "rock", "spire", "cactus", "icecrystal", "crystal", "icicle", "mushroom", "glowshroom", "sporepod", "coral", "kelp", "cloudpuff", "grass", "monolith", "bush"].includes(type);
+}
+function r98Sprite(d, size, planetId) {
+const px = Math.round(14 * Math.pow(1.3, Math.max(0, Math.ceil(Math.log(Math.max(14, size) / 14) / Math.log(1.3)))));
+const dpr = Math.min(2, window.devicePixelRatio || 1);
+const v = Math.floor(d.seed || 0) % 4;
+let ripe = false;
+if (d.type === "bush") {
+try {
+ripe = !!exploreBushRipe(planetId, d);
+}
+catch (error) { }
+}
+const key = planetId + "|" + d.type + "|" + px + "|" + d.flip + "|" + v + (ripe ? "|r" : "");
+let sp = r98Sprites.get(key);
+if (sp)
+return sp;
+const now = performance.now();
+if (now - r98Budget.at > 12) {
+r98Budget.at = now;
+r98Budget.n = 0;
+}
+if (++r98Budget.n > 10)
+return null;
+const w = Math.ceil(px * 2.2), h = Math.ceil(px * 2.1);
+const ax = w / 2, ay = h * .8;
+const tmp = document.createElement("canvas");
+tmp.width = Math.ceil(w * dpr);
+tmp.height = Math.ceil(h * dpr);
+const tc = tmp.getContext("2d");
+const dd = Object.assign({}, d, { ripe });
+const yaw = (v * 1.57 + (d.flip < 0 ? .8 : 0)) % (Math.PI * 2);
+try {
+r63RenderRaw(tc, ax * dpr, ay * dpr, 0, 0, px * dpr * R98_GROW, yaw, R98_PITCH, (sc) => {
+const sh = [];
+for (let i = 0; i < 12; i++)
+sh.push([Math.cos(i / 12 * Math.PI * 2) * .3, Math.sin(i / 12 * Math.PI * 2) * .2]);
+sc.ground(sh, "rgba(0,0,0,.2)", { stroke: false });
+r98Model(sc, dd, planetId, px * R98_GROW);
+}, {});
+}
+catch (error) { }
+const cv = document.createElement("canvas");
+cv.width = tmp.width;
+cv.height = tmp.height;
+const c = cv.getContext("2d");
+c.save();
+c.shadowColor = r98Neon(d, planetId);
+c.shadowBlur = Math.max(4, px * .16) * dpr;
+c.globalAlpha = .75;
+c.drawImage(tmp, 0, 0);
+c.restore();
+c.drawImage(tmp, 0, 0);
+sp = { cv, w, h, ax, ay, px };
+r98Sprites.set(key, sp);
+if (r98Sprites.size > 520)
+r98Sprites.delete(r98Sprites.keys().next().value);
+return sp;
+}
+function r53Sprite(d, size, planetId) {
+if (r98Has(d.type)) {
+const sp = r98Sprite(d, size, planetId);
+if (sp)
+return sp;
+}
+return r53Sprite__r98(d, size, planetId);
+}
+function exploreDrawDecor(c, d, size, colour, time, planetId) {
+if (!r98Has(d.type))
+return exploreDrawDecor__r98(c, d, size, colour, time, planetId);
+const sp = r98Sprite(d, size, planetId);
+if (!sp)
+return exploreDrawDecor__r98(c, d, size, colour, time, planetId);
+const k = size / sp.px;
+const t = time || performance.now() / 1000;
+const bends = d.type === "tree" || d.type === "pine" || d.type === "flower" || d.type === "emberflower" || d.type === "kelp" || d.type === "grass" || d.type === "coral";
+c.save();
+if (bends)
+c.rotate(Math.sin(t * 1.2 + (d.seed || 0)) * .035);
+if (d.type === "cloudpuff")
+c.translate(0, Math.sin(t + (d.seed || 0)) * size * .04);
+c.drawImage(sp.cv, -sp.ax * k, -sp.ay * k, sp.w * k, sp.h * k);
+if (d.type === "glowshroom" || d.type === "sporepod") {
+const pulse = .5 + .5 * Math.sin(t * 2 + (d.seed || 0));
+const col = d.type === "glowshroom" ? "125,255,176" : "255,139,240";
+const g = c.createRadialGradient(0, -size * .45, 1, 0, -size * .45, size * .5);
+g.addColorStop(0, "rgba(" + col + "," + (.18 + .18 * pulse) + ")");
+g.addColorStop(1, "rgba(" + col + ",0)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(0, -size * .45, size * .5, 0, Math.PI * 2);
+c.fill();
+if (d.type === "sporepod") {
+c.fillStyle = "#ffd6f6";
+for (let i = 0; i < 3; i++) {
+const q = (t * .4 + i / 3 + (d.seed || 0)) % 1;
+c.globalAlpha = 1 - q;
+c.beginPath();
+c.arc(Math.sin(i * 2 + t) * size * .12, -size * .7 - q * size * .5, size * .025, 0, Math.PI * 2);
+c.fill();
+}
+}
+}
+c.restore();
+}
+function r53Scenery(planetId) {
+if (r53SceneryCache[planetId])
+return r53SceneryCache[planetId];
+const list = [];
+r53SceneryCache[planetId] = list;
+if (typeof r39IsStn === "function" && r39IsStn(planetId))
+return list;
+const rng = exploreRng("r98scenery|" + planetId);
+const kinds = (EXPLORE_DECOR[planetId] || EXPLORE_DECOR.earth).filter(k => k !== "bush");
+const forest = R53_FOREST[planetId] || kinds;
+const reserved = r53Reserved();
+const groundLike = t => t === TERRAIN.GROUND || t === TERRAIN.ICE || t === TERRAIN.CRYSTAL || t === TERRAIN.GLOW || t === TERRAIN.CLOUD;
+const terrainAt = (lat, lon) => {
+try {
+return globeTerrainAt(planetId, lat, lon);
+}
+catch (error) {
+return TERRAIN.GROUND;
+}
+};
+const cell = .03, grid = new Map();
+const gk = (a, b) => a + "," + b;
+const vec = (lat, lon) => {
+const cl = Math.cos(lat);
+return [cl * Math.sin(lon), Math.sin(lat), cl * Math.cos(lon)];
+};
+const free = (v, gap) => {
+const gx = Math.floor(v[0] / cell), gy = Math.floor(v[1] / cell), gz = Math.floor(v[2] / cell);
+for (let i = -1; i <= 1; i++)
+for (let j = -1; j <= 1; j++)
+for (let k = -1; k <= 1; k++) {
+const L = grid.get(gk(gx + i, gy + j) + "," + (gz + k));
+if (L && L.some(o => Math.hypot(o[0] - v[0], o[1] - v[1], o[2] - v[2]) < Math.max(gap, o[3])))
+return false;
+}
+return true;
+};
+const mark = (v, gap) => {
+const k = gk(Math.floor(v[0] / cell), Math.floor(v[1] / cell)) + "," + Math.floor(v[2] / cell);
+if (!grid.has(k))
+grid.set(k, []);
+grid.get(k).push([v[0], v[1], v[2], gap]);
+};
+const add = (lat, lon, inForest) => {
+const t = terrainAt(lat, lon);
+const wet = t === TERRAIN.WATER;
+if (!groundLike(t) && !(wet && planetId === "neptune"))
+return;
+let type = inForest ? forest[Math.floor(rng() * forest.length)] : kinds[Math.floor(rng() * kinds.length)];
+if (wet)
+type = rng() < .5 ? "kelp" : "coral";
+const scale = inForest ? .85 + rng() * .4 : .65 + rng() * .4;
+const gap = (type === "grass" || type === "flower" ? .009 : .016) * scale / R53C;
+const v = vec(lat, lon);
+if (!free(v, gap))
+return;
+mark(v, gap);
+list.push({
+id: "r53s" + list.length,
+type,
+lat,
+lon,
+vx: v[0],
+vy: v[1],
+vz: v[2],
+scale,
+flip: rng() < .5 ? -1 : 1,
+seed: Math.floor(rng() * 4) * 25 + 3
+});
+};
+try {
+trapSpots(planetId).forEach(t => mark(vec(t.lat, t.lon), .05 / R53C));
+const L = exploreLayout(planetId);
+(L.ruins || []).forEach(r => mark(vec(r.lat, r.lon), .07 / R53C));
+if (L.special)
+mark(vec(L.special.lat, L.special.lon), .07 / R53C);
+(L.decor || []).forEach(d => mark(vec(d.lat, d.lon), .02 / R53C));
+}
+catch (error) { }
+const HOME = { e: 1.5, s: -.65, n: 1.65 };
+const blobs = [];
+const nb = 6 + Math.floor(rng() * 3);
+for (let i = 0; i < nb; i++) {
+const side = i % 2 ? 1 : -1;
+const far = rng() < .4;
+blobs.push({
+e: far ? (rng() * 2.2 - 1.1) : side * (.5 + rng() * .9),
+n: far ? (.75 + rng() * .85) : (-.55 + rng() * 1.2),
+r: .12 + rng() * .14
+});
+}
+const forestAt = (e, n) => {
+let f = 0;
+blobs.forEach(b => {
+const q = Math.hypot(e - b.e, (n - b.n) * 1.2) / b.r;
+f = Math.max(f, 1 - q * q);
+});
+return f;
+};
+const near = (e, n) => reserved.some(r => Math.hypot(e - r[0], n - r[1]) < r[2] + .03);
+const step = .072;
+for (let n = HOME.s; n < HOME.n; n += step) {
+for (let e = -HOME.e; e < HOME.e; e += step) {
+const je = e + (rng() - .5) * step * .9, jn = n + (rng() - .5) * step * .9;
+const f = forestAt(je, jn);
+const roll = rng();
+const inForest = f > 0 && roll < .3 + f * .55;
+if (!inForest && roll > (Math.abs(je) > .36 || jn > .42 ? .12 : .06))
+continue;
+if (near(je, jn))
+continue;
+const ll = r53LL(je, jn);
+add(ll.lat, ll.lon, inForest);
+}
+}
+const inHome = (lat, lon) => {
+const en = r53EN(lat, lon);
+const e = en.e / R53C, n = en.n / R53C;
+return Math.abs(e) < HOME.e + .05 && n > HOME.s - .05 && n < HOME.n + .05;
+};
+const woods = Math.round(55 / R53C);
+for (let i = 0; i < woods; i++) {
+const lat = Math.asin(rng() * 1.92 - .96), lon = rng() * Math.PI * 2 - Math.PI;
+if (inHome(lat, lon) || !groundLike(terrainAt(lat, lon)))
+continue;
+const r = (.1 + rng() * .2) * R53C, count = Math.round(4 + rng() * 10);
+for (let j = 0; j < count; j++) {
+const a = rng() * Math.PI * 2, q = Math.sqrt(rng()) * r;
+const la = lat + Math.cos(a) * q, lo = lon + Math.sin(a) * q / Math.max(.2, Math.cos(lat));
+if (!inHome(la, lo))
+add(la, lo, true);
+}
+}
+const loose = Math.round(170 / R53C);
+for (let i = 0; i < loose; i++) {
+const lat = Math.asin(rng() * 1.94 - .97), lon = rng() * Math.PI * 2 - Math.PI;
+if (!inHome(lat, lon))
+add(lat, lon, false);
+}
+return list;
+}
+var r98P = null;
+function trapSurfaceEntries__r40(queue, p) {
+if (roomState)
+return;
+const planetId = selectedStartPlanet;
+r98P = p;
+trapSpots(planetId).forEach((spot, i) => {
+const pr = projectSphere(spot.lat, spot.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
+if (!pr.visible)
+return;
+const st = trapState(planetId, i);
+const s = Math.max(r53K * 46, p.width * .13) * r53Persp(pr);
+queue.push({
+z: p.groundDepthAt(pr.x, pr.y),
+alpha: 1,
+anchor: pr,
+draw: () => trapDraw(p.c, pr.x, pr.y, s, st, planetId, i, spot)
+});
+});
+}
+function r98Jaws(sc, s, o) {
+const { stage, lily, k, breathe, t } = o;
+const body = lily ? "#46103a" : "#0c3a22", rim = lily ? "#ff9de6" : "#5cff9a", leaf = lily ? "#5a1a48" : "#145a32";
+const E = (col, x) => Object.assign({ stroke: col || rim, lw: Math.max(.01, 1.3 / s) }, x || {});
+for (let i = 0; i < 6; i++) {
+const a = i / 6 * Math.PI * 2 + .3;
+r98Leaf(sc, [0, 0, .02], [Math.cos(a), Math.sin(a), .25], .42, .1, leaf, E());
+}
+if (stage === "hungry") {
+r98Prism(sc, [0, 0, 0], [0, 0, 1], .36, .045, .06, 0, 7, leaf, E());
+const open = .8 + .18 * Math.sin(t * 1.6);
+const z0 = .42;
+[-1, 1].forEach(side => {
+const n = 7;
+const tilt = side * open;
+const R = (x, y, z) => [x, y * Math.cos(tilt) - z * Math.sin(tilt), z0 + y * Math.sin(tilt) + z * Math.cos(tilt)];
+for (let i = 0; i < n; i++) {
+const a0 = Math.PI * i / n, a1 = Math.PI * (i + 1) / n;
+const P = (a, r, d) => R(Math.cos(a) * r, side * Math.sin(a) * r * .75, d);
+const q = [P(a0, .32 * breathe, 0), P(a1, .32 * breathe, 0), P(a1, .16, -.1), P(a0, .16, -.1)];
+const am = (a0 + a1) / 2;
+const nm = r98Norm([Math.cos(am), side * Math.sin(am), -.5]);
+sc.poly(q, nm, body, E());
+sc.poly([q[3], q[2], q[1], q[0]], [-nm[0], -nm[1], -nm[2]], "#7a1830", E(rim));
+}
+for (let i = 1; i < n; i++) {
+const a = Math.PI * i / n;
+const b = R(Math.cos(a) * .32 * breathe, side * Math.sin(a) * .32 * breathe * .75, 0);
+sc.sprite(b[0], b[1], b[2], (c, U) => {
+c.fillStyle = "#f6fff0";
+c.beginPath();
+c.moveTo(-U * .018, 0);
+c.lineTo(0, -U * .06 * side * -1);
+c.lineTo(U * .018, 0);
+c.closePath();
+c.fill();
+}, { bias: .003 });
+}
+});
+sc.sprite(0, 0, z0 - .05, (c, U, tt) => {
+const drip = (tt * .4) % 1;
+c.globalAlpha = 1 - drip;
+c.fillStyle = rim;
+c.beginPath();
+c.arc(0, drip * U * .2, U * .03, 0, Math.PI * 2);
+c.fill();
+}, { bias: .003 });
+}
+else {
+const h = .3 + .75 * k;
+r98Prism(sc, [0, 0, 0], [.06 * Math.sin(t), 0, 1], h, .035, .03, 0, 6, lily ? "#8a2a6a" : "#1d6a34", E(lily ? "#ff9de6" : "#7dff8c"));
+for (let i = 0; i < 5; i++) {
+const a = i / 5 * Math.PI * 2;
+r98Leaf(sc, [0, 0, .12], [Math.cos(a) * .5, Math.sin(a) * .5, 1], .32, .09, body, E());
+}
+if (stage !== "ripe")
+r98Ball(sc, .06 * Math.sin(t) * h, 0, h, .06 + .05 * k, lily ? "#ff9de6" : "#b6ffcb", E("#ffffff"), 7);
+}
+}
+function trapDraw(c, x, y, s, st, planetId, idx, spot) {
+let fruit = null;
+const now = performance.now();
+const t = now / 1000;
+const stage = trapStage(st);
+const lily = !!st.lily || !!st.revive;
+const k = stage === "growing" ? Math.min(1, (Date.now() - st.startAt) / st.ms) : stage === "ripe" ? 1 : 0;
+const rim = lily ? "#ff9de6" : "#5cff9a";
+spot = spot || trapSpots(planetId)[idx];
+const p = r98P;
+c.save();
+try {
+r20Around(c, x, y, "radial", 1);
+c.translate(x, y);
+if (p)
+r63View = { vLat: p.viewLat, vLon: p.viewLon, cx: p.cx, cy: p.cy, R: p.R };
+c.save();
+c.shadowColor = rim;
+c.shadowBlur = Math.max(6, s * .12);
+r63Render(c, x, y, s, "trap:" + planetId + ":" + idx, "keep", (sc, o) => r98Jaws(sc, s, { stage, lily, k, breathe: 1 + .035 * Math.sin(t * 1.6), t: o.t }), { lat: spot.lat, lon: spot.lon });
+c.restore();
+const stemH = s * (.3 + .75 * k);
+if (stage === "ripe") {
+const bob = Math.sin(t * 2.4) * 3;
+const fy = -stemH - s * .05 + bob;
+const g = c.createRadialGradient(0, fy, 2, 0, fy, s * .45);
+g.addColorStop(0, "rgba(255,255,220,.75)");
+g.addColorStop(1, "rgba(255,255,220,0)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(0, fy, s * .45, 0, Math.PI * 2);
+c.fill();
+if (st.revive) {
+try {
+drawSpacePet(c, planetId, 0, fy, s * .42, 60, t * 3, st.revive.species, false, "builder", 1);
+}
+catch (error) { }
+drawLily(c, s * .1, fy - s * .3, s * .16);
+}
+else if (st.reward)
+drawWorldItem(c, st.reward, 0, fy, s * .42, { glow: 1 });
+for (let i = 0; i < 6; i++) {
+const a = t * 1.5 + i;
+c.fillStyle = "rgba(255,255,255," + (.5 + .5 * Math.sin(a * 3)) + ")";
+c.beginPath();
+c.arc(Math.cos(a) * s * .32, fy + Math.sin(a) * s * .32, 1.6, 0, Math.PI * 2);
+c.fill();
+}
+let ux = 0, uy = -1;
+if (p) {
+const L = Math.hypot(x - p.cx, y - p.cy) || 1;
+ux = (x - p.cx) / L;
+uy = (y - p.cy) / L;
+}
+fruit = { x: x - ux * fy, y: y - uy * fy, r: s * .32 };
+}
+else if (stage !== "hungry") {
+c.strokeStyle = rim;
+c.lineWidth = 3;
+c.beginPath();
+c.arc(0, -stemH, s * .24, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
+c.stroke();
+}
+if (stage === "hungry" && lily)
+drawLily(c, 0, -s * .95, s * .3);
+}
+catch (error) { }
+c.restore();
+const hit = { x, y: y - s * .6, r: s * .55 };
+if (fruit && (!Number.isFinite(fruit.x) || !Number.isFinite(fruit.y)))
+fruit = { x, y: y - s * .3 - s * (.3 + .75 * k), r: s * .32 };
+world.hits.push({ x: hit.x, y: hit.y, r: hit.r, z: 6, passThrough: roamingActive, onTap: () => trapBubble(planetId, hit, stage, st, idx) });
+if (fruit)
+world.hits.push({ x: fruit.x, y: fruit.y, r: fruit.r, z: 8, onTap: () => {
+bossSfx("steal", fruit.x);
+worldRunAction({ "data-action": "trap-collect", "data-option": String(idx) });
+} });
+world.drops.push({
+x: hit.x, y: hit.y, r: hit.r * 1.2,
+kind: "trap",
+accept: d => !!d && stage === "hungry" && (d.k === "corpse" || (planetId === "kepler" && d.k === "mat" && d.r === "chrono-crystal" && !st.lily)),
+drop: (d, src) => {
+bossSfx("snarl", x);
+worldRunAction({ "data-action": "trap-feed", "data-target": JSON.stringify(src || {}), "data-item": JSON.stringify(d), "data-option": String(idx) });
+}
+});
+}
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
@@ -84825,7 +85495,7 @@ exploreToggleBeacon(planetId, target.getAttribute("data-target"));
 function exploreColourFor(planetId) {
 return getPlanetLook(planetId).atmosphere || "#7fd6ff";
 }
-function exploreDrawDecor(c, d, size, colour, time, planetId) {
+function exploreDrawDecor__r98(c, d, size, colour, time, planetId) {
 const glow = (col, w) => {
 c.strokeStyle = col;
 c.lineWidth = w;
