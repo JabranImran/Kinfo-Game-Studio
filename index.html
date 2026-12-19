@@ -41004,7 +41004,7 @@ worldHideBubble();
 sound("arrival");
 showShipToast("Satellite tower built — drop a satellite on it to arm it");
 }
-function r44DrawTowerShape(c, x, y, size, sat, t) {
+function r44DrawTowerShape__r99(c, x, y, size, sat, t) {
 c.save();
 c.strokeStyle = "#c9d6ff";
 c.lineWidth = Math.max(1.5, size * .06);
@@ -43420,7 +43420,7 @@ if (r53Sprites.size > 420)
 r53Sprites.delete(r53Sprites.keys().next().value);
 return sp;
 }
-function r53DrawScenery(composeQueue, p) {
+function r53DrawScenery__r99old(composeQueue, p) {
 if (roomState)
 return;
 const planetId = selectedStartPlanet;
@@ -44292,13 +44292,7 @@ const q = proj(ll.lat, ll.lon);
 if (!q.visible)
 return;
 const size = base * pl.scale * r19SurfScale * r53Persp(q);
-queue.push({ z: p.groundDepthAt(q.x, q.y), alpha: 1, r20Fade: 1, draw: () => {
-const sp = r53Sprite(pl, size, planetId);
-const k = size / sp.px;
-c.translate(q.x, q.y);
-r20Orient(c, q.x, q.y, "radial");
-c.drawImage(sp.cv, -sp.ax * k, -sp.ay * k, sp.w * k, sp.h * k);
-} });
+queue.push({ z: p.groundDepthAt(q.x, q.y), alpha: 1, r20Fade: 1, draw: () => r99Stamp(c, pl, q.x, q.y, ll.lat, ll.lon, size, planetId, "bed:" + pl.a.toFixed(3) + ":" + pl.r.toFixed(3), p) });
 }));
 if (front.visible) {
 const h = Math.max(r53K * 9, p.width * .042) * r19SurfScale;
@@ -73992,12 +73986,20 @@ sc.poly([P, T[j], T[i]], r98Norm([nm[0] + F.d[0] * k, nm[1] + F.d[1] * k, nm[2] 
 if (!(tip > 0) && r1 > 1e-3)
 sc.poly(T.slice().reverse(), F.d, (o && o.topCol) || col, o);
 }
+function r98Soft(col, a) {
+if (typeof col !== "string" || col[0] !== "#")
+return col;
+const h = col.length === 4 ? col.slice(1).split("").map(x => x + x).join("") : col.slice(1, 7);
+return "rgba(" + parseInt(h.slice(0, 2), 16) + "," + parseInt(h.slice(2, 4), 16) + "," + parseInt(h.slice(4, 6), 16) + "," + a + ")";
+}
 function r98Ball(sc, x, y, z, r, col, o, n) {
 n = n || 7;
+if (o && o.stroke)
+o = Object.assign({}, o, { stroke: r98Soft(o.stroke, .2) });
 sc.dome(x, y, r, z, n, 2, col, o);
 const st = Math.PI * 2 / n;
-for (let b = 0; b < 2; b++) {
-const e0 = -b / 2 * Math.PI / 2, e1 = -(b + 1) / 2 * Math.PI / 2, em = (e0 + e1) / 2;
+for (let b = 0; b < 1; b++) {
+const e0 = 0, e1 = -Math.PI / 2 * .75, em = (e0 + e1) / 2;
 for (let i = 0; i < n; i++) {
 const a0 = i * st, a1 = (i + 1) * st, am = (a0 + a1) / 2;
 const p = (a, e) => [x + Math.sin(a) * Math.cos(e) * r, y + Math.cos(a) * Math.cos(e) * r, z + Math.sin(e) * r];
@@ -74278,7 +74280,7 @@ return sp;
 }
 return r53Sprite__r98(d, size, planetId);
 }
-function exploreDrawDecor(c, d, size, colour, time, planetId) {
+function exploreDrawDecor__r99(c, d, size, colour, time, planetId) {
 if (!r98Has(d.type))
 return exploreDrawDecor__r98(c, d, size, colour, time, planetId);
 const sp = r98Sprite(d, size, planetId);
@@ -74622,6 +74624,217 @@ bossSfx("snarl", x);
 worldRunAction({ "data-action": "trap-feed", "data-target": JSON.stringify(src || {}), "data-item": JSON.stringify(d), "data-option": String(idx) });
 }
 });
+}
+const R99_K = 1.1;
+const R99_LOD = 16;
+var r99P = null;
+var r99GeoCache = new Map();
+function r99Geo(d, pid) {
+const v = Math.floor(d.seed || 0) % 4;
+let ripe = false;
+if (d.type === "bush") {
+try {
+ripe = !!exploreBushRipe(pid, d);
+}
+catch (error) { }
+}
+const key = pid + "|" + d.type + "|" + v + (ripe ? "|r" : "");
+let F = r99GeoCache.get(key);
+if (F)
+return F;
+const sc = r63Scene();
+const sh = [];
+for (let i = 0; i < 12; i++)
+sh.push([Math.cos(i / 12 * Math.PI * 2) * .3, Math.sin(i / 12 * Math.PI * 2) * .22]);
+sc.ground(sh, "rgba(0,0,0,.22)", { stroke: false });
+try {
+r98Model(sc, Object.assign({}, d, { ripe }), pid, 46);
+}
+catch (error) { }
+F = sc.F;
+r99GeoCache.set(key, F);
+return F;
+}
+function r99Yaw(d) {
+const s = (d.seed || 0) * 1.7 + (d.lat || 0) * 31 + (d.lon || 0) * 17;
+return (s % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+}
+function r99SetView(p) {
+if (p)
+r63View = { vLat: p.viewLat, vLon: p.viewLon, cx: p.cx, cy: p.cy, R: p.R };
+}
+function r99Stamp(c, d, x, y, lat, lon, size, pid, key, p) {
+if (size < R99_LOD || !r98Has(d.type)) {
+const sp = r53Sprite(d, size, pid);
+const k = size / sp.px;
+c.save();
+c.translate(x, y);
+r20Orient(c, x, y, "radial");
+c.drawImage(sp.cv, -sp.ax * k, -sp.ay * k, sp.w * k, sp.h * k);
+c.restore();
+return;
+}
+const F = r99Geo(d, pid);
+c.save();
+try {
+r20Around(c, x, y, "radial", 1);
+c.translate(x, y);
+r99SetView(p || r99P);
+r63Faces[key] = r99Yaw(d);
+r63Render__r72(c, x, y, size * R99_K, key, "keep", (sc) => {
+for (const f of F)
+sc.F.push(f);
+}, { lat, lon });
+}
+catch (error) { }
+finally {
+delete r63Faces[key];
+c.restore();
+}
+}
+function r53DrawScenery(composeQueue, p) {
+if (roomState)
+return;
+r99P = p;
+const planetId = selectedStartPlanet;
+const list = r53Scenery(planetId);
+if (!list.length)
+return;
+const base = Math.max(40 * r53K, p.width * .21) * .56;
+const W = p.W || p.width * 3, H = world.scene && world.scene.H || 2000;
+const T0 = R53V.T0 || HOME_VIEW_TILT, Tp = R53V.Tp || T0;
+const fl = p.viewLat + T0, fo = p.viewLon;
+const fx = Math.cos(fl) * Math.sin(fo), fy = Math.sin(fl), fz = Math.cos(fl) * Math.cos(fo);
+const reach = Math.cos(Math.min(Math.PI, Math.PI / 2 - Tp + .22 + (W / Math.max(1, p.R))));
+for (const d of list) {
+if (d.vx * fx + d.vy * fy + d.vz * fz < reach)
+continue;
+const proj = projectSphere(d.lat, d.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
+if (!proj.visible)
+continue;
+const persp = r53Persp(proj);
+const size = base * d.scale * persp * r19SurfScale;
+if (proj.x < -size * 1.2 || proj.x > W + size * 1.2 || proj.y < -size * 2 || proj.y > H + size)
+continue;
+const fadeIn = Math.min(1, (proj.z - .04) * 9);
+composeQueue.push({
+z: p.groundDepthAt(proj.x, proj.y),
+alpha: fadeIn,
+r20Fade: 1,
+draw: () => r99Stamp(p.c, d, proj.x, proj.y, d.lat, d.lon, size, planetId, "sc:" + d.id, p)
+});
+}
+}
+function exploreDrawDecor(c, d, size, colour, time, planetId) {
+if (!r98Has(d.type) || !Array.isArray(r63At))
+return exploreDrawDecor__r99(c, d, size, colour, time, planetId);
+const T = c.getTransform();
+const k = Math.sqrt(Math.abs(T.a * T.d - T.b * T.c)) / Math.min(2, window.devicePixelRatio || 1);
+if (size * k < R99_LOD)
+return exploreDrawDecor__r99(c, d, size, colour, time, planetId);
+const F = r99Geo(d, planetId);
+const key = "xd:" + (d.id || d.seed);
+try {
+r63Faces[key] = r99Yaw(d);
+r63Render__r72(c, r63At[0], r63At[1], size * R99_K, key, "keep", (sc) => {
+for (const f of F)
+sc.F.push(f);
+}, { lat: r63At[2], lon: r63At[3] });
+}
+catch (error) { }
+finally {
+delete r63Faces[key];
+}
+if (d.type === "glowshroom" || d.type === "sporepod") {
+const t = time || performance.now() / 1000;
+const pulse = .5 + .5 * Math.sin(t * 2 + (d.seed || 0));
+const col = d.type === "glowshroom" ? "125,255,176" : "255,139,240";
+c.save();
+const g = c.createRadialGradient(0, -size * .45, 1, 0, -size * .45, size * .5);
+g.addColorStop(0, "rgba(" + col + "," + (.16 + .16 * pulse) + ")");
+g.addColorStop(1, "rgba(" + col + ",0)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(0, -size * .45, size * .5, 0, Math.PI * 2);
+c.fill();
+c.restore();
+}
+}
+function r99TowerModel(sc, sat, t) {
+const E = (col) => ({ stroke: col || "#c9d6ff", lw: .018 });
+const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+const foot = .2, head = .055, H = .82;
+legs.forEach(([a, b]) => {
+const B = [a * foot, b * foot, 0], T = [a * head, b * head, H];
+r98Prism(sc, B, [T[0] - B[0], T[1] - B[1], T[2] - B[2]], Math.hypot(T[0] - B[0], T[1] - B[1], T[2] - B[2]), .018, .014, 0, 4, "#5a6688", E());
+});
+[.22, .44, .64].forEach(z => {
+const w = foot + (head - foot) * z / H;
+for (let i = 0; i < 4; i++) {
+const [a, b] = legs[i], [c2, d2] = legs[(i + 1) % 4];
+const P = [a * w, b * w, z], Q = [c2 * w, d2 * w, z];
+r98Prism(sc, P, [Q[0] - P[0], Q[1] - P[1], 0], Math.hypot(Q[0] - P[0], Q[1] - P[1]), .01, .01, 0, 4, "#7a88aa", E());
+}
+});
+sc.box(-.24, .24, -.24, .24, 0, .04, "#2a3248", null, E());
+sc.box(-.08, .08, -.08, .08, H, H + .05, "#3a4462", null, E());
+r98Prism(sc, [0, 0, H + .05], [.35, .2, 1], .12, .04, .2, 0, 10, "#dfe7ff", Object.assign(E("#ffffff"), { topCol: "#b8c6ec" }));
+r98Prism(sc, [.035, .02, H + .12], [.35, .2, 1], .14, .008, .006, 0, 4, "#c9d6ff", E());
+const on = Math.floor(t * 2) % 2;
+sc.sprite(.05, .03, H + .3, (c, U) => {
+c.fillStyle = on ? "#ff5d7a" : "#5a2030";
+if (on) {
+c.shadowColor = "#ff5d7a";
+c.shadowBlur = U * .12;
+}
+c.beginPath();
+c.arc(0, 0, U * .03, 0, Math.PI * 2);
+c.fill();
+}, { bias: .004 });
+}
+function r44DrawTowerShape(c, x, y, size, sat, t) {
+const p = r99P;
+const pid = selectedStartPlanet;
+let tw = null;
+if (p) {
+let best = 1e9;
+r44Towers(pid).forEach(o => {
+const q = projectSphere(o.lat, o.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
+const dd = Math.hypot(q.x - x, q.y - y);
+if (dd < best) {
+best = dd;
+tw = o;
+}
+});
+if (best > 4)
+tw = null;
+}
+if (!tw)
+return r44DrawTowerShape__r99(c, x, y, size, sat, t);
+const key = "tw:" + tw.id;
+c.save();
+try {
+r20Around(c, x, y, "radial", 1);
+c.translate(x, y);
+r99SetView(p);
+if (r63Faces[key] === undefined)
+r63Faces[key] = (tw.lat * 13 + tw.lon * 7) % (Math.PI * 2);
+const yaw = r63Faces[key];
+r63Render__r72(c, x, y, size * .95, key, "keep", (sc) => r99TowerModel(sc, sat, t), { lat: tw.lat, lon: tw.lon });
+r63Faces[key] = yaw;
+}
+catch (error) { }
+c.restore();
+if (sat) {
+let ux = 0, uy = -1;
+if (p) {
+const L = Math.hypot(x - p.cx, y - p.cy) || 1;
+ux = (x - p.cx) / L;
+uy = (y - p.cy) / L;
+}
+const h = size * 1.25 + Math.sin(t * 2) * size * .04;
+r44DrawSat(c, sat.type, x + ux * h, y + uy * h, size * .6);
+}
 }
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
