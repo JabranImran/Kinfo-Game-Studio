@@ -6863,7 +6863,7 @@ const fedMinutes = pet.wellFedUntil
 ? Math.max(0, Math.min(now, pet.wellFedUntil) - pet.lastEnergyCheck) / 60000
 : 0;
 const drain = Math.max(0, elapsedMinutes - fedMinutes) *
-PET_ENERGY_DRAIN_PER_MINUTE;
+PET_ENERGY_DRAIN_PER_MINUTE * r100Drain(pet);
 const before = pet.energy;
 pet.energy =
 Math.max(0, pet.energy - drain);
@@ -7827,7 +7827,7 @@ const isPetWorking = (pet.role || "builder") ===
 "builder" &&
 !!getBuildQueue(planetId)[0];
 try {
-drawSpacePet(ctx2d, planetId, canvas.width / 2, canvas.height / 2 + 10, canvas.width * .42, pet.energy, seed, pet.species, isPetWorking, "builder");
+drawSpacePet(ctx2d, ((pet && pet.homePlanetId) || planetId), canvas.width / 2, canvas.height / 2 + 10, canvas.width * .42, pet.energy, seed, pet.species, isPetWorking, "builder");
 if ((pet.role || "builder") === "pilot")
 r34Helmet(ctx2d, canvas.width / 2, canvas.height / 2 + 10, canvas.width * .42);
 }
@@ -8658,7 +8658,7 @@ return !!pet && pet.energy > 0 && (pet.role || "builder") === "builder";
 }
 function siteProgressMs(job) {
 const since = Math.max(0, Date.now() - (job.lastTick || Date.now()));
-return Math.min(siteNeedMs(job), (job.workMs || 0) + since * siteRateFor(job.lastN || 0));
+return Math.min(siteNeedMs(job), (job.workMs || 0) + since * siteRateFor(job.lastN || 0) * r100JobMul(job));
 }
 function siteFraction(job) {
 return Math.max(0, Math.min(1, siteProgressMs(job) / siteNeedMs(job)));
@@ -8678,7 +8678,7 @@ return true;
 function siteTimerView(build) {
 if (!build || !build.site)
 return build;
-const rate = siteRateFor(build.lastN || 0);
+const rate = siteRateFor(build.lastN || 0) * r100JobMul(build);
 if (!rate)
 return { idle: true, frac: siteFraction(build) };
 const progress = siteProgressMs(build);
@@ -9091,7 +9091,7 @@ addItemStock(planetId, id, -1);
 });
 const out = forgedItemId(recipe[0], recipe[1]);
 addItemStock(planetId, out, 1);
-pet.energy = Math.max(0, pet.energy - FORGE_ENERGY);
+pet.energy = Math.max(0, pet.energy - r100ForgeEnergy(pet));
 if (!planetSave.forgedKinds)
 planetSave.forgedKinds = {};
 const first = !planetSave.forgedKinds[out];
@@ -14607,7 +14607,7 @@ bossSurfText(me.x, me.y - 60, "NETTED", "#e78bff");
 return;
 }
 const full = { "incinerator-beam": 25, "ricochet-orb": 15, "solar-blade": 20, "singularity": 20 }[kind] || 0;
-const dmg = from && /void/i.test(from) ? Math.round(full * .5) : full;
+const dmg = Math.round((from && /void/i.test(from) ? full * .5 : full) * r100Tough(pet));
 if (!dmg)
 return;
 worldRunAction({ "data-action": "pet-combat", "data-pet": petId, "data-option": "hurt", "data-item": String(dmg) });
@@ -14794,7 +14794,7 @@ return ('<div class="boss-card raid">' +
 }
 return "";
 }
-function bossStarMapOverlay(c, p, px, py, pr, alpha, ownerKey, time) {
+function bossStarMapOverlay__r100(c, p, px, py, pr, alpha, ownerKey, time) {
 if (alpha <= 0)
 return;
 const owner = ownerKey || bossMyId();
@@ -15640,7 +15640,7 @@ c.filter = "grayscale(1) brightness(.8)";
 catch (error) { }
 c.translate(x, y - size * .15);
 c.rotate(Math.PI / 2 * .92);
-drawSpacePet(c, planetId || selectedStartPlanet, 0, 0, size, 0, 0, cp.species, false, "builder", 1);
+drawSpacePet(c, ((cp && cp.homePlanetId) || planetId || selectedStartPlanet), 0, 0, size, 0, 0, cp.species, false, "builder", 1);
 }
 catch (error) { }
 c.restore();
@@ -15905,7 +15905,7 @@ c.filter = k < 1 ? "grayscale(" + (1 - k) + ")" : "none";
 catch (error) { }
 c.translate(p.x, p.y - 26 * s);
 c.rotate(Math.PI / 2 * (1 - k) * .9);
-drawSpacePet(c, planetId, 0, 0, 34 * s, k * 100, t * 2 * k, st.pet.species, false, "builder", 1);
+drawSpacePet(c, ((st.pet && st.pet.homePlanetId) || planetId), 0, 0, 34 * s, k * 100, t * 2 * k, st.pet.species, false, "builder", 1);
 c.restore();
 }
 const petals = 7;
@@ -16765,7 +16765,7 @@ c.fill();
 fruit = { x: x, y: y - s * .3 - stemH + bob, r: s * .32 };
 if (st.revive) {
 try {
-drawSpacePet(c, planetId, 0, -stemH + bob, s * .42, 60, t * 3, st.revive.species, false, "builder", 1);
+drawSpacePet(c, ((st.revive && st.revive.homePlanetId) || planetId), 0, -stemH + bob, s * .42, 60, t * 3, st.revive.species, false, "builder", 1);
 }
 catch (error) { }
 drawLily(c, s * .1, -stemH + bob - s * .3, s * .16);
@@ -17155,7 +17155,7 @@ catch (error) { }
 }
 else if (p.kind === "pet") {
 try {
-drawSpacePet(c, currentPlanetId, 0, 0, p.size, 40, age * 6, p.species, false, "builder", 1);
+drawSpacePet(c, ((p && p.homePlanetId) || currentPlanetId), 0, 0, p.size, 40, age * 6, p.species, false, "builder", 1);
 }
 catch (error) { }
 }
@@ -20674,7 +20674,7 @@ return;
 const py = p.y - size * .5;
 try {
 r57Cur = pet;
-drawSpacePet(c, planetId, p.x, py, size, pet.energy, seed + time * 2, pet.species, false, pet.hat || null, facing);
+drawSpacePet(c, ((pet && pet.homePlanetId) || planetId), p.x, py, size, pet.energy, seed + time * 2, pet.species, false, pet.hat || null, facing);
 }
 catch (error) { }
 worldDrawCarried(c, pet, p.x, py, size, false);
@@ -21160,7 +21160,7 @@ coinMultiplier: v => "+" + Math.round(v * 100) + "% coins per level",
 materialDropBoost: () => "More material drops",
 chargeRateBoost: v => "+" + Math.round(v * 100) + "% charge speed per level"
 };
-function r27PetInfoHtml(planetId, species) {
+function r27PetInfoHtml__r100(planetId, species) {
 const name = species === "procedural" ? "Native" : (SPECIES_DISPLAY_NAMES[species] || species);
 const key = species === "procedural" ? "native:" + planetId : species;
 const recipe = FORGE_RECIPES[key] || null;
@@ -22400,7 +22400,7 @@ if (!job.site || job.nemesis)
 return;
 if (!job.needMs)
 job.needMs = (job.durationSeconds || 60) * 1000;
-const rate = siteRateFor(job.lastN || 0);
+const rate = siteRateFor(job.lastN || 0) * r100JobMul(job);
 const prog = siteProgressMs(job);
 if (rate > 0) {
 job.startedAt = Date.now() - prog / rate;
@@ -26369,7 +26369,7 @@ return;
 }
 return exitRoamingByButton__r32();
 }
-function roamingPaceNow() {
+function roamingPaceNow__r100() {
 const v = roamingPaceNow__r32();
 const run = r32Run;
 if (!run)
@@ -27836,7 +27836,7 @@ c.ellipse(p.x, p.y, 18 * s, 5 * s, 0, 0, Math.PI * 2);
 c.fill();
 if (ship.pendingPilot && roamingShipId !== ship.id) {
 try {
-withPetBack(true, () => drawSpacePet(c, planetId, p.x, p.y - 52 * s, 30 * s, ship.pendingPilot.energy, performance.now() / 900, ship.pendingPilot.species, false, "builder", 1));
+withPetBack(true, () => drawSpacePet(c, ((ship.pendingPilot && ship.pendingPilot.homePlanetId) || planetId), p.x, p.y - 52 * s, 30 * s, ship.pendingPilot.energy, performance.now() / 900, ship.pendingPilot.species, false, "builder", 1));
 r34Helmet(c, p.x, p.y - 52 * s, 30 * s);
 }
 catch (error) { }
@@ -28037,7 +28037,7 @@ let slot = cargo.length;
 (ship.cargoPets || []).forEach(cp => {
 const q = slotXY(slot++);
 try {
-drawSpacePet(c, planetId, q.x, q.y, size * .95, cp.energy, performance.now() / 800 + slot, cp.species, false, "builder", -1);
+drawSpacePet(c, ((cp && cp.homePlanetId) || planetId), q.x, q.y, size * .95, cp.energy, performance.now() / 800 + slot, cp.species, false, "builder", -1);
 }
 catch (error) { }
 world.hits.push({ x: q.x, y: q.y, r: size * .6, z: 8, onTap: () => worldShowBubble({
@@ -45617,10 +45617,10 @@ r57PetHop(pet.id, "hop");
 }
 }
 r57Cur = pet;
-drawSpacePet(c, selectedStartPlanet, px, py, size, pet.energy, anim, pet.species, working, "builder", face);
+drawSpacePet(c, ((pet && pet.homePlanetId) || selectedStartPlanet), px, py, size, pet.energy, anim, pet.species, working, "builder", face);
 }
 var r57Cur = null;
-function drawSpacePet(c, planetId, x, y, size) {
+function drawSpacePet__r100(c, planetId, x, y, size) {
 const pet = r57Cur;
 r57Cur = null;
 const R = pet && r57React[pet.id];
@@ -60516,7 +60516,7 @@ c.save();
 c.globalAlpha *= Math.min(1, kk * 3 + .15);
 try {
 r57Cur = pet;
-drawSpacePet(c, planetId, p.x, p.y - size * .5, size, pet.energy, seed + time * 6, pet.species, false, pet.hat || "builder", dir > 0 ? (tu < .5 ? -1 : 1) : (tu < .5 ? 1 : -1));
+drawSpacePet(c, ((pet && pet.homePlanetId) || planetId), p.x, p.y - size * .5, size, pet.energy, seed + time * 6, pet.species, false, pet.hat || "builder", dir > 0 ? (tu < .5 ? -1 : 1) : (tu < .5 ? 1 : -1));
 }
 catch (error) { }
 c.restore();
@@ -61266,7 +61266,7 @@ const ghost = world.effects.some(e => e.type === "ghost-shield" && e.petId === p
 c.save();
 if (ghost)
 c.globalAlpha = .45 + .2 * Math.sin(performance.now() / 60);
-withPetBack(roamingHeadingUp, () => drawSpacePet(c, selectedStartPlanet, p.x, p.y - size * .5, size, pet.energy, anim, pet.species, false, "builder", roamingFacingScale));
+withPetBack(roamingHeadingUp, () => drawSpacePet(c, ((pet && pet.homePlanetId) || selectedStartPlanet), p.x, p.y - size * .5, size, pet.energy, anim, pet.species, false, "builder", roamingFacingScale));
 c.restore();
 worldDrawCarried(c, pet, p.x, p.y - size * .5, size, true);
 world.hits.push({ x: p.x, y: p.y - size * .5, r: size * .55, z: 25, passThrough: true, onTap: () => worldUseCarried(pet, { x: p.x, y: p.y - size * 1.2 }) });
@@ -65274,7 +65274,7 @@ r85Release(a);
 catch (error) { }
 return r;
 }
-function loseOneHeart() {
+function loseOneHeart__r100() {
 try {
 if (r84.hintA > .5) {
 r85.hurtHinted++;
@@ -71220,7 +71220,7 @@ s /= 2;
 }
 return best;
 }
-function worldPetBubble(pet, x, y) {
+function worldPetBubble__r100(pet, x, y) {
 try {
 if (pet && pet.id && !roamingActive) {
 const pid = selectedStartPlanet;
@@ -71264,7 +71264,7 @@ lat -= .045 * R53C;
 }
 return { lat, lon };
 }
-function startRoamingPet(petId) {
+function startRoamingPet__r100(petId) {
 const f = r95From;
 const room = f && f.petId === petId && f.room && Date.now() - f.at < 120000 && f.planet === selectedStartPlanet && roomState && roomState.viewOnly &&
 roomState.kind === f.room.kind && roomState.id === f.room.id ? f.room : null;
@@ -71901,7 +71901,7 @@ addItemStock(pid, id, -1);
 });
 const out = forgedItemId(parts);
 addItemStock(pid, out, 1);
-smiths.forEach(p => p.energy = Math.max(0, (p.energy || 0) - FORGE_ENERGY));
+smiths.forEach(p => p.energy = Math.max(0, (p.energy || 0) - r100ForgeEnergy(p)));
 if (!planetSave.forgedKinds)
 planetSave.forgedKinds = {};
 const first = !planetSave.forgedKinds[out];
@@ -72241,7 +72241,7 @@ return Math.pow(r94Pace(), .8);
 catch (error) { }
 return 1;
 }
-function r65LegPoints(L) {
+function r65LegPoints__r100(L) {
 L = L || r65PlayLevel();
 const raw = (10000 + 14000 * (1 - Math.exp(-(L - 1) / 6))) * Math.pow(r94Pace(L), .6);
 return Math.round(raw / 500) * 500;
@@ -73171,7 +73171,7 @@ x, y,
 iconHtml: R61_ICONS && R61_ICONS.paw ? '<svg viewBox="0 0 24 24" width="22" height="22" style="color:#ff9f3a">' + R61_ICONS.paw + "</svg>" : "",
 title: name + " — riding along",
 meta: "Energy " + Math.round(cp.energy || 0) + "% · takes " + PET_CARGO_SLOTS + " cargo slots",
-text: details && info ? info : "Staying in the cargo room means it flies with the ship: its perk works on every flight, and it earns points as the ship scores.",
+text: details && info ? info : "Staying in the cargo room means it flies with the ship: its stats become ship perks on every flight, and it earns points as the ship scores.",
 buttons: [
 { label: "Feed", disabled: (cp.energy || 0) >= 100 || getSnackStock(planetId) < 1, keepOpen: true, action: () => {
 worldRunAction({ "data-action": "feed-pet", "data-pet": cp.id });
@@ -73443,7 +73443,7 @@ out.push(d);
 });
 return out.slice(0, 6);
 }
-function r97Feed(pet, d) {
+function r97Feed__r100(pet, d) {
 const pid = r97.pid;
 if (d.k === "snack") {
 if (pet.energy >= 100) {
@@ -73580,7 +73580,7 @@ setTimeout(r97Render, 90);
 });
 el.querySelector(".r97-stage").appendChild(box);
 }
-function r97Render() {
+function r97Render__r100() {
 const el = document.getElementById("r97Pet");
 const pet = r97PetNow();
 if (!el)
@@ -74572,7 +74572,7 @@ c.arc(0, fy, s * .45, 0, Math.PI * 2);
 c.fill();
 if (st.revive) {
 try {
-drawSpacePet(c, planetId, 0, fy, s * .42, 60, t * 3, st.revive.species, false, "builder", 1);
+drawSpacePet(c, ((st.revive && st.revive.homePlanetId) || planetId), 0, fy, s * .42, 60, t * 3, st.revive.species, false, "builder", 1);
 }
 catch (error) { }
 drawLily(c, s * .1, fy - s * .3, s * .16);
@@ -74835,6 +74835,1397 @@ uy = (y - p.cy) / L;
 const h = size * 1.25 + Math.sin(t * 2) * size * .04;
 r44DrawSat(c, sat.type, x + ux * h, y + uy * h, size * .6);
 }
+}
+function r100Pet(id, neon, amt, fn) {
+R23_PETS[id] = (c, x, y, size, energy, seed) => {
+const k = r23Kit(c, size, energy, neon, seed);
+c.save();
+r23Walk(c, x, y, size, seed, amt);
+try {
+fn(k, c, size, seed);
+}
+catch (error) { }
+c.restore();
+};
+}
+function r100Feet(k, col, dx, y) {
+k.ell(-(dx || .18), y || .56, .11, .07, col, .3);
+k.ell(dx || .18, y || .56, .11, .07, col, .3);
+}
+r100Pet("drone", "#5ff3ff", .35, (k, c, s, seed) => {
+const bob = Math.sin(k.t * 3 + seed) * s * .05;
+c.translate(0, bob - s * .08);
+[-1, 1].forEach(side => {
+k.paint(() => {
+c.moveTo(side * s * .3, -s * .12);
+c.lineTo(side * s * .62, -s * .36);
+}, "rgba(0,0,0,0)", .2, .05);
+const spin = k.t * 30 + side;
+k.ell(side * .62, -.4, .2 * Math.abs(Math.cos(spin)), .04, "rgba(180,240,255,.55)", .6, 0, .02);
+k.ell(side * .62, -.37, .05, .04, "#3a4a6a", .2);
+});
+k.ell(0, 0, .42, .36, "#d7e6ff", 1);
+k.ell(0, .28, .24, .08, "#8aa0c8", .2);
+if (!k.back) {
+k.ell(0, -.02, .3, .2, "#0e1a33", .6, 0, .03, "#5ff3ff");
+k.eyes(.12, -.03, .06, "#7ff8ff");
+k.smile(.1, .05, "#7ff8ff");
+}
+else
+k.ell(0, -.05, .16, .1, "#a9bde6", 0, 0, .02);
+c.fillStyle = Math.floor(k.t * 2 + seed) % 2 ? "#ff5d7a" : "#5a2030";
+c.beginPath();
+c.arc(0, -s * .42, s * .04, 0, Math.PI * 2);
+c.fill();
+});
+r100Pet("saucer", "#b98cff", .3, (k, c, s, seed) => {
+const bob = Math.sin(k.t * 2.4 + seed) * s * .06;
+c.translate(0, bob - s * .06);
+c.save();
+c.globalAlpha *= .3 + .2 * Math.sin(k.t * 4);
+c.fillStyle = "#b98cff";
+c.beginPath();
+c.moveTo(-s * .18, s * .2);
+c.lineTo(s * .18, s * .2);
+c.lineTo(s * .34, s * .66);
+c.lineTo(-s * .34, s * .66);
+c.closePath();
+c.fill();
+c.restore();
+k.ell(0, -.18, .3, .3, "rgba(200,240,255,.35)", .5, 0, .03, "#dff6ff");
+if (!k.back) {
+k.ell(0, -.2, .18, .17, "#9dff9a", .3);
+k.eyes(.07, -.22, .045);
+k.smile(-.13, .04);
+}
+else
+k.ell(0, -.2, .18, .17, "#7ad87a", .2);
+k.ell(0, .08, .58, .16, "#6a5aa8", 1);
+k.ell(0, .03, .44, .08, "#9d8ce8", .2);
+for (let i = 0; i < 5; i++) {
+const on = (Math.floor(k.t * 4) + i) % 5 === 0;
+k.ell(-.4 + i * .2, .12, .035, .03, on ? "#ffe45c" : "#4a3a7a", on ? .8 : 0, 0, .01);
+}
+});
+r100Pet("owl", "#c9a6ff", .6, (k, c, s, seed) => {
+const body = "#5a4a9a", belly = "#cbb8ff";
+r100Feet(k, "#ffb347", .14);
+[-1, 1].forEach(side => {
+c.save();
+c.translate(side * s * .42, s * .05);
+c.rotate(side * (.15 + Math.sin(k.t * 3 + seed) * .1));
+k.ell(0, .08, .12, .26, "#45387e", .3);
+c.restore();
+});
+k.ell(0, 0, .46, .52, body, 1);
+[-1, 1].forEach(side => k.poly([[side * .2, -.44], [side * .36, -.72], [side * .42, -.36]], body, .4));
+if (!k.back) {
+k.ell(0, .2, .26, .26, belly, 0, 0, .02);
+[-1, 1].forEach(side => k.ell(side * .17, -.16, .16, .16, "#f2ecff", 0, 0, .02));
+k.eyes(.17, -.16, .075);
+k.poly([[-.05, -.02], [.05, -.02], [0, .08]], "#ffb347", 0, .02);
+}
+else
+k.ell(0, .05, .3, .36, "#4a3d86", 0, 0, .02);
+});
+r100Pet("wisp", "#7ff8ff", .25, (k, c, s, seed) => {
+const bob = Math.sin(k.t * 2 + seed) * s * .06;
+c.translate(0, bob - s * .05);
+k.paint(() => {
+const n = 6;
+c.moveTo(-s * .4, 0);
+c.quadraticCurveTo(-s * .42, -s * .62, 0, -s * .66);
+c.quadraticCurveTo(s * .42, -s * .62, s * .4, 0);
+for (let i = 0; i <= n; i++) {
+const x = s * .4 - i / n * s * .8;
+const y = s * (.42 + .12 * Math.sin(k.t * 5 + i * 1.7 + seed)) + (i % 2 ? -s * .1 : 0);
+c.lineTo(x, y);
+}
+c.closePath();
+}, "rgba(130,240,255,.55)", 1.3, .04, "#bff8ff");
+k.ell(0, -.18, .22, .2, "rgba(220,255,255,.55)", .4, 0, .01, "rgba(255,255,255,0)");
+if (!k.back) {
+k.eyes(.12, -.18, .06, "#0e2a44");
+k.smile(-.05, .05, "#0e2a44");
+}
+});
+r100Pet("crab", "#ff8a5c", .5, (k, c, s, seed) => {
+const shell = "#ff6a3d";
+for (let i = 0; i < 3; i++)
+[-1, 1].forEach(side => k.paint(() => {
+c.moveTo(side * s * .3, s * .25);
+c.lineTo(side * s * (.55 + i * .06), s * (.3 + i * .1));
+c.lineTo(side * s * (.5 + i * .06), s * (.56));
+}, "rgba(0,0,0,0)", .2, .045));
+[-1, 1].forEach(side => {
+c.save();
+c.translate(side * s * .5, -s * .12);
+c.rotate(side * (-.3 + Math.sin(k.t * 3 + seed + side) * .25));
+k.ell(0, -.08, .17, .13, shell, .5);
+k.poly([[.02, -.2], [.16 * side, -.3], [.08, -.1]], "#ffd0b8", 0, .02);
+c.restore();
+});
+k.ell(0, .12, .46, .32, shell, 1);
+[-1, 1].forEach(side => {
+k.paint(() => {
+c.moveTo(side * s * .12, -s * .1);
+c.lineTo(side * s * .16, -s * .38);
+}, "rgba(0,0,0,0)", .2, .04);
+});
+if (!k.back) {
+[-1, 1].forEach(side => k.ell(side * .16, -.42, .08, .08, "#fff", 0, 0, .02));
+k.eyes(.16, -.42, .045);
+k.smile(.14, .08);
+k.cheeks(.28, .12, .05);
+}
+else
+[-1, 1].forEach(side => k.ell(side * .16, -.42, .07, .07, shell, 0, 0, .02));
+});
+r100Pet("mole", "#ffb347", .7, (k, c, s, seed) => {
+const fur = "#7a5236";
+r100Feet(k, "#ffb3c7", .2);
+[-1, 1].forEach(side => {
+c.save();
+c.translate(side * s * .44, s * .18);
+c.rotate(side * (.4 + Math.sin(k.t * 4 + seed) * .15));
+k.ell(0, .06, .14, .1, "#ffb3c7", .3);
+c.restore();
+});
+k.ell(0, 0, .46, .5, fur, 1);
+if (!k.back) {
+k.ell(0, .2, .28, .24, "#a87a55", 0, 0, .02);
+k.paint(() => {
+c.moveTo(-s * .4, -s * .24);
+c.lineTo(s * .4, -s * .24);
+}, "rgba(0,0,0,0)", .1, .05, "#3a2a1a");
+[-1, 1].forEach(side => k.ell(side * .16, -.22, .13, .12, "#9fe8ff", .6, 0, .04, "#ffd76b"));
+k.eyes(.16, -.22, .05);
+k.ell(0, -.02, .08, .06, "#ff8fb0", .3);
+k.smile(.08, .05);
+}
+else
+k.paint(() => {
+c.moveTo(-s * .44, -s * .24);
+c.lineTo(s * .44, -s * .24);
+}, "rgba(0,0,0,0)", .1, .05, "#3a2a1a");
+});
+r100Pet("otter", "#ffd29a", .8, (k, c, s, seed) => {
+const fur = "#9a6a44", cream = "#f2dcc0";
+c.save();
+c.translate(-s * .36, s * .32);
+c.rotate(.6 + Math.sin(k.t * 2.4 + seed) * .2);
+k.ell(0, 0, .28, .08, fur, .3);
+c.restore();
+r100Feet(k, "#6a4a30", .16);
+k.ell(0, .16, .34, .38, fur, .6);
+k.ell(0, -.24, .38, .3, fur, 1);
+[-1, 1].forEach(side => k.ell(side * .3, -.44, .07, .06, fur, .3));
+if (!k.back) {
+k.ell(0, .2, .22, .26, cream, 0, 0, .02);
+k.ell(0, -.12, .24, .14, cream, 0, 0, .02);
+k.eyes(.14, -.28, .055);
+k.ell(0, -.15, .05, .035, "#2a1d2e", 0, 0, .01);
+k.smile(-.08, .05, null, true);
+k.cheeks(.26, -.12, .05);
+k.ell(0, .1, .1, .08, "#ffd0f0", .4, 0, .02, "#ff9de6");
+}
+});
+r100Pet("narwhal", "#9fe8ff", .6, (k, c, s, seed) => {
+const body = "#5a8ad8", belly = "#cfe6ff";
+c.save();
+c.translate(s * .42, s * .1);
+c.rotate(-.4 + Math.sin(k.t * 3 + seed) * .25);
+k.poly([[0, 0], [.3, -.12], [.26, .12]], body, .3);
+c.restore();
+k.ell(0, .05, .5, .4, body, 1);
+if (!k.back) {
+k.ell(-.05, .2, .32, .2, belly, 0, 0, .02);
+k.paint(() => {
+c.moveTo(-s * .28, -s * .3);
+c.lineTo(-s * .5, -s * .86);
+c.lineTo(-s * .2, -s * .34);
+c.closePath();
+}, "#fff6d8", .6, .03, "#fff");
+k.eyes(.16, -.06, .06);
+k.smile(.08, .06);
+k.cheeks(.3, .06, .05);
+}
+else
+k.paint(() => {
+c.moveTo(-s * .1, -s * .32);
+c.lineTo(-s * .2, -s * .8);
+c.lineTo(s * .04, -s * .34);
+c.closePath();
+}, "#fff6d8", .6, .03, "#fff");
+[-1, 1].forEach(side => k.ell(side * .36, .4, .14, .06, body, .3, side * .4));
+});
+r100Pet("jelly", "#ff9de6", .25, (k, c, s, seed) => {
+const bob = Math.sin(k.t * 2 + seed) * s * .07;
+c.translate(0, bob - s * .06);
+for (let i = 0; i < 5; i++) {
+const x = -.28 + i * .14;
+k.paint(() => {
+c.moveTo(x * s, s * .05);
+for (let j = 1; j <= 6; j++)
+c.lineTo((x + Math.sin(k.t * 3 + j + i) * .05) * s, (.05 + j * .1) * s);
+}, "rgba(0,0,0,0)", .6, .035, "#ffc6f2");
+}
+k.paint(() => {
+c.moveTo(-s * .42, s * .06);
+c.quadraticCurveTo(-s * .46, -s * .56, 0, -s * .58);
+c.quadraticCurveTo(s * .46, -s * .56, s * .42, s * .06);
+c.quadraticCurveTo(0, -s * .06, -s * .42, s * .06);
+c.closePath();
+}, "rgba(255,157,230,.55)", 1.2, .035, "#ffd0f5");
+if (!k.back) {
+k.eyes(.12, -.22, .055);
+k.smile(-.1, .05);
+k.cheeks(.24, -.12, .045, "#ff6bb0");
+}
+else
+k.ell(0, -.28, .2, .12, "rgba(255,210,245,.5)", 0, 0, .01);
+});
+r100Pet("moth", "#f3c6ff", .45, (k, c, s, seed) => {
+const flap = .75 + .25 * Math.sin(k.t * 9 + seed);
+[-1, 1].forEach(side => {
+c.save();
+c.scale(1, 1);
+c.translate(side * s * .18, -s * .08);
+c.scale(flap, 1);
+k.ell(side * .32, -.12, .34, .26, "#e8b8ff", .8, side * .3);
+k.ell(side * .28, .22, .22, .16, "#ffc6e8", .5, -side * .3);
+k.ell(side * .34, -.14, .1, .08, "#9d6bff", .6, 0, .02);
+c.restore();
+});
+k.ell(0, .06, .18, .38, "#fff4fb", 1);
+[-1, 1].forEach(side => k.paint(() => {
+c.moveTo(side * s * .06, -s * .3);
+c.quadraticCurveTo(side * s * .2, -s * .6, side * s * .3, -s * .56);
+}, "rgba(0,0,0,0)", .4, .03, "#d6c0ff"));
+if (!k.back) {
+k.eyes(.07, -.12, .045);
+k.smile(-.02, .035);
+}
+});
+r100Pet("ptero", "#7dffb0", .6, (k, c, s, seed) => {
+const skin = "#5aa87a";
+const flap = Math.sin(k.t * 5 + seed) * .3;
+[-1, 1].forEach(side => {
+c.save();
+c.translate(side * s * .24, -s * .06);
+c.rotate(side * flap);
+k.poly([[0, -.1], [side * .62, -.28], [side * .5, .12], [0, .16]], "#7ad89a", .6);
+c.restore();
+});
+r100Feet(k, "#3a6a4a", .12, .5);
+k.ell(0, .08, .26, .36, skin, .8);
+k.ell(0, -.36, .26, .22, skin, 1);
+k.poly([[-.1, -.52], [-.34, -.78], [.02, -.56]], "#ffb347", .4);
+if (!k.back) {
+k.poly([[.16, -.38], [.56, -.32], [.16, -.26]], "#ffd27a", .2, .03);
+k.eyes(.1, -.4, .05);
+k.cheeks(.2, -.3, .04);
+k.ell(0, .14, .15, .2, "#bff0cf", 0, 0, .02);
+}
+});
+r100Pet("stego", "#c8ff7d", .7, (k, c, s, seed) => {
+const skin = "#6aa84a";
+c.save();
+c.translate(s * .42, s * .24);
+c.rotate(-.3 + Math.sin(k.t * 2 + seed) * .12);
+k.poly([[0, -.08], [.36, -.02], [0, .1]], skin, .3);
+[[.18, -.08], [.3, -.06]].forEach(([x, y]) => k.poly([[x, y], [x + .04, y - .12], [x + .08, y]], "#ffd27a", .3, .02));
+c.restore();
+[-1, 1].forEach(side => k.ell(side * .24, .5, .1, .1, "#4a7a34", .3));
+[-.3, -.14, .04, .2].forEach((x, i) => k.poly([[x - .08, -.18], [x, -.46 - (i % 2) * .06], [x + .08, -.18]], "#ff9f3a", .6, .025));
+k.ell(0, .12, .46, .32, skin, 1);
+k.ell(-.38, -.02, .2, .17, skin, .8);
+if (!k.back) {
+k.ell(0, .24, .3, .13, "#bff09a", 0, 0, .02);
+k.eyes(.06, -.06, .045);
+k.ell(-.44, -.04, .04, .04, "#2a1d2e", 0, 0, .01);
+k.smile(.04, .05);
+}
+});
+r100Pet("salamander", "#ff7a1a", .9, (k, c, s, seed) => {
+const skin = "#ff5a2a";
+c.save();
+c.translate(s * .36, s * .3);
+c.rotate(.2 + Math.sin(k.t * 4 + seed) * .3);
+k.paint(() => {
+c.moveTo(0, 0);
+c.quadraticCurveTo(s * .3, s * .06, s * .36, -s * .2);
+c.quadraticCurveTo(s * .2, -s * .02, 0, -s * .1);
+c.closePath();
+}, skin, .4);
+c.restore();
+[-1, 1].forEach(side => {
+k.ell(side * .3, .48, .1, .06, "#c83a14", .3);
+k.ell(side * .14, .52, .09, .06, "#c83a14", .3);
+});
+k.ell(0, .22, .38, .26, skin, .8);
+k.ell(0, -.16, .38, .3, skin, 1);
+[[-.2, .24], [.12, .3], [.24, .12], [-.04, .12]].forEach(([x, y]) => k.ell(x, y, .05, .04, "#ffe45c", .6, 0, .01));
+if (!k.back) {
+[-1, 1].forEach(side => k.ell(side * .16, -.24, .1, .1, "#fff", 0, 0, .02));
+k.eyes(.16, -.24, .055);
+k.smile(-.06, .1);
+k.cheeks(.28, -.08, .05, "#ffb347");
+}
+});
+r100Pet("turtle", "#ffb347", .5, (k, c, s, seed) => {
+const skin = "#6a8a4a";
+[-1, 1].forEach(side => {
+k.ell(side * .32, .46, .12, .08, skin, .3);
+k.ell(side * .18, .5, .1, .07, skin, .3);
+});
+k.ell(-.46, .12, .2, .17, skin, .6);
+k.paint(() => {
+c.moveTo(-s * .42, s * .3);
+c.quadraticCurveTo(-s * .44, -s * .4, 0, -s * .42);
+c.quadraticCurveTo(s * .44, -s * .4, s * .42, s * .3);
+c.closePath();
+}, "#3a2018", 1);
+const glow = .6 + .4 * Math.sin(k.t * 2 + seed);
+c.save();
+c.strokeStyle = "rgba(255," + Math.round(120 + 80 * glow) + ",40,.95)";
+c.shadowColor = "#ff7a1a";
+c.shadowBlur = 8 * glow;
+c.lineWidth = Math.max(1, s * .035);
+c.beginPath();
+c.moveTo(-s * .2, s * .2);
+c.lineTo(-s * .08, -s * .06);
+c.lineTo(-s * .24, -s * .24);
+c.moveTo(-s * .08, -s * .06);
+c.lineTo(s * .16, -s * .12);
+c.lineTo(s * .28, s * .1);
+c.moveTo(s * .16, -s * .12);
+c.lineTo(s * .1, -s * .32);
+c.stroke();
+c.restore();
+k.ell(0, .3, .42, .06, "#8a5a3a", .2);
+if (!k.back) {
+k.eyes(.06, .08, .035);
+k.ell(-.46, .08, .035, .035, "#2a1d2e", 0, 0, .01);
+k.smile(.17, .04);
+}
+});
+r100Pet("gummy", "#ff7ac8", .8, (k, c, s, seed) => {
+const g = "rgba(255,110,190,.72)";
+r100Feet(k, g, .18);
+[-1, 1].forEach(side => {
+c.save();
+c.translate(side * s * .38, s * .1);
+c.rotate(side * (.3 + Math.sin(k.t * 3 + seed) * .15));
+k.ell(0, .08, .1, .17, g, .4);
+c.restore();
+});
+k.ell(0, .2, .34, .34, g, .8);
+k.ell(0, -.28, .32, .28, g, 1);
+[-1, 1].forEach(side => k.ell(side * .24, -.5, .1, .1, g, .4));
+k.ell(-.1, -.38, .08, .05, "rgba(255,255,255,.5)", 0, -.5, .001, "rgba(0,0,0,0)");
+if (!k.back) {
+k.eyes(.11, -.3, .05);
+k.ell(0, -.18, .04, .03, "#7a1048", 0, 0, .01);
+k.smile(-.16, .05);
+k.ell(0, .2, .15, .16, "rgba(255,200,230,.5)", 0, 0, .01);
+}
+});
+const R100_NEW = {
+drone: { name: "Drone", icon: "🛸", pace: 1.15, forge: ["emp", "nebula-net"], planet: "nova", stats: [4, 2, 3, 2, 5] },
+saucer: { name: "Saucer", icon: "🛸", pace: 1.05, forge: ["nebula-net", "singularity"], planet: "nova", stats: [4, 1, 4, 2, 4] },
+owl: { name: "Owl", icon: "🦉", pace: .95, forge: ["chrono-field", "return-capsule"], planet: "zenith", stats: [3, 2, 4, 3, 4] },
+wisp: { name: "Wisp", icon: "✨", pace: 1.3, forge: ["return-capsule", "singularity"], planet: "zenith", stats: [5, 1, 3, 1, 5] },
+crab: { name: "Sand Crab", icon: "🦀", pace: .85, forge: ["incinerator-beam", "nebula-net"], planet: "mars", stats: [2, 4, 3, 5, 1] },
+mole: { name: "Mole", icon: "⛏️", pace: .8, forge: ["return-capsule", "solar-blade"], planet: "mars", stats: [2, 5, 3, 3, 2] },
+otter: { name: "Otter", icon: "🦦", pace: 1.15, forge: ["nebula-net", "return-capsule"], planet: "europa", stats: [4, 2, 4, 2, 3] },
+narwhal: { name: "Narwhal", icon: "🐋", pace: .9, forge: ["ghost-shield", "ricochet-orb"], planet: "europa", stats: [3, 3, 2, 5, 2] },
+jelly: { name: "Jellyfish", icon: "🪼", pace: .9, forge: ["ghost-shield", "nebula-net"], planet: "aurora", stats: [2, 1, 5, 3, 4] },
+moth: { name: "Moth", icon: "🦋", pace: 1.2, forge: ["chrono-field", "nebula-net"], planet: "aurora", stats: [4, 1, 3, 2, 5] },
+ptero: { name: "Pterodactyl", icon: "🦅", pace: 1.35, forge: ["nebula-net", "ricochet-orb"], planet: "kepler", stats: [5, 3, 2, 2, 3] },
+stego: { name: "Stegosaurus", icon: "🦕", pace: .75, forge: ["nebula-net", "solar-blade"], planet: "kepler", stats: [1, 4, 3, 5, 2] },
+salamander: { name: "Salamander", icon: "🦎", pace: 1.2, forge: ["chrono-field", "incinerator-beam"], planet: "helios", stats: [4, 3, 2, 2, 4] },
+turtle: { name: "Lava Turtle", icon: "🐢", pace: .6, forge: ["nova-burst", "singularity"], planet: "helios", stats: [1, 3, 5, 5, 1] },
+gummy: { name: "Gummy Bear", icon: "🧸", pace: .9, forge: ["nebula-net", "nova-burst"], planet: "titan", stats: [2, 2, 4, 4, 3] }
+};
+const R100_NEW_NAMES = {
+"emp+nebula-net": "Static Snare",
+"chrono-field+incinerator-beam": "Slow Burn",
+"incinerator-beam+nebula-net": "Fire Net",
+"chrono-field+return-capsule": "Rewind Pod",
+"return-capsule+solar-blade": "Boomerang Blade",
+"return-capsule+singularity": "Pocket Hole",
+"nebula-net+return-capsule": "Trawler",
+"ghost-shield+ricochet-orb": "Mirror Ball",
+"ghost-shield+nebula-net": "Veil Web",
+"chrono-field+nebula-net": "Time Web",
+"nebula-net+ricochet-orb": "Bola",
+"nebula-net+solar-blade": "Razor Net",
+"nova-burst+singularity": "Supernova Core",
+"nebula-net+nova-burst": "Star Net",
+"nebula-net+singularity": "Black Web"
+};
+const R100_OLD_LEN = {};
+Object.keys(PET_ROSTER_BY_PLANET).forEach(k => R100_OLD_LEN[k] = PET_ROSTER_BY_PLANET[k].length);
+Object.keys(R100_NEW).forEach(id => {
+const info = R100_NEW[id];
+R23_INFO[id] = info;
+SPECIES_DISPLAY_NAMES[id] = info.name;
+SPECIES_FLOURISH_ICONS[id] = info.icon;
+PET_SPECIES_PACE[id] = info.pace;
+FORGE_RECIPES[id] = info.forge;
+const roster = PET_ROSTER_BY_PLANET[info.planet];
+if (roster && !roster.includes(id))
+roster.push(id);
+});
+Object.assign(FORGED_NAMES, R100_NEW_NAMES);
+try {
+Object.keys(forgedInfoCache).forEach(k => delete forgedInfoCache[k]);
+}
+catch (error) { }
+function r23LockedRanks() {
+if (r23RankCache)
+return r23RankCache;
+const planets = PLANETS.slice().sort((a, b) => (a.unlockRank || 0) - (b.unlockRank || 0));
+const len = id => R100_OLD_LEN[id] != null ? R100_OLD_LEN[id] : (PET_ROSTER_BY_PLANET[id] || []).length;
+const entries = [];
+for (let layer = 0; layer < 20; layer++)
+planets.forEach(p => {
+if (len(p.id) > 3 + layer)
+entries.push({ planet: p, index: 3 + layer });
+});
+const map = {};
+let last = 2;
+entries.forEach(e => {
+const rank = Math.max(3, (e.planet.unlockRank || 0) + 1, last + 1);
+map[e.planet.id + ":" + e.index] = rank;
+last = rank;
+});
+planets.forEach(p => {
+const all = (PET_ROSTER_BY_PLANET[p.id] || []).length;
+for (let i = Math.max(3, len(p.id)); i < all; i++)
+map[p.id + ":" + i] = Math.max(3, (p.unlockRank || 0) + 1 + (i - len(p.id)));
+});
+r23RankCache = map;
+return map;
+}
+r23RankCache = null;
+var r100PenFrom = null;
+function r100PenUV(lat, lon) {
+const cen = r26PenCentre(), rr = R26_PEN.r * .86;
+const y = (lat - cen.lat) / rr;
+const w = Math.max(.3, Math.sqrt(Math.max(0, 1 - y * y)));
+const x = (lon - (cen.lon || 0)) * Math.cos(cen.lat) / (w * rr);
+return { u: Math.max(.12, Math.min(.88, (x + 1) / 2)), v: Math.max(.3, Math.min(.9, (1 - y) / 2)) };
+}
+function r100InPen(lat, lon) {
+try {
+const cen = r26PenCentre();
+return Math.hypot(lat - cen.lat, (lon - (cen.lon || 0)) * Math.cos(cen.lat)) < R26_PEN.r * .7;
+}
+catch (error) {
+return false;
+}
+}
+function worldPetBubble(pet, x, y) {
+try {
+if (pet && pet.id && !roamingActive && roomState && roomState.id === "pet-pen" && typeof r75 !== "undefined" && r75.pen) {
+const uv = r95FloorUV(x, y + 20);
+if (uv)
+r100PenFrom = { petId: pet.id, planet: selectedStartPlanet, at: Date.now(), u: Math.max(.12, Math.min(.88, uv.u)), v: Math.max(.3, Math.min(.9, uv.v)) };
+}
+}
+catch (error) { }
+return worldPetBubble__r100.apply(this, arguments);
+}
+function startRoamingPet(petId) {
+const pid = selectedStartPlanet;
+const f = r100PenFrom;
+let uv = null, fromView = false;
+try {
+if (f && f.petId === petId && f.planet === pid && Date.now() - f.at < 120000 && roomState && roomState.id === "pet-pen") {
+uv = { u: f.u, v: f.v };
+fromView = true;
+}
+}
+catch (error) { }
+const r = startRoamingPet__r100.apply(this, arguments);
+try {
+let stn = false;
+try {
+stn = typeof r39IsStn === "function" && r39IsStn(pid);
+}
+catch (error) { }
+if (roamingActive && roamingPetId === petId && !roomState && !stn) {
+if (!uv && r100InPen(roamingLat, roamingLon))
+uv = r100PenUV(roamingLat, roamingLon);
+if (uv) {
+roamPetTransitionKind = null;
+enterRoom__r95("structure", "pet-pen");
+if (roomState && roomState.id === "pet-pen") {
+roomState.u = uv.u;
+roomState.v = uv.v;
+if (fromView) {
+r75.pen = { key: roomState.key, t0: -1e9 };
+roomState.t0 = -1e9;
+r72.exit = null;
+}
+}
+}
+}
+}
+catch (error) { }
+r100PenFrom = null;
+return r;
+}
+const R100_RAID_JIT = 90000;
+function r100RaidState(b, now) {
+now = now || Date.now();
+if (!b || !b.found || b.defeated)
+return { k: "none" };
+if (b.attack)
+return { k: "on", target: b.attack.target, stage: b.attack.stage };
+try {
+if (!r29NemAlive("pilot-training"))
+return { k: "down" };
+if (r29Docked().length < 2 || b.coins < R29_COST.fuel * 2)
+return { k: "regroup" };
+}
+catch (error) {
+return { k: "none" };
+}
+const last = b.lastAttackAt || 0;
+if (!b.nextRaidAt || b.nextRaidAt < last + BOSS_ATTACK_GAP_MS)
+b.nextRaidAt = Math.max(last + BOSS_ATTACK_GAP_MS, now) + Math.floor(Math.random() * R100_RAID_JIT);
+return { k: "wait", at: b.nextRaidAt };
+}
+function r29ShouldRaid(b, now) {
+const st = r100RaidState(b, now);
+return st.k === "wait" && now >= st.at;
+}
+function r100Clock(ms) {
+const s = Math.max(0, Math.ceil(ms / 1000));
+return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+function r100PlanetName(id) {
+try {
+return (getPlanet(id) || {}).name || id;
+}
+catch (error) {
+return id;
+}
+}
+const R100_TENTACLE = '<svg viewBox="0 0 32 32"><circle cx="16" cy="13" r="7.5" fill="#2a0838" stroke="#d02bff" stroke-width="1.8"/>' +
+'<path d="M10 18c-3 4-6 5-8 4M13 20c-1 4-3 7-6 8M19 20c1 4 3 7 6 8M22 18c3 4 6 5 8 4" stroke="#d02bff" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+'<circle cx="13.3" cy="12.5" r="1.6" fill="#ff8bd8"/><circle cx="18.7" cy="12.5" r="1.6" fill="#ff8bd8"/></svg>';
+(function () {
+const st = document.createElement("style");
+st.textContent = "#r100Raid{all:unset;box-sizing:border-box;position:absolute;right:calc(100% + 12px);top:50%;transform:translateY(-50%);z-index:3;display:flex;align-items:center;gap:6px;height:36px;padding:0 11px 0 5px;white-space:nowrap;border-radius:17px;cursor:pointer;" +
+"background:linear-gradient(180deg,rgba(42,8,56,.82),rgba(20,4,30,.82));border:1.5px solid rgba(208,43,255,.6);box-shadow:0 0 14px rgba(208,43,255,.28);" +
+"font:900 13px/1 system-ui,sans-serif;color:#ffd6f6;letter-spacing:.02em;font-variant-numeric:tabular-nums;pointer-events:auto;}" +
+"#r100Raid svg{width:24px;height:24px;flex:none;}" +
+"#r100Raid small{display:block;font:800 8px/1 system-ui;letter-spacing:.14em;color:#c98fe0;margin-bottom:2px;}" +
+"#r100Raid.soon{border-color:#ff3b6b;box-shadow:0 0 18px rgba(255,59,107,.5);animation:r100Throb 1s ease-in-out infinite;}" +
+"#r100Raid.on{background:linear-gradient(180deg,rgba(120,10,40,.9),rgba(60,4,24,.9));border-color:#ff3b6b;color:#fff;animation:r100Throb .7s ease-in-out infinite;}" +
+"#r100Raid.calm{opacity:.62;}" +
+"#r100Raid .ring{position:relative;width:26px;height:26px;flex:none;}" +
+"#r100Raid .ring svg.r{position:absolute;inset:-1px;width:28px;height:28px;transform:rotate(-90deg);}" +
+"#r100Raid .ring svg.t{position:absolute;left:3px;top:3px;width:20px;height:20px;}" +
+"@keyframes r100Throb{50%{transform:translateY(-50%) scale(1.06);}}";
+document.head.appendChild(st);
+})();
+function r100RaidChip() {
+const wrap = document.getElementById("rankCircleWrap");
+let el = document.getElementById("r100Raid");
+let b = null;
+try {
+b = bossMine();
+}
+catch (error) { }
+const S = r100RaidState(b);
+if (!wrap || S.k === "none") {
+if (el)
+el.remove();
+return;
+}
+if (!el || el.parentElement !== wrap) {
+if (el)
+el.remove();
+el = document.createElement("button");
+el.id = "r100Raid";
+el.setAttribute("aria-label", "Next Nemesis raid");
+el.addEventListener("click", e => {
+e.stopPropagation();
+try {
+sound("click");
+}
+catch (error) { }
+r100RaidToast();
+});
+wrap.appendChild(el);
+}
+const now = Date.now();
+let frac = 0, label = "", big = "", cls = "";
+if (S.k === "on") {
+cls = "on";
+label = "RAID";
+big = r100PlanetName(S.target).toUpperCase();
+frac = 1;
+}
+else if (S.k === "wait") {
+const left = S.at - now;
+const span = Math.max(1, S.at - ((b && b.lastAttackAt) || now));
+frac = Math.max(0, Math.min(1, 1 - left / span));
+label = "NEXT RAID";
+big = r100Clock(left);
+cls = left < 60000 ? "soon" : "";
+}
+else {
+cls = "calm";
+label = "NEMESIS";
+big = S.k === "down" ? "GROUNDED" : "REGROUPING";
+}
+el.className = cls;
+const C = 2 * Math.PI * 12;
+el.innerHTML = '<span class="ring"><svg class="r" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="none" stroke="rgba(208,43,255,.2)" stroke-width="2.4"/>' +
+'<circle cx="14" cy="14" r="12" fill="none" stroke="' + (cls === "on" || cls === "soon" ? "#ff3b6b" : "#d02bff") + '" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="' + (C * frac).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
+R100_TENTACLE.replace("<svg ", '<svg class="t" ') + '</span><span><small>' + label + '</small>' + big + '</span>';
+}
+function r100RaidToast() {
+let b = null;
+try {
+b = bossMine();
+}
+catch (error) { }
+const S = r100RaidState(b);
+const msg = S.k === "on" ? "Nemesis is raiding " + r100PlanetName(S.target) + " — land there and fight its raiders off with your powerups" :
+S.k === "wait" ? "Nemesis launches its next raid in " + r100Clock(S.at - Date.now()) + " — it strikes a world you've visited, nearest its routes first" :
+S.k === "down" ? "Nemesis's pilot school is wrecked — no raids until it rebuilds" :
+"Nemesis is short of ships or fuel — it's regrouping before the next raid";
+showShipToast(msg);
+}
+setInterval(() => {
+try {
+r100RaidChip();
+}
+catch (error) { }
+}, 1000);
+var r100MapPos = {};
+function r100Tentacle(c, x0, y0, ang, len, w, time, i, reach) {
+const N = 16, L = [], R = [];
+for (let k = 0; k <= N; k++) {
+const s = k / N;
+const a = ang + Math.sin(time * 1.7 + s * 4.2 + i * 1.9) * .38 * s * (reach ? .35 : 1);
+const r = len * s;
+const x = x0 + Math.cos(ang) * r + Math.cos(a + Math.PI / 2) * Math.sin(time * 1.3 + s * 5 + i) * w * 1.2 * s;
+const y = y0 + Math.sin(ang) * r + Math.sin(a + Math.PI / 2) * Math.sin(time * 1.3 + s * 5 + i) * w * 1.2 * s;
+const hw = w * Math.pow(1 - s, 1.15) + .6;
+L.push([x + Math.cos(a + Math.PI / 2) * hw, y + Math.sin(a + Math.PI / 2) * hw]);
+R.push([x - Math.cos(a + Math.PI / 2) * hw, y - Math.sin(a + Math.PI / 2) * hw, x, y, hw]);
+}
+c.beginPath();
+L.forEach((p, k) => k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
+for (let k = R.length - 1; k >= 0; k--)
+c.lineTo(R[k][0], R[k][1]);
+c.closePath();
+const g = c.createLinearGradient(x0, y0, x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
+g.addColorStop(0, "#1a0428");
+g.addColorStop(1, "#4a0c66");
+c.fillStyle = g;
+c.fill();
+c.strokeStyle = reach ? "#ff3b6b" : "#d02bff";
+c.shadowColor = c.strokeStyle;
+c.shadowBlur = reach ? 12 : 7;
+c.lineWidth = 1.3;
+c.stroke();
+c.shadowBlur = 0;
+c.fillStyle = "rgba(255,139,216,.85)";
+for (let k = 3; k < N - 2; k += 3) {
+const q = R[k];
+c.beginPath();
+c.arc(q[2] - (q[2] - q[0]) * .45, q[3] - (q[3] - q[1]) * .45, Math.max(.7, q[4] * .32), 0, Math.PI * 2);
+c.fill();
+}
+}
+function bossStarMapOverlay(c, p, px, py, pr, alpha, ownerKey, time) {
+try {
+r100MapPos[p.id] = { x: px, y: py, r: pr };
+const b = bossState(ownerKey || bossMyId());
+if (p.id === NEM && alpha > 0 && b && b.found && !b.defeated) {
+c.save();
+c.globalAlpha = alpha;
+const n = 7;
+for (let i = 0; i < n; i++) {
+const ang = i / n * Math.PI * 2 + Math.PI / 2 + Math.sin(time * .25 + i) * .18;
+const len = pr * (1.25 + .4 * Math.sin(time * .6 + i * 1.37));
+r100Tentacle(c, px + Math.cos(ang) * pr * .96, py + Math.sin(ang) * pr * .96, ang, len, pr * .15, time, i, false);
+}
+const a = b.attack;
+const T = a && r100MapPos[a.target];
+if (T) {
+const ang = Math.atan2(T.y - py, T.x - px);
+const d = Math.hypot(T.x - px, T.y - py);
+const k = .55 + .25 * Math.sin(time * 1.4);
+r100Tentacle(c, px + Math.cos(ang) * pr * .96, py + Math.sin(ang) * pr * .96, ang, Math.max(pr, (d - T.r * 1.4 - pr) * k), pr * .34, time, 9, true);
+}
+const S = r100RaidState(b);
+if (S.k === "wait" || S.k === "on") {
+const txt = S.k === "on" ? "RAIDING " + r100PlanetName(S.target).toUpperCase() : "RAID IN " + r100Clock(S.at - Date.now());
+c.font = "900 10px system-ui,sans-serif";
+c.textAlign = "center";
+c.textBaseline = "middle";
+const tw = c.measureText(txt).width + 16, ty = py - pr * 2.2 - 14;
+const cw = c.canvas.clientWidth || 390;
+const bx = Math.max(tw / 2 + 6, Math.min(cw - tw / 2 - 6, px));
+c.fillStyle = S.k === "on" || S.at - Date.now() < 60000 ? "rgba(120,10,40,.85)" : "rgba(42,8,56,.85)";
+c.strokeStyle = S.k === "on" ? "#ff3b6b" : "#d02bff";
+c.lineWidth = 1.2;
+c.beginPath();
+if (c.roundRect)
+c.roundRect(bx - tw / 2, ty - 9, tw, 18, 9);
+else
+c.rect(bx - tw / 2, ty - 9, tw, 18);
+c.fill();
+c.stroke();
+c.fillStyle = "#ffd6f6";
+c.fillText(txt, bx, ty + .5);
+}
+c.restore();
+}
+}
+catch (error) { }
+return bossStarMapOverlay__r100.apply(this, arguments);
+}
+const R100_STATS = [
+{ id: "speed", name: "Speed", col: "#5ff3ff", food: "comet-crunch", perk: "Thrusters",
+icon: '<svg viewBox="0 0 24 24"><path d="M3 7h9M5 12h11M3 17h9" stroke="#5ff3ff" stroke-width="2.2" stroke-linecap="round"/><path d="M14 5l7 7-7 7" stroke="#bff8ff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+{ id: "strength", name: "Strength", col: "#ff9a4d", food: "refinery-core", perk: "Hauler",
+icon: '<svg viewBox="0 0 24 24"><rect x="2" y="9" width="3.4" height="6" rx="1.2" fill="#ff9a4d"/><rect x="18.6" y="9" width="3.4" height="6" rx="1.2" fill="#ff9a4d"/><rect x="5.4" y="6.5" width="3.4" height="11" rx="1.4" fill="#ffc48f"/><rect x="15.2" y="6.5" width="3.4" height="11" rx="1.4" fill="#ffc48f"/><rect x="8.8" y="10.8" width="6.4" height="2.4" fill="#ff9a4d"/></svg>' },
+{ id: "stamina", name: "Stamina", col: "#7dffb0", food: "coin-magnet", perk: "Coin magnet",
+icon: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2.5" fill="none" stroke="#7dffb0" stroke-width="2"/><rect x="19.5" y="10" width="2" height="4" rx="1" fill="#7dffb0"/><path d="M12.5 8.5l-4 4.2h3l-1 3.3 4-4.2h-3z" fill="#d8ffe8"/></svg>' },
+{ id: "health", name: "Health", col: "#ff6b9a", food: "heart-melon", perk: "Plating",
+icon: '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" fill="#ff6b9a" stroke="#ffc2d6" stroke-width="1.4"/><path d="M8.5 10.5a2 2 0 0 1 2-2" stroke="#ffe3ec" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>' },
+{ id: "recharge", name: "Recharge", col: "#ffe45c", food: "overcharge-coil", perk: "Capacitor",
+icon: '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95" stroke="#ffe45c" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M17.5 3.5v4h-4" stroke="#ffe45c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.6 8l-3.2 4.4h2.6l-.8 3.6 3.2-4.4h-2.6z" fill="#fff6c0"/></svg>' }
+];
+const R100_BY = {};
+R100_STATS.forEach(S => R100_BY[S.id] = S);
+const R100_BASE = {
+penguin: [2, 2, 4, 3, 3], cat: [4, 2, 3, 2, 4], gorilla: [2, 5, 3, 4, 1], koala: [1, 2, 5, 3, 3], fox: [5, 2, 3, 2, 3],
+rover: [2, 4, 4, 3, 2], alien: [3, 2, 3, 2, 5], yeti: [2, 4, 3, 5, 1], slime: [1, 1, 5, 4, 3], marshmallow: [1, 1, 4, 5, 3], pineapple: [3, 3, 3, 3, 3],
+rex: [3, 5, 2, 4, 1], trike: [2, 4, 3, 5, 1], unicorn: [5, 2, 2, 2, 4], dragon: [3, 5, 2, 4, 2], phoenix: [4, 2, 2, 3, 5], robot: [2, 3, 4, 3, 4], starling: [5, 1, 3, 2, 4],
+knight: [3, 4, 2, 5, 1], winji: [5, 3, 2, 2, 3], fishguy: [3, 2, 4, 3, 3], magnet: [2, 4, 3, 3, 3], electro: [4, 1, 2, 2, 5], pixelator: [3, 3, 3, 2, 4],
+bomb: [3, 5, 1, 2, 4], dishe: [5, 3, 1, 2, 4], light: [3, 2, 3, 4, 4], dark: [2, 3, 4, 3, 4], stretcher: [3, 4, 3, 3, 2], spaceity: [3, 2, 3, 3, 4]
+};
+Object.keys(R100_NEW).forEach(id => R100_BASE[id] = R100_NEW[id].stats);
+const R100_OLD_PERK = { penguin: "stamina", cat: "strength", gorilla: "recharge" };
+var r100NativeCache = {};
+function r100NativeBase(home) {
+home = home || "earth";
+if (r100NativeCache[home])
+return r100NativeCache[home];
+let h = 7;
+for (let i = 0; i < home.length; i++)
+h = (h * 31 + home.charCodeAt(i)) >>> 0;
+const s = [3, 3, 3, 3, 3];
+for (let k = 0; k < 4; k++) {
+h = (h * 1103515245 + 12345) >>> 0;
+const a = h % 5;
+h = (h * 1103515245 + 12345) >>> 0;
+const b = (a + 1 + h % 4) % 5;
+if (s[a] < 5 && s[b] > 1) {
+s[a]++;
+s[b]--;
+}
+}
+r100NativeCache[home] = s;
+return s;
+}
+function r100BaseArr(pet) {
+if (!pet)
+return [3, 3, 3, 3, 3];
+return R100_BASE[pet.species] || (pet.species === "procedural" ? r100NativeBase(pet.homePlanetId) : [3, 3, 3, 3, 3]);
+}
+function r100Migrate(pet) {
+if (!pet || pet.r100m)
+return;
+pet.r100m = 1;
+const s = R100_OLD_PERK[pet.species];
+const lv = pet.perkLevel || 1;
+if (s && lv > 1) {
+pet.stu = pet.stu || {};
+pet.stu[s] = Math.min(9, (pet.stu[s] || 0) + lv - 1);
+}
+}
+function r100Base(pet, s) {
+return r100BaseArr(pet)[R100_STATS.findIndex(S => S.id === s)] || 3;
+}
+function r100Stat(pet, s) {
+if (!pet)
+return 3;
+r100Migrate(pet);
+return Math.max(1, Math.min(10, r100Base(pet, s) + ((pet.stu || {})[s] || 0)));
+}
+function r100Cost(lvl) {
+return lvl < 5 ? 1 : lvl < 8 ? 2 : 3;
+}
+function r100Grow(pet, s) {
+const lvl = r100Stat(pet, s);
+if (lvl >= 10)
+return null;
+pet.stu = pet.stu || {};
+pet.stp = pet.stp || {};
+pet.stp[s] = (pet.stp[s] || 0) + 1;
+const cost = r100Cost(lvl);
+if (pet.stp[s] >= cost) {
+pet.stp[s] = 0;
+pet.stu[s] = (pet.stu[s] || 0) + 1;
+return { up: true, lvl: lvl + 1 };
+}
+return { up: false, lvl, prog: pet.stp[s], cost };
+}
+function r100CanEat(perk, pet) {
+return !!(perk && perk.stat && pet && r100Stat(pet, perk.stat) < 10);
+}
+const R100_FX = {
+speed: { pet: (L, B) => L > B ? "Roams " + Math.round(6 * (L - B)) + "% faster than others of its kind" : "Roams at its kind's natural pace", ship: L => (1.2 * L).toFixed(1).replace(/\.0$/, "") + "% shorter legs", short: L => "−" + (1.2 * L).toFixed(1).replace(/\.0$/, "") + "% legs" },
+strength: { pet: L => L === 3 ? "Builds at the usual pace" : "Builds " + Math.abs(5 * (L - 3)) + "% " + (L > 3 ? "faster" : "slower"), ship: L => "+" + 4 * L + "% material drops", short: L => "+" + 4 * L + "% mats" },
+stamina: { pet: L => {
+const d = Math.round((1 - r100DrainMul(L)) * 100);
+return d === 0 ? "Uses energy at the usual rate" : Math.abs(d) + "% " + (d > 0 ? "less" : "more") + " energy used";
+}, ship: L => "+" + 3 * L + "% coins", short: L => "+" + 3 * L + "% coins" },
+health: { pet: L => {
+const d = Math.round((1 - r100ToughMul(L)) * 100);
+return d === 0 ? "Takes raid hits as usual" : Math.abs(d) + "% " + (d > 0 ? "less" : "more") + " raid damage";
+}, ship: L => 2 * L + "% chance to shrug off a hit", short: L => 2 * L + "% block" },
+recharge: { pet: L => {
+const d = Math.round((1 - r100ForgeMul(L)) * 100);
+return d === 0 ? "Forging costs the usual energy" : "Forging costs " + Math.abs(d) + "% " + (d > 0 ? "less" : "more") + " energy";
+}, ship: L => "Powerups charge " + 4 * L + "% faster", short: L => "+" + 4 * L + "% charge" }
+};
+function r100DrainMul(L) {
+return Math.max(.25, Math.min(1.3, 1.36 - .12 * L));
+}
+function r100ToughMul(L) {
+return Math.max(.3, Math.min(1.2, 1.3 - .1 * L));
+}
+function r100ForgeMul(L) {
+return Math.max(.4, Math.min(1.2, 1.3 - .1 * L));
+}
+function r100FoodSvg(s) {
+const S = {
+speed: '<ellipse cx="62" cy="58" rx="27" ry="25" fill="#6fd8ff" stroke="#1a6f9a" stroke-width="4"/><path d="M38 46 C24 40 14 38 6 40 M38 58 C22 56 12 58 4 62 M40 70 C28 74 18 80 10 86" stroke="#bff4ff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".85"/><circle cx="56" cy="50" r="5" fill="#2a8fc0"/><circle cx="70" cy="64" r="4" fill="#2a8fc0"/><circle cx="66" cy="44" r="3" fill="#e8fbff"/><circle cx="52" cy="66" r="3.4" fill="#2a8fc0"/>',
+strength: '<g transform="rotate(-18 50 50)"><rect x="16" y="36" width="68" height="30" rx="9" fill="#d97a2e" stroke="#7a3a0a" stroke-width="4"/><rect x="16" y="36" width="24" height="30" rx="9" fill="#f0c890" stroke="#7a3a0a" stroke-width="4"/><path d="M48 44v14M60 44v14M72 44v14" stroke="#8a4410" stroke-width="3.4" stroke-linecap="round"/><path d="M24 44l8 6-8 6" stroke="#a35a1a" stroke-width="3" fill="none"/></g>',
+stamina: '<path d="M50 14 C74 22 86 46 78 70 C72 86 58 90 50 90 C42 90 28 86 22 70 C14 46 26 22 50 14Z" fill="#4fd98a" stroke="#1a7a44" stroke-width="4"/><path d="M50 18 V86" stroke="#1a7a44" stroke-width="3"/><path d="M50 38 L36 30 M50 54 L32 46 M50 70 L36 64 M50 38 L64 30 M50 54 L68 46 M50 70 L64 64" stroke="#a8ffcc" stroke-width="3" stroke-linecap="round"/><circle cx="72" cy="24" r="9" fill="#ffe45c" stroke="#a3790a" stroke-width="3"/>',
+health: '<path d="M10 40 A40 40 0 0 0 90 40 Z" fill="#7dd67a" stroke="#2a6a28" stroke-width="4"/><path d="M17 40 A33 33 0 0 0 83 40 Z" fill="#ff5a7a"/><path d="M50 62 C40 55 33 49 36 43 C38 39 44 39 50 45 C56 39 62 39 64 43 C67 49 60 55 50 62Z" fill="#ffe3ec"/><circle cx="32" cy="50" r="2.4" fill="#3a0a14"/><circle cx="68" cy="50" r="2.4" fill="#3a0a14"/><circle cx="50" cy="70" r="2.4" fill="#3a0a14"/>',
+recharge: '<path d="M30 82 C18 68 22 42 42 24 C48 18 56 16 60 20 C56 24 50 28 46 36 C36 54 36 70 46 80 C42 86 34 88 30 82 Z" fill="#ffe45c" stroke="#a3790a" stroke-width="4"/><path d="M64 14 L74 12 L68 30 L78 28 L56 54 L61 36 L52 38 Z" fill="#fff6a8" stroke="#a3790a" stroke-width="3" stroke-linejoin="round"/>'
+}[s];
+return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + S + '</svg>';
+}
+const R100_FOODS = {
+"comet-crunch": { stat: "speed", name: "Comet Crunch", mat: "cryo-shard", amt: 3, cost: 4 },
+"refinery-core": { stat: "strength", name: "Power Bar", mat: "magnetic-resin", amt: 3, cost: 4 },
+"coin-magnet": { stat: "stamina", name: "Slow-Burn Leaf", mat: "volatile-alloy", amt: 3, cost: 4 },
+"heart-melon": { stat: "health", name: "Heart Melon", mat: "solar-plating", amt: 3, cost: 5 },
+"overcharge-coil": { stat: "recharge", name: "Spark Banana", mat: "incinerator-beam", amt: 2, cost: 5 }
+};
+function r100ResName(id) {
+try {
+if (MATERIALS[id])
+return MATERIALS[id].name;
+return getItemInfo(id).name;
+}
+catch (error) {
+return id;
+}
+}
+Object.keys(R100_FOODS).forEach(id => {
+const F = R100_FOODS[id], S = R100_BY[F.stat];
+const p = PERKS[id] || (PERKS[id] = { id });
+Object.assign(p, {
+id, planetId: null, species: null, name: F.name, icon: "", stat: F.stat, unlockMaterial: F.mat, unlockAmount: F.amt, buyCost: F.cost,
+effectType: "stat:" + F.stat, effectValue: 0, secondaryFoodPerkId: null,
+description: "Any pet can eat it: grows " + S.name + " (pet: " + R100_FX[F.stat].pet(5, 3).toLowerCase() + "; aboard a ship: " + S.perk + "). " +
+"Stocked by selling " + F.amt + " " + r100ResName(F.mat) + " here — or straight from your vault when you buy."
+});
+FOOD_ICON_HTML[id] = '<img src="data:image/svg+xml,' + encodeURIComponent(r100FoodSvg(F.stat)) + '" style="height:.9em;width:.9em;vertical-align:-.15em;">';
+});
+function getPerkFoodRequirement(perk) {
+return [{ perkId: perk.id, amount: 1 }];
+}
+function r100CreditFood(pid, res) {
+Object.keys(R100_FOODS).forEach(id => {
+const P = PERKS[id];
+if (P.unlockMaterial !== res)
+return;
+const total = getSoldProgress(pid, res);
+const units = Math.floor(total / P.unlockAmount);
+const given = getPerkUnitsGranted(pid, id);
+if (units > given) {
+addPerkAvailable(pid, id, given === 0 ? Math.max(3, units - given) : units - given);
+setPerkUnitsGranted(pid, id, units);
+if (!planetSave.unlockedPerks)
+planetSave.unlockedPerks = {};
+planetSave.unlockedPerks[id] = true;
+showShipToast(P.name + " in stock at the shop");
+}
+});
+}
+function trackResourceSold(planetId, resourceId, amount) {
+const r = trackResourceSold__r100.apply(this, arguments);
+try {
+r100CreditFood(planetId, resourceId);
+}
+catch (error) { }
+return r;
+}
+function r100VaultHas(pid, res) {
+if (MATERIALS[res])
+return (((planetSave.materialBanks || {})[pid] || {})[res] || 0);
+return getItemStock(pid, res);
+}
+function r100VaultCan(pid, id) {
+const P = PERKS[id];
+return !!P && r100VaultHas(pid, P.unlockMaterial) >= P.unlockAmount;
+}
+function r100VaultSell(pid, id) {
+const P = PERKS[id];
+if (!r100VaultCan(pid, id))
+return false;
+const price = computeSellPrice(pid), res = P.unlockMaterial;
+for (let i = 0; i < P.unlockAmount; i++) {
+if (MATERIALS[res])
+addToMaterialBank(pid, res, -1);
+else
+addItemStock(pid, res, -1);
+addToBank(pid, price);
+trackResourceSold(pid, res, 1);
+}
+showShipToast("Sold " + P.unlockAmount + " " + r100ResName(res) + " from the vault for " + P.unlockAmount * price + " " + COIN_ICON_HTML);
+return true;
+}
+function r100BuyState(pid, id) {
+const P = PERKS[id];
+const avail = getPerkAvailable(pid, id);
+if (avail > 0)
+return { ok: getTotalAvailableCoins(pid) >= P.buyCost, avail, vault: false };
+if (r100VaultCan(pid, id))
+return { ok: getTotalAvailableCoins(pid) + P.unlockAmount * computeSellPrice(pid) >= P.buyCost, avail: 0, vault: true };
+return { ok: false, avail: 0, vault: false };
+}
+function buyPerk(planetId, perkId) {
+const P = PERKS[perkId];
+if (!P || !P.stat)
+return;
+const B = r100BuyState(planetId, perkId);
+if (!B.avail && !B.vault) {
+showShipToast("Sell " + P.unlockAmount + " " + r100ResName(P.unlockMaterial) + " here to stock " + P.name);
+return;
+}
+if (!B.ok) {
+showShipToast("Not enough coins for " + P.name);
+return;
+}
+if (!B.avail)
+r100VaultSell(planetId, perkId);
+if (getPerkAvailable(planetId, perkId) <= 0 || !spendCoins(planetId, P.buyCost))
+return;
+addPerkAvailable(planetId, perkId, -1);
+addPerkStock(planetId, perkId, 1);
+showShipToast(P.name + " bought — it's in the vault");
+try {
+renderPlanetDetail(planetId);
+}
+catch (error) { }
+}
+function feedPerkFoodToPet(planetId, petId, perkId) {
+const P = PERKS[perkId];
+if (!P || !P.stat)
+return;
+const pet = getPetByIdAtPlanet(planetId, petId);
+if (!pet)
+return;
+const name = r100PetName(pet);
+if (getPerkStock(planetId, perkId) < 1) {
+showShipToast("No " + P.name + " in the vault");
+return;
+}
+const g = r100Grow(pet, P.stat);
+const S = R100_BY[P.stat];
+if (!g) {
+showShipToast(name + "'s " + S.name + " is already maxed");
+return;
+}
+addPerkStock(planetId, perkId, -1);
+pet.energy = Math.min(100, (pet.energy || 0) + 25);
+savePlanetProgress();
+r100.flash = { pet: pet.id, stat: P.stat, t: performance.now(), up: g.up };
+showShipToast(g.up ? name + "'s " + S.name + " rose to " + g.lvl + "!" : name + " ate the " + P.name + " — " + S.name + " " + g.prog + "/" + g.cost + " to the next pip");
+try {
+renderPlanetDetail(planetId);
+}
+catch (error) { }
+}
+function r100ShopFoods(planetId, forSale) {
+R100_STATS.forEach(S => {
+const id = S.food, P = PERKS[id];
+const avail = getPerkAvailable(planetId, id);
+const vault = !avail && r100VaultCan(planetId, id);
+if (avail > 0 || vault || getPerkUnitsGranted(planetId, id) > 0)
+forSale.push({ k: "food", r: id, n: avail, price: P.buyCost, buy: { "data-action": "buy-perk", "data-perk": id }, stockLimited: !vault });
+});
+}
+var r100 = { flash: null };
+function r100Aboard() {
+return (currentShipCargoPets || []).concat(currentShipPendingPilot ? [currentShipPendingPilot] : []);
+}
+function r100ShipSum(list, s) {
+return (list || []).reduce((a, p) => a + (p && !p.dead ? r100Stat(p, s) : 0), 0);
+}
+function r100PerkOf(list, type) {
+if (type === "coinMultiplier")
+return .03 * r100ShipSum(list, "stamina");
+if (type === "materialDropBoost")
+return .04 * r100ShipSum(list, "strength");
+if (type === "chargeRateBoost")
+return .04 * r100ShipSum(list, "recharge");
+if (type === "legShorten")
+return Math.min(.3, .012 * r100ShipSum(list, "speed"));
+if (type === "plating")
+return Math.min(.35, .02 * r100ShipSum(list, "health"));
+return 0;
+}
+function getPerkEffect(effectType) {
+try {
+return r100PerkOf(r100Aboard(), effectType);
+}
+catch (error) {
+return 0;
+}
+}
+function r65LegPoints(L) {
+const v = r65LegPoints__r100.apply(this, arguments);
+try {
+if (running) {
+const k = getPerkEffect("legShorten");
+if (k > 0)
+return Math.max(500, Math.round(v * (1 - k) / 500) * 500);
+}
+}
+catch (error) { }
+return v;
+}
+function loseOneHeart() {
+try {
+const k = getPerkEffect("plating");
+if (k > 0 && Math.random() < k) {
+floatingText("PLATING HELD", W / 2, H / 2 - 70, "#ff9ac0");
+return;
+}
+}
+catch (error) { }
+return loseOneHeart__r100.apply(this, arguments);
+}
+const R100_SHIP_ROWS = [["stamina", "coinMultiplier", "Coins"], ["strength", "materialDropBoost", "Materials"], ["recharge", "chargeRateBoost", "Charge"], ["speed", "legShorten", "Thrusters"], ["health", "plating", "Plating"]];
+function r34PerkRows(ship) {
+const list = ((ship && ship.cargoPets) || []).concat(ship && ship.pendingPilot ? [ship.pendingPilot] : []);
+if (!list.length)
+return [];
+return R100_SHIP_ROWS.map(([s, t, lab]) => {
+const v = r100PerkOf(list, t);
+return [lab, Math.min(1, v / (t === "plating" ? .35 : t === "legShorten" ? .3 : 1)), (t === "legShorten" ? "−" : "+") + Math.round(v * 100) + "%", R100_BY[s].col];
+});
+}
+function roamingPaceNow() {
+const v = roamingPaceNow__r100.apply(this, arguments);
+try {
+const pet = getRoamingPet();
+if (pet) {
+const L = r100Stat(pet, "speed"), B = r100Base(pet, "speed");
+return v * (1 + .06 * (L - B));
+}
+}
+catch (error) { }
+return v;
+}
+function r100Drain(pet) {
+try {
+return r100DrainMul(r100Stat(pet, "stamina"));
+}
+catch (error) {
+return 1;
+}
+}
+function r100Tough(pet) {
+try {
+return r100ToughMul(r100Stat(pet, "health"));
+}
+catch (error) {
+return 1;
+}
+}
+function r100ForgeEnergy(pet) {
+try {
+return Math.round(FORGE_ENERGY * r100ForgeMul(r100Stat(pet, "recharge")));
+}
+catch (error) {
+return FORGE_ENERGY;
+}
+}
+var r100PetIdx = { t: 0, map: {} };
+function r100JobMul(job) {
+try {
+const now = Date.now();
+if (now - r100PetIdx.t > 2000) {
+const m = {};
+Object.values(planetSave.pets || {}).forEach(L => (L || []).forEach(p => m[p.id] = p));
+r100PetIdx = { t: now, map: m };
+}
+const ws = (job && job.workers || []).map(id => r100PetIdx.map[id]).filter(Boolean);
+if (!ws.length)
+return 1;
+const avg = ws.reduce((a, p) => a + r100Stat(p, "strength"), 0) / ws.length;
+return Math.max(.9, Math.min(1.35, 1 + .05 * (avg - 3)));
+}
+catch (error) {
+return 1;
+}
+}
+function r100PetName(pet) {
+if (!pet)
+return "Pet";
+if (SPECIES_DISPLAY_NAMES[pet.species])
+return SPECIES_DISPLAY_NAMES[pet.species];
+return r100PlanetName(pet.homePlanetId || selectedStartPlanet) + " native";
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = "#r97Pet .r97-ring{width:min(290px,74vw,max(170px,calc(100dvh - 520px)));height:min(290px,74vw,max(170px,calc(100dvh - 520px)));}" +
+"#r97Pet .r100-st{width:100%;max-width:372px;margin-top:8px;padding:7px 9px 6px;border-radius:18px;box-sizing:border-box;" +
+"background:linear-gradient(180deg,rgba(16,28,58,.7),rgba(8,14,32,.62));border:1px solid rgba(200,235,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);}" +
+"#r97Pet .r100-hd{display:grid;grid-template-columns:24px 64px 1fr 78px;gap:6px;padding:0 4px 3px;font:800 8.5px system-ui;letter-spacing:.14em;color:#7f9cc0;}" +
+"#r97Pet .r100-hd span:last-child{text-align:right;}" +
+"#r97Pet .r100-row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:24px 64px 1fr 78px;gap:6px;align-items:center;width:100%;height:25px;padding:0 4px;border-radius:10px;cursor:pointer;}" +
+"#r97Pet .r100-row:active,#r97Pet .r100-row.sel{background:rgba(255,255,255,.07);}" +
+"#r97Pet .r100-row .ic{width:20px;height:20px;display:flex;}#r97Pet .r100-row .ic svg{width:20px;height:20px;}" +
+"#r97Pet .r100-row .nm{font:800 11.5px system-ui;color:#e6f2ff;display:flex;align-items:baseline;gap:4px;}" +
+"#r97Pet .r100-row .nm b{font:900 12px system-ui;color:var(--c);}" +
+"#r97Pet .r100-pips{display:flex;gap:3px;}" +
+"#r97Pet .r100-pips i{position:relative;flex:1;height:9px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;transform:skewX(-14deg);}" +
+"#r97Pet .r100-pips i.b{background:var(--c);opacity:.5;}" +
+"#r97Pet .r100-pips i.u{background:var(--c);box-shadow:0 0 7px var(--c);}" +
+"#r97Pet .r100-pips i.p:after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--p);background:var(--c);opacity:.45;}" +
+"#r97Pet .r100-row.flash .r100-pips i.u:last-of-type,#r97Pet .r100-row.flash{animation:r100Flash .9s ease-out;}" +
+"@keyframes r100Flash{0%{background:rgba(255,255,255,.28);}100%{background:transparent;}}" +
+"#r97Pet .r100-row .sv{font:800 10px system-ui;color:var(--c);text-align:right;white-space:nowrap;opacity:.92;}" +
+"#r97Pet .r100-row .sv.off{color:#6f82a0;}" +
+"#r97Pet .r97-foods{gap:6px;}" +
+"#r97Pet .r97-food{width:46px;height:46px;border-radius:14px;}" +
+"#r97Pet .r97-food .fi{width:30px;height:30px;}#r97Pet .r97-food .fi img,#r97Pet .r97-food .fi svg{width:30px!important;height:30px!important;}" +
+"#r97Pet .r97-food.stat{border-color:var(--c);box-shadow:inset 0 0 10px color-mix(in srgb,var(--c) 30%,transparent);}" +
+"#r97Pet .r97-food.stat.empty{opacity:.45;cursor:pointer;}" +
+"#r97Pet .r97-food .dot{position:absolute;left:4px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 5px var(--c);}" +
+"#r97Pet .r97-pop.r100-pop{top:38%;background:linear-gradient(170deg,rgba(30,40,80,.985),rgba(12,18,40,.99));}" +
+"#r97Pet .r100-pop h4 .lv{margin-left:auto;font:900 13px system-ui;color:var(--c);}" +
+"#r97Pet .r100-pop .ln{display:flex;gap:9px;align-items:flex-start;margin:7px 0;}" +
+"#r97Pet .r100-pop .ln .k{flex:none;width:62px;font:800 9px/1.5 system-ui;letter-spacing:.1em;color:#7f9cc0;}" +
+"#r97Pet .r100-pop .ln .t{color:#eaf4ff;font-weight:700;}" +
+"#r97Pet .r100-pop .fd{display:flex;align-items:center;gap:10px;margin-top:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(200,235,255,.15);}" +
+"#r97Pet .r100-pop .fd .fi{width:34px;height:34px;flex:none;}#r97Pet .r100-pop .fd .fi img{width:34px!important;height:34px!important;}" +
+"#r97Pet .r100-pop .fd small{display:block;color:#9fb6d6;font-weight:700;margin-top:2px;}" +
+"#r97Pet .r100-pop .nt{margin-top:7px;font-size:11px;color:#9fb6d6;}";
+document.head.appendChild(st);
+})();
+function r100Pips(pet, s) {
+const L = r100Stat(pet, s), B = Math.min(L, r100Base(pet, s));
+const prog = ((pet.stp || {})[s] || 0) / r100Cost(L);
+let h = "";
+for (let i = 1; i <= 10; i++) {
+if (i <= B)
+h += '<i class="b"></i>';
+else if (i <= L)
+h += '<i class="u"></i>';
+else if (i === L + 1 && prog > 0)
+h += '<i class="p" style="--p:' + Math.round(prog * 100) + '%"></i>';
+else
+h += "<i></i>";
+}
+return h;
+}
+function r100StatsHtml(pet) {
+return '<div class="r100-hd"><span></span><span>STATS</span><span></span><span>ON A SHIP</span></div>' + R100_STATS.map(S => {
+const L = r100Stat(pet, S.id);
+return '<button class="r100-row" data-s="' + S.id + '" style="--c:' + S.col + '"><span class="ic">' + S.icon + '</span><span class="nm">' + S.name + '</span>' +
+'<span class="r100-pips">' + r100Pips(pet, S.id) + '</span><span class="sv">' + R100_FX[S.id].short(L) + '</span></button>';
+}).join("");
+}
+function r97Food(pid, pet) {
+const out = [];
+let items = [];
+try {
+items = r26FoodItems(pid);
+}
+catch (error) { }
+out.push(items.find(d => d.k === "snack") || { k: "snack", r: "berry", n: 0 });
+const ex = items.find(d => d.k === "extra");
+if (ex)
+out.push(ex);
+R100_STATS.forEach(S => out.push({ k: "food", r: S.food, n: getPerkStock(pid, S.food), stat: S.id }));
+return out;
+}
+function r97Render() {
+const r = r97Render__r100.apply(this, arguments);
+try {
+const el = document.getElementById("r97Pet");
+const pet = r97PetNow();
+if (!el || !pet)
+return r;
+el.querySelector(".r97-name").textContent = r100PetName(pet);
+const po = el.querySelector(".r97-orb.perk");
+if (po)
+po.remove();
+let box = el.querySelector(".r100-st");
+if (!box) {
+box = document.createElement("div");
+box.className = "r100-st";
+el.querySelector(".r97-cap").after(box);
+box.addEventListener("click", e => {
+const b = e.target.closest(".r100-row");
+if (!b)
+return;
+e.stopPropagation();
+try {
+sound("click");
+}
+catch (error) { }
+r100StatPop(b.dataset.s);
+});
+}
+box.innerHTML = r100StatsHtml(pet);
+const f = r100.flash;
+if (f && f.pet === pet.id && performance.now() - f.t < 900) {
+const row = box.querySelector('.r100-row[data-s="' + f.stat + '"]');
+if (row)
+row.classList.add("flash");
+}
+if (r97.pop && r97.pop.indexOf("stat:") === 0) {
+const row = box.querySelector('.r100-row[data-s="' + r97.pop.slice(5) + '"]');
+if (row)
+row.classList.add("sel");
+}
+const list = r97Food(r97.pid, pet);
+el.querySelectorAll(".r97-foods .r97-food").forEach((node, i) => {
+const d = list[i];
+if (!d || !d.stat)
+return;
+node.classList.add("stat");
+node.style.setProperty("--c", R100_BY[d.stat].col);
+if (!node.querySelector(".dot"))
+node.insertAdjacentHTML("beforeend", '<span class="dot"></span>');
+if (!d.n)
+node.addEventListener("click", e => {
+e.stopPropagation();
+r100StatPop(d.stat);
+});
+});
+const t = el.querySelector(".r97-tray .t");
+if (t)
+t.textContent = list.some(d => d.n) ? "DRAG FOOD ONTO " + r100PetName(pet).toUpperCase() + " TO FEED IT" : "THE VAULT HAS NO FOOD — TAP A STAT TO STOCK UP";
+}
+catch (error) { }
+return r;
+}
+function r97Feed(pet, d) {
+if (d && d.k === "food" && PERKS[d.r] && PERKS[d.r].stat && !r100CanEat(PERKS[d.r], pet)) {
+showShipToast(r100PetName(pet) + "'s " + R100_BY[PERKS[d.r].stat].name + " is already maxed");
+return false;
+}
+return r97Feed__r100.apply(this, arguments);
+}
+function r100StatPop(s) {
+const pet = r97PetNow();
+const el = document.getElementById("r97Pet");
+if (!pet || !el)
+return;
+const key = "stat:" + s;
+const old = el.querySelector(".r97-pop");
+if (old) {
+old.remove();
+if (r97.pop === key) {
+r97.pop = null;
+r97Render();
+return;
+}
+}
+r97.pop = key;
+const S = R100_BY[s], pid = r97.pid, P = PERKS[S.food];
+const L = r100Stat(pet, s), B = r100Base(pet, s);
+const have = getPerkStock(pid, S.food);
+const BS = r100BuyState(pid, S.food);
+const prog = (pet.stp || {})[s] || 0, cost = r100Cost(L);
+const box = document.createElement("div");
+box.className = "r97-pop r100-pop";
+box.style.setProperty("--c", S.col);
+box.innerHTML = '<h4>' + S.icon.replace("<svg ", '<svg style="width:26px;height:26px" ') + ' ' + S.name + '<span class="lv">' + L + ' / 10</span></h4>' +
+'<div class="ln"><span class="k">ON PLANET</span><span class="t">' + R100_FX[s].pet(L, B) + '</span></div>' +
+'<div class="ln"><span class="k">ABOARD</span><span class="t">' + S.perk + ' · ' + R100_FX[s].ship(L) + '</span></div>' +
+'<div class="fd"><span class="fi">' + getFoodIconHtml(S.food) + '</span><span><b>' + P.name + '</b> · ' + have + ' in the vault' +
+'<small>' + (L >= 10 ? "Maxed out" : "Next pip: " + prog + " / " + cost + " eaten") + '</small></span></div>' +
+'<div class="btns"><button class="neon-btn primary" data-k="feed" ' + (have && L < 10 ? "" : "disabled") + '>Feed</button>' +
+(BS.avail || BS.vault ? '<button class="neon-btn" data-k="buy" ' + (BS.ok ? "" : "disabled") + '>Buy · ' + P.buyCost + ' ' + COIN_ICON_HTML + '</button>' : "") + '</div>' +
+(BS.vault ? '<div class="nt">Sells ' + P.unlockAmount + ' ' + r100ResName(P.unlockMaterial) + ' from your vault to stock it.</div>' :
+!BS.avail ? '<div class="nt">Sell ' + P.unlockAmount + ' ' + r100ResName(P.unlockMaterial) + ' here to put ' + P.name + ' on the shop shelf.</div>' :
+'<div class="nt">' + BS.avail + ' on the shop shelf here.</div>');
+box.addEventListener("click", e => {
+e.stopPropagation();
+const b = e.target.closest("button[data-k]");
+if (!b)
+return;
+if (b.dataset.k === "feed") {
+const p = r97PetNow();
+if (p)
+r97Feed(p, { k: "food", r: S.food, n: have });
+}
+else if (b.dataset.k === "buy") {
+try {
+worldRunAction({ "data-action": "buy-perk", "data-perk": S.food });
+}
+catch (error) { }
+}
+setTimeout(() => {
+const o = el.querySelector(".r97-pop");
+if (o)
+o.remove();
+r97.pop = null;
+r100StatPop(s);
+}, 120);
+});
+el.querySelector(".r97-stage").appendChild(box);
+el.querySelectorAll(".r100-row").forEach(r => r.classList.toggle("sel", r.dataset.s === s));
+}
+function r27PetInfoHtml(planetId, species) {
+let h = r27PetInfoHtml__r100.apply(this, arguments);
+try {
+const fake = { species, homePlanetId: planetId, r100m: 1 };
+const bars = R100_STATS.map(S => {
+const v = r100Stat(fake, S.id);
+return '<span title="' + S.name + '" style="display:flex;align-items:center;gap:3px"><span style="width:14px;height:14px;display:inline-flex">' + S.icon.replace("<svg ", '<svg style="width:14px;height:14px" ') + '</span>' +
+'<span style="display:inline-flex;gap:1px">' + Array.from({ length: 5 }, (_, i) => '<i style="display:block;width:4px;height:8px;border-radius:1px;background:' + (i < v ? S.col : "rgba(255,255,255,.12)") + '"></i>').join("") + '</span></span>';
+}).join("");
+h = h.replace(/<div class="pvp-row"><span class="pvp-label">✨ Perk<\/span>[\s\S]*<\/div>$/, '<div class="pvp-row"><span class="pvp-label">Stats</span><span style="display:flex;flex-wrap:wrap;gap:4px 8px">' + bars + '</span></div>');
+if (species === "procedural")
+h = h.replace('<div class="pvp-name">Native</div>', '<div class="pvp-name">' + r100PlanetName(planetId) + ' native</div>');
+}
+catch (error) { }
+return h;
+}
+function drawSpacePet(...a) {
+try {
+if (a[7] === "procedural" && r57Cur && r57Cur.homePlanetId)
+a[1] = r57Cur.homePlanetId;
+}
+catch (error) { }
+return drawSpacePet__r100.apply(this, a);
 }
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
@@ -77822,7 +79213,7 @@ showShipToast(perk.name +
 " now available to buy!");
 }
 }
-function trackResourceSold(planetId, resourceId, amount) {
+function trackResourceSold__r100(planetId, resourceId, amount) {
 if (!planetSave.soldCounts) {
 planetSave.soldCounts = {};
 }
@@ -77947,7 +79338,7 @@ planetSave.unlockedStructures[planetId] = {};
 planetSave.unlockedStructures[planetId][structureId] = true;
 savePlanetProgress();
 }
-function buyPerk(planetId, perkId) {
+function buyPerk__old(planetId, perkId) {
 const perk = PERKS[perkId];
 if (!perk ||
 (perk.planetId !== planetId &&
@@ -77962,7 +79353,7 @@ addPerkStock(planetId, perkId, 1);
 showShipToast(perk.name + " purchased!");
 renderPlanetDetail(planetId);
 }
-function feedPerkFoodToPet(planetId, petId, perkId) {
+function feedPerkFoodToPet__old(planetId, petId, perkId) {
 const perk = PERKS[perkId];
 if (!perk)
 return;
@@ -83076,7 +84467,7 @@ return;
 if (carrier.carry.k !== "food")
 return;
 const perk = PERKS[carrier.carry.r];
-if (!perk || perk.species !== eater.species) {
+if (!perk || !r100CanEat(perk, eater)) {
 showShipToast((SPECIES_DISPLAY_NAMES[eater.species] || "This pet") +
 " won't eat " + (perk ? perk.name : "that"));
 return;
@@ -83180,7 +84571,7 @@ kind: "pet",
 pet,
 isRoamer,
 accept: (d, src) => !(src && src.t === "pet" && src.p === pet.id) && (!pet.carry ||
-(d.k === "food" && PERKS[d.r] && PERKS[d.r].species === pet.species) ||
+(d.k === "food" && PERKS[d.r] && r100CanEat(PERKS[d.r], pet)) ||
 (d.k === "snack" && pet.energy < 100 && src && (src.t === "pet" || src.t === "vault")) ||
 (d.k === "extra" && EXTRA_ITEMS[d.r] && EXTRA_ITEMS[d.r].energy && src && (src.t === "pet" || src.t === "vault"))),
 drop: (d, src) => {
@@ -83200,11 +84591,11 @@ if (d.k === "snack" && pet.energy < 100 && src && src.t === "vault") {
 worldRunAction({ "data-action": "feed-pet", "data-pet": pet.id });
 return;
 }
-if (d.k === "food" && PERKS[d.r] && PERKS[d.r].species === pet.species && src && src.t === "pet") {
+if (d.k === "food" && PERKS[d.r] && r100CanEat(PERKS[d.r], pet) && src && src.t === "pet") {
 worldRunAction({ "data-action": "carry-feed", "data-pet": src.p, "data-target": pet.id });
 return;
 }
-if (d.k === "food" && PERKS[d.r] && PERKS[d.r].species === pet.species && src && src.t === "vault") {
+if (d.k === "food" && PERKS[d.r] && r100CanEat(PERKS[d.r], pet) && src && src.t === "vault") {
 worldRunAction({ "data-action": "feed-perk-food", "data-pet": pet.id, "data-perk": d.r });
 return;
 }
@@ -83916,7 +85307,7 @@ if (g.desc && g.desc.k === "pet") {
 const pet = getPets(selectedStartPlanet).find(x => x.id === g.desc.r);
 if (pet) {
 try {
-drawSpacePet(c, selectedStartPlanet, g.x, g.y - 22, 40, pet.energy, performance.now() / 400, pet.species, false, "builder", 1);
+drawSpacePet(c, ((pet && pet.homePlanetId) || selectedStartPlanet), g.x, g.y - 22, 40, pet.energy, performance.now() / 400, pet.species, false, "builder", 1);
 }
 catch (error) { }
 }
@@ -84661,11 +86052,7 @@ Object.values(SHOP_ITEMS).forEach(it => {
 if (it !== local && isForeignItemUnlockedAt(planetId, it.id))
 forSale.push({ k: "item", r: it.id, n: 1, price: it.cost, buy: { "data-action": "buy", "data-item": it.id } });
 });
-Object.values(PERKS).forEach(pk => {
-const sold = pk.planetId === planetId || isForeignPerkAvailableAt(planetId, pk.id);
-if (sold && (getPerkAvailable(planetId, pk.id) > 0 || isPerkUnlocked(pk.id)))
-forSale.push({ k: "food", r: pk.id, n: getPerkAvailable(planetId, pk.id), price: pk.buyCost, buy: { "data-action": "buy-perk", "data-perk": pk.id }, stockLimited: true });
-});
+r100ShopFoods(planetId, forSale);
 list.push({ v: -2, draw: () => {
 const a = roomWallPt(.04, .78), b = roomWallPt(.78, .78);
 roomNeonPath(c, st.colour, 2, () => { c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); });
@@ -84815,7 +86202,7 @@ if (held)
 return;
 try {
 r57Cur = pet;
-drawSpacePet(c, planetId, p.x, p.y - size * .5, size, pet.energy, seed + time * 2, pet.species, role === "builder", pet.hat || "builder", facing);
+drawSpacePet(c, ((pet && pet.homePlanetId) || planetId), p.x, p.y - size * .5, size, pet.energy, seed + time * 2, pet.species, role === "builder", pet.hat || "builder", facing);
 }
 catch (error) { }
 worldDrawCarried(c, pet, p.x, p.y - size * .5, size, false);
@@ -84980,7 +86367,7 @@ c.restore();
 roomNeonPath(c, st.accent, 2, () => c.ellipse(p.x, p.y - 26 * p.s, 28 * p.s, 34 * p.s, 0, 0, Math.PI * 2));
 if (ship.pendingPilot && !(roamingShipId === ship.id)) {
 try {
-drawSpacePet(c, planetId, p.x, p.y - 30 * p.s, 34 * p.s, ship.pendingPilot.energy, performance.now() / 900, ship.pendingPilot.species, false, "builder", 1);
+drawSpacePet(c, ((ship.pendingPilot && ship.pendingPilot.homePlanetId) || planetId), p.x, p.y - 30 * p.s, 34 * p.s, ship.pendingPilot.energy, performance.now() / 900, ship.pendingPilot.species, false, "builder", 1);
 }
 catch (error) { }
 }
@@ -85058,7 +86445,7 @@ const x = box.x - box.w / 2 + box.w * ((slot % cols) + .5) / cols;
 const y = box.top + size * .7 + Math.floor(slot / cols) * size * 1.05;
 slot++;
 try {
-drawSpacePet(c, planetId, x, y, size * .95, cp.energy, performance.now() / 800 + slot, cp.species, false, "builder", -1);
+drawSpacePet(c, ((cp && cp.homePlanetId) || planetId), x, y, size * .95, cp.energy, performance.now() / 800 + slot, cp.species, false, "builder", -1);
 }
 catch (error) { }
 world.hits.push({ x, y, r: size * .6, z: 8, onTap: () => worldShowBubble({
@@ -85302,7 +86689,7 @@ const ghost = world.effects.some(e => e.type === "ghost-shield" && e.petId === p
 c.save();
 if (ghost)
 c.globalAlpha = .45 + .2 * Math.sin(performance.now() / 60);
-withPetBack(roamingHeadingUp, () => drawSpacePet(c, selectedStartPlanet, p.x, p.y - size * .5, size, pet.energy, anim, pet.species, false, "builder", roamingFacingScale));
+withPetBack(roamingHeadingUp, () => drawSpacePet(c, ((pet && pet.homePlanetId) || selectedStartPlanet), p.x, p.y - size * .5, size, pet.energy, anim, pet.species, false, "builder", roamingFacingScale));
 c.restore();
 worldDrawCarried(c, pet, p.x, p.y - size * .5, size, true);
 world.hits.push({ x: p.x, y: p.y - size * .5, r: size * .55, z: 25, passThrough: true, onTap: () => worldUseCarried(pet, { x: p.x, y: p.y - size * 1.2 }) });
@@ -88102,7 +89489,7 @@ c.scale(roamPetScale, roamPetScale);
 c.translate(-roamPetProj.x, -roamPetProj.y);
 }
 r20Around(c, roamPetProj.x, roamPetProj.y, "upright", 1);
-drawPetOnTerrain(c, globeTerrainAt(selectedStartPlanet, roamingLat, roamingLon), roamPetProj.x, roamPetProj.y, roamPetSize, performance.now() / 1000, () => withPetBack(roamingHeadingUp, () => drawSpacePet(c, selectedStartPlanet, roamPetProj.x, roamPetProj.y, roamPetSize, pet.energy, roamAnimSeed, pet.species, false, "builder", roamingFacingScale)));
+drawPetOnTerrain(c, globeTerrainAt(selectedStartPlanet, roamingLat, roamingLon), roamPetProj.x, roamPetProj.y, roamPetSize, performance.now() / 1000, () => withPetBack(roamingHeadingUp, () => drawSpacePet(c, ((pet && pet.homePlanetId) || selectedStartPlanet), roamPetProj.x, roamPetProj.y, roamPetSize, pet.energy, roamAnimSeed, pet.species, false, "builder", roamingFacingScale)));
 worldDrawCarried(c, pet, roamPetProj.x, roamPetProj.y, roamPetSize, true);
 world.hits.push({
 x: roamPetProj.x,
@@ -97546,7 +98933,7 @@ return (pet
 ? getPerkForSpecies(pet.species).id
 : null);
 }
-function getPerkEffect(effectType) {
+function getPerkEffect__old(effectType) {
 let total = 0;
 ((currentShipCargoPets || []).concat(currentShipPendingPilot
 ? [currentShipPendingPilot]
