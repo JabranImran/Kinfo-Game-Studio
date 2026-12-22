@@ -5189,7 +5189,7 @@ document.body.appendChild(box);
 catch (diagError) {
 }
 }
-const LEADERBOARD_URL = "https://script.google.com/macros/s/AKfycbxMEZyfxQ2R2oHdr5wlPCCxdO34s1wAc-ZZC4b3xLf6IB0wpHOq734DQXC3HWmvb2sV/exec";
+const LEADERBOARD_URL = "";
 const PLANETS = [
 {
 id: "earth",
@@ -6790,7 +6790,7 @@ return ((planet ? planet.unlockRank || 0 : 0) +
 3 +
 (styleIndex - 3) * 2);
 }
-function isPetStyleUnlocked(planetId, styleIndex) {
+function isPetStyleUnlocked__r103(planetId, styleIndex) {
 const neededRank = getPetStyleUnlockRank(planetId, styleIndex);
 if (neededRank === null)
 return true;
@@ -9057,8 +9057,8 @@ return FORGE_RECIPES[forgeRecipeKey(pet)] || null;
 function forgeRecipeHtml(recipe) {
 if (!recipe)
 return "—";
-const out = forgedItemId(recipe[0], recipe[1]);
-return getItemIconHtml(recipe[0]) + ' + ' + getItemIconHtml(recipe[1]) + ' → ' + forgedIconHtml(out) + ' <b>' + getForgedInfo(out).name + '</b>';
+const out = forgedItemId(recipe);
+return recipe.map(id => getItemIconHtml(id)).join(' + ') + ' → ' + forgedIconHtml(out) + ' <b>' + getForgedInfo(out).name + '</b>';
 }
 function forgeBlocker(planetId, pet) {
 const recipe = forgeRecipeFor(pet);
@@ -9089,7 +9089,7 @@ recipe.forEach(id => {
 if (getItemStock(planetId, id) > 0)
 addItemStock(planetId, id, -1);
 });
-const out = forgedItemId(recipe[0], recipe[1]);
+const out = forgedItemId(recipe);
 addItemStock(planetId, out, 1);
 pet.energy = Math.max(0, pet.energy - r100ForgeEnergy(pet));
 if (!planetSave.forgedKinds)
@@ -10165,7 +10165,7 @@ let html = '<div class="pet-role-panel">' +
 '<div class="pet-role-panel-title">⚒ Forge recipe</div>' +
 '<div class="pet-role-panel-text">' + forgeRecipeHtml(recipe) + '</div>';
 if (recipe) {
-const out = forgedItemId(recipe[0], recipe[1]);
+const out = forgedItemId(recipe);
 html += '<div class="pet-role-panel-note">' + getForgedInfo(out).description + '</div>';
 }
 if (hasStructure(planetId, "powerup-forge")) {
@@ -11084,7 +11084,7 @@ draw: () => {
 const c = o.c;
 const appear = Math.min(1, (performance.now() - yardSeen[ship.id]) / 450);
 const claim = shipClaimedByOther(ship);
-const scale = r19SurfScale * .55;
+const scale = r19SurfScale * .55 * r103P(proj);
 const up = Math.atan2(proj.y - o.cy, proj.x - o.cx) + Math.PI / 2;
 c.save();
 c.globalAlpha *= appear;
@@ -12347,7 +12347,7 @@ bossLastSync = 0;
 mpSend({ type: "fieldEvent", event: { kind: "bossFall", owner: bossMyId() } });
 bossCelebrate(bossMyId());
 }
-function bossCelebrate(owner) {
+function bossCelebrate__r103(owner) {
 bossSyncLook(true);
 if (running && (worldState === "field" || worldState === "orbital")) {
 for (let i = 0; i < 4; i++)
@@ -14092,7 +14092,7 @@ look.clouds.lineColour = look.clouds.line;
 bossLushCache = look;
 return look;
 }
-function bossSyncLook(force) {
+function bossSyncLook__r103(force) {
 if (typeof PLANET_LOOKS === "undefined" || !PLANET_LOOKS[NEM])
 return;
 const owner = running ? bossFlightOwner() : bossSurfaceOwner();
@@ -15673,7 +15673,7 @@ const ll = cp.at && cp.at.t === "planet" ? cp.at : corpseDefaultSpot(cp.id);
 const pr = projectSphere(ll.lat, ll.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
 if (!pr.visible)
 return;
-const size = Math.max(10, r19SurfScale * r93PetBase());
+const size = Math.max(6, r19SurfScale * r93PetBase() * r103P(pr));
 queue.push({
 anchor: pr,
 z: p.groundDepthAt(pr.x, pr.y),
@@ -20481,7 +20481,7 @@ const name = speciesId === "procedural" ? "Native" : (SPECIES_DISPLAY_NAMES[spec
 return ('<div class="pv-cell' + (unlocked ? '' : ' locked') + '" data-species="' + speciesId + '" data-planet="' + planetId + '">' +
 '<canvas id="petSpeciesPreview_' + planetId + '_' + i + '" width="64" height="64"></canvas>' +
 '<div class="pv-tag"><span class="pv-code">' + rows[Math.floor(i / 3) % 8] + (i % 3 + 1) + '</span>' +
-(unlocked ? name : '🔒 Level ' + getPetStyleUnlockRank(planetId, i)) + '</div>' +
+(unlocked ? name : planetId === NEM ? 'Free Nemesis' : '🔒 Level ' + getPetStyleUnlockRank(planetId, i)) + '</div>' +
 '</div>');
 }).join('');
 return ('<div class="pet-vend">' +
@@ -21171,8 +21171,8 @@ perkHtml = '<span class="pvp-icon">' + getFoodIconHtml(perk.id) + '</span><span>
 }
 let forgeHtml = '<span class="pvp-none">—</span>';
 if (recipe) {
-const out = forgedItemId(recipe[0], recipe[1]);
-forgeHtml = '<span class="pvp-icon">' + getItemIconHtml(recipe[0]) + '<i>+</i>' + getItemIconHtml(recipe[1]) + '</span><span><b>' + getForgedInfo(out).name + '</b></span>';
+const out = forgedItemId(recipe);
+forgeHtml = '<span class="pvp-icon">' + recipe.map(id => getItemIconHtml(id)).join('<i>+</i>') + '</span><span><b>' + getForgedInfo(out).name + '</b></span>';
 }
 return ('<div class="pvp-name">' + name + '</div>' +
 '<div class="pvp-row"><span class="pvp-label">⚒ Forge</span>' + forgeHtml + '</div>' +
@@ -32228,7 +32228,7 @@ rock.model = null;
 }
 return r;
 }
-function drawOrbitalScene() {
+function drawOrbitalScene__r103() {
 r38ApplyCamera(ctx);
 if (r38.nexus)
 return r38DrawNexusScene();
@@ -40744,7 +40744,7 @@ g[k] = (g[k] || 0) + 1;
 });
 return Object.keys(g).map(k => ({ k: "sat", r: k, n: g[k] }));
 }
-function worldItemInfo(d) {
+function worldItemInfo__r103(d) {
 if (d && d.k === "sat") {
 const s = r44SatOf(d.r);
 return {
@@ -60696,7 +60696,7 @@ if (!o.pr.visible)
 return;
 queue.push({ z: p.groundDepthAt(o.pr.x, o.pr.y), alpha: 1, r20Fade: 1, draw: () => {
 c.save();
-r20Around(c, o.pr.x, o.pr.y, "radial", r19SurfScale);
+r20Around(c, o.pr.x, o.pr.y, "radial", r19SurfScale * r103P(o.pr));
 c.translate(o.pr.x, o.pr.y);
 try {
 r63View = { vLat: p.viewLat, vLon: p.viewLon, cx: p.cx, cy: p.cy, R: p.R };
@@ -62077,7 +62077,7 @@ if (!pr.visible)
 return;
 queue.push({ z: p.groundDepthAt(pr.x, pr.y), alpha: 1, r20Fade: 1, draw: () => {
 c.save();
-r20Around(c, pr.x, pr.y, "radial", r19SurfScale);
+r20Around(c, pr.x, pr.y, "radial", r19SurfScale * r103P(pr));
 c.translate(pr.x, pr.y);
 try {
 r63View = { vLat: p.viewLat, vLon: p.viewLon, cx: p.cx, cy: p.cy, R: p.R };
@@ -67972,7 +67972,7 @@ text: "One of the vines Nemesis reaches into orbit with. Up there it swats ships
 } });
 });
 }
-function plantSurfaceEntries(queue, p, b, owner, now) {
+function plantSurfaceEntries__r103(queue, p, b, owner, now) {
 const r = plantSurfaceEntries__r90(queue, p, b, owner, now);
 try {
 if (b && !b.defeated)
@@ -68063,7 +68063,7 @@ console.error(error);
 }
 return bossSurfHitEnemy__r91.apply(this, arguments);
 }
-function r29RaiderPos(en, b, now) {
+function r29RaiderPos__r103(en, b, now) {
 const a = b && b.attack, f = a && a.fleet && a.fleet[en.i];
 const s = f && r29R[f.id];
 if (s && (bossSurf.stun[en.key] || 0) > now) {
@@ -68728,7 +68728,7 @@ if (!o.pr.visible)
 return;
 queue.push({ z: p.groundDepthAt(o.pr.x, o.pr.y), alpha: 1, r20Fade: 1, draw: () => {
 c.save();
-r20Around(c, o.pr.x, o.pr.y, "radial", r19SurfScale);
+r20Around(c, o.pr.x, o.pr.y, "radial", r19SurfScale * r103P(o.pr));
 c.translate(o.pr.x, o.pr.y);
 try {
 r63View = { vLat: p.viewLat, vLon: p.viewLon, cx: p.cx, cy: p.cy, R: p.R };
@@ -70228,7 +70228,7 @@ queue.push({ z: p.groundDepthAt(pr.x, pr.y), alpha: 1, r20Fade: 1, draw: () => {
 const c = p.c;
 c.save();
 try {
-r20Around(c, pr.x, pr.y, "radial", r19SurfScale);
+r20Around(c, pr.x, pr.y, "radial", r19SurfScale * r103P(pr));
 c.translate(pr.x, pr.y);
 r63View = { vLat: p.viewLat, vLon: p.viewLon, cx: p.cx, cy: p.cy, R: p.R };
 r63Render(c, pr.x, pr.y, u, key, "keep", (s, o) => R63_MODELS["r92-studio"](s, o), { lat: at.lat, lon: at.lon });
@@ -70399,7 +70399,7 @@ const pet = getRoamingPet && getRoamingPet();
 const recipe = forgeRecipeFor(pet);
 if (!recipe)
 return;
-const out = forgedItemId(recipe[0], recipe[1]);
+const out = forgedItemId(recipe);
 list.push({ v: .465, draw: () => {
 const p = roomFloorPt(.5, .46);
 const s = p.s;
@@ -76630,7 +76630,7 @@ if (S.rock[r.id])
 r.lvl = S.rock[r.id];
 });
 }
-function getPetStyleUnlockRank(planetId, styleIndex) {
+function getPetStyleUnlockRank__r103(planetId, styleIndex) {
 if (styleIndex < 3)
 return null;
 const v = r101Schedule().pet[planetId + ":" + styleIndex];
@@ -77690,7 +77690,7 @@ mq.push(s.name);
 const pq = [];
 PLANETS.slice().sort((a, b) => (a.unlockRank || 0) - (b.unlockRank || 0)).forEach(p => {
 getPetRosterForPlanet(p.id).forEach((sp, i) => {
-if (i >= 3)
+if (i >= 3 && p.id !== NEM)
 pq.push({ key: p.id + ":" + i, min: (p.unlockRank || 0) + 1, layer: i - 3, pr: p.unlockRank || 0 });
 });
 });
@@ -77727,6 +77727,1271 @@ r97Helmet(c, q.x, py, size, t);
 }
 catch (error) { }
 }
+function r103P(pr) {
+const k = (R53V && R53V.pk) || 0;
+return k > 0 && pr ? 1 + (r53Persp(pr) - 1) * k : 1;
+}
+function r103Rnd(i) {
+const v = Math.sin(i * 127.1 + 11.7) * 43758.5453;
+return v - Math.floor(v);
+}
+function r103Clip(pts, h) {
+const out = [];
+for (let i = 0; i < pts.length; i++) {
+const a = pts[i], b = pts[(i + 1) % pts.length];
+const da = h(a) - a[2], db = h(b) - b[2];
+if (da >= 0)
+out.push(a);
+if ((da >= 0) !== (db >= 0)) {
+const t = da / (da - db);
+out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+}
+}
+return out;
+}
+function r103SiteModel(s, o, model, frac, ruin, working) {
+const n0 = s.F.length;
+model(s, o);
+const F = s.F.splice(n0);
+let H = 0, x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+F.forEach(f => {
+if (!f.pts || f.flat)
+return;
+f.pts.forEach(p => {
+H = Math.max(H, p[2]);
+if (p[2] > .03 && p[2] < .3) {
+x0 = Math.min(x0, p[0]);
+x1 = Math.max(x1, p[0]);
+y0 = Math.min(y0, p[1]);
+y1 = Math.max(y1, p[1]);
+}
+});
+});
+if (x0 > x1) {
+x0 = y0 = -.4;
+x1 = y1 = .4;
+}
+const base = ruin ? .24 : .05, cut = H * (base + (1.04 - base) * frac), jag = (ruin ? .16 : .03) * (1 - frac) * Math.min(1, H);
+const top = p => cut + jag * (Math.sin(p[0] * 8.3 + 1) + Math.cos(p[1] * 7.1 + 2) * .8);
+F.forEach((f, i) => {
+if (f.sprite) {
+if (f.at[2] < cut - .05 && !ruin)
+s.F.push(f);
+return;
+}
+if (f.flat) {
+s.F.push(f);
+return;
+}
+const lift = (r103Rnd(i) - .5) * jag * 1.4;
+const pts = r103Clip(f.pts, p => top(p) + lift);
+if (pts.length < 3)
+return;
+const g = Object.assign({}, f, { pts });
+if (f.paint && !f.uv && !f.uvq)
+g.uvq = f.pts;
+const soot = ruin ? (1 - frac) * .5 : 0;
+if (soot > 0) {
+if (typeof f.col === "string" && f.col[0] === "#")
+g.col = r96Css(r96Mix(r96Hex(f.col), [52, 44, 44], soot));
+if (f.paint) {
+const paint = f.paint;
+g.paint = (c, w, h, ...z) => {
+paint(c, w, h, ...z);
+c.fillStyle = "rgba(34,26,28," + soot * .8 + ")";
+c.fillRect(-.02, -.02, w + .04, h + .04);
+};
+}
+}
+s.F.push(g);
+const nz = Math.abs(f.n[2]) / (Math.hypot(f.n[0], f.n[1], f.n[2]) || 1);
+if (nz < .6 && !f.glass)
+s.F.push({ pts: pts.slice().reverse(), n: [-f.n[0], -f.n[1], -f.n[2]], col: ruin ? "#3a3238" : "#5a6480", g: f.g, bias: -.002 });
+});
+const E = { stroke: "#1b2236", lw: .011 };
+s.g = 3;
+const rocks = Math.round((ruin ? 15 : 6) * (1 - frac * .8));
+for (let i = 0; i < rocks; i++) {
+const a = r103Rnd(i + 3) * Math.PI * 2, k = .85 + r103Rnd(i + 31) * .4, r = .035 + .05 * r103Rnd(i + 57);
+const x = (x0 + x1) / 2 + Math.cos(a) * (x1 - x0) / 2 * k, y = (y0 + y1) / 2 + Math.sin(a) * (y1 - y0) / 2 * k;
+r98Prism(s, [x, y, 0], r98Norm([Math.cos(a * 3) * .4, Math.sin(a * 5) * .4, 1]), r * .9, r, r * .6, r * .35, 5, ["#6a6472", "#7d7280", "#565064", "#8a6a58"][i % 4], E);
+}
+if (ruin)
+for (let i = 0; i < 4; i++) {
+const a = i * 1.7 + .4, x = (x0 + x1) / 2 + Math.cos(a) * (x1 - x0) * .3, y = (y0 + y1) / 2 + Math.sin(a) * (y1 - y0) * .3;
+r98Prism(s, [x, y, .03], r98Norm([Math.cos(a + 1), Math.sin(a + 1), .55]), .2 * (1.1 - frac), .016, .014, 0, 4, "#4a3830", E);
+}
+if (!ruin || working || frac > 0) {
+const m = .05, top2 = Math.max(.28, Math.min(H * 1.02, cut + .14)), col = working ? "#ffc94a" : "#8a9ac0";
+const C = [[x0 - m, y1 + m], [x1 + m, y1 + m], [x1 + m, y0 - m], [x0 - m, y0 - m]];
+s.g = 4;
+C.forEach(p => r98Prism(s, [p[0], p[1], 0], [0, 0, 1], top2, .014, .014, 0, 4, col, E));
+for (let z = .17; z < top2 - .02; z += .19)
+C.forEach((p, i) => {
+const q = C[(i + 1) % 4], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+if (L > .01)
+r98Prism(s, [p[0], p[1], z], [(q[0] - p[0]) / L, (q[1] - p[1]) / L, 0], L, .009, .009, 0, 4, col, E);
+});
+s.box(x0 - m, x1 + m, y1 + m - .012, y1 + m + .05, top2 - .05, top2 - .032, "#a9794a", null, E);
+}
+if (ruin && frac < .6)
+[[-.18, .05, 0], [.2, -.08, 1.4]].forEach(q => s.sprite(q[0], q[1], Math.max(.1, cut * .7), (c, U, t) => {
+for (let i = 0; i < 4; i++) {
+const k = (t * .32 + i * .25 + q[2]) % 1;
+c.globalAlpha = Math.sin(Math.min(1, k * 1.3) * Math.PI) * .34 * (1 - frac);
+c.fillStyle = "#9a94a4";
+c.beginPath();
+c.arc(Math.sin(t * .8 + i * 2 + q[2]) * U * .04 + k * U * .07, -k * U * .5, U * (.035 + k * .075), 0, Math.PI * 2);
+c.fill();
+}
+}, { bias: .2 }));
+}
+function r103IsRuin(id) {
+try {
+if (r30IsCore(id))
+return r30Ruined(selectedStartPlanet, id);
+return !!(((planetSave.ruined || {})[selectedStartPlanet] || {})[id]);
+}
+catch (error) {
+return false;
+}
+}
+function r103DrawSite(c, item, S, ix, iy, lat, lon) {
+const id = item.structureId, model = R63_MODELS[id], job = item.site;
+if (!model || !job)
+return false;
+try {
+const frac = siteFraction(job), working = (job.lastN || 0) > 0, ruin = r103IsRuin(id);
+r63Render(c, ix, iy, S * .72, "s:" + selectedStartPlanet + ":" + id, "home", (s, o) => r103SiteModel(s, o, model, frac, ruin, working), { lat, lon });
+c.save();
+const bw = S * .72, bh = Math.max(4, S * .055), by = S * .13;
+c.fillStyle = "rgba(4,8,22,.85)";
+c.strokeStyle = "rgba(188,236,255,.5)";
+c.lineWidth = 1;
+c.beginPath();
+c.roundRect(-bw / 2, by, bw, bh, bh / 2);
+c.fill();
+c.stroke();
+if (frac > .01) {
+c.fillStyle = working ? "#7dffb0" : "#ffd76b";
+c.beginPath();
+c.roundRect(-bw / 2, by, Math.max(bh, bw * frac), bh, bh / 2);
+c.fill();
+}
+c.fillStyle = "#eafcff";
+c.font = "800 " + Math.max(9, Math.round(S * .1)) + "px system-ui,sans-serif";
+c.textAlign = "center";
+c.textBaseline = "top";
+c.shadowColor = "rgba(0,0,0,.8)";
+c.shadowBlur = 4;
+const pc = Math.round(frac * 100) + "%";
+c.fillText(working ? pc + (ruin ? " · rebuilding" : " · building") : (ruin ? "tap to rebuild · " : "tap to build · ") + pc, 0, by + bh + 3);
+c.restore();
+return true;
+}
+catch (error) {
+return false;
+}
+}
+var r103L = null;
+const R103_IGN = 1250, R103_FLY = 1900;
+function launchWithAnimation__r61() {
+if (flightTarget === 1 || r103L)
+return;
+if (roomState || r39IsStn(selectedStartPlanet))
+return launchWithAnimation__r103.apply(this, arguments);
+r103L = { t0: performance.now(), fly: 0 };
+r103Rumble();
+let veil = document.getElementById("r103Veil");
+if (!veil) {
+veil = document.createElement("div");
+veil.id = "r103Veil";
+veil.style.cssText = "position:fixed;inset:0;z-index:9000;touch-action:none;";
+["pointerdown", "touchstart", "click"].forEach(e => veil.addEventListener(e, v => v.stopPropagation()));
+document.body.appendChild(veil);
+}
+veil.style.display = "block";
+document.body.classList.add("r103-launch");
+r57Buzz([30, 60, 30, 60, 60, 40, 120]);
+setTimeout(() => {
+if (!r103L)
+return;
+r103L.fly = performance.now();
+launchWithAnimation__r103();
+}, R103_IGN);
+setTimeout(r103LaunchEnd, R103_IGN + R103_FLY + 2500);
+}
+function r103LaunchEnd() {
+r103L = null;
+const v = document.getElementById("r103Veil");
+if (v)
+v.style.display = "none";
+document.body.classList.remove("r103-launch");
+const cv = document.getElementById("planetFocusCanvas");
+if (cv)
+cv.style.transform = "";
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = "body.r103-launch #focusLaunchBtn,body.r103-launch #focusLogo,body.r103-launch #rankCircleWrap,body.r103-launch #worldBubble{opacity:0!important;transition:opacity .35s!important;pointer-events:none!important;}" +
+".r103-lb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 10px;}" +
+".r103-lb button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 4px 8px;border-radius:14px;font:900 11px/1 system-ui;letter-spacing:.04em;color:#8fb2d8;background:rgba(255,255,255,.035);border:1px solid rgba(120,200,255,.14);}" +
+".r103-lb button svg{width:22px;height:22px;opacity:.7;}" +
+".r103-lb button.on{color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 30%,transparent),rgba(255,255,255,.03));border-color:var(--c);box-shadow:0 0 14px color-mix(in srgb,var(--c) 35%,transparent);}" +
+".r103-lb button.on svg{opacity:1;}" +
+".r103-join{display:flex;gap:8px;margin:0 0 10px;}.r103-join input{flex:1;min-width:0;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1.5px solid rgba(120,220,255,.45);background:rgba(6,14,32,.85);color:#fff;font:700 16px system-ui;}" +
+".r103-join button{all:unset;cursor:pointer;padding:0 16px;border-radius:12px;font:900 13px/42px system-ui;color:#04202a;background:linear-gradient(180deg,#7ff0ff,#39b8ff);}" +
+".r103-row{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:8px;padding:10px 12px;margin-bottom:6px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(120,200,255,.1);}" +
+".r103-row .n{font:italic 900 15px/1 system-ui;color:#7fe9ff;text-align:center;}" +
+".r103-row .n svg{width:26px;height:26px;display:block;margin:auto;}" +
+".r103-row .w{font:800 14px/1.2 system-ui;color:#eaf6ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}" +
+".r103-row .v{font:900 14px/1 system-ui;color:#fff;font-variant-numeric:tabular-nums;}.r103-row .v small{font:800 9px system-ui;letter-spacing:.08em;color:#9fb8d6;margin-left:4px;}" +
+".r103-row.t1{background:linear-gradient(90deg,rgba(255,215,107,.2),rgba(255,215,107,.03));border-color:rgba(255,215,107,.5);}" +
+".r103-row.t2{background:linear-gradient(90deg,rgba(200,220,255,.15),rgba(200,220,255,.02));border-color:rgba(200,220,255,.38);}" +
+".r103-row.t3{background:linear-gradient(90deg,rgba(255,160,100,.15),rgba(255,160,100,.02));border-color:rgba(255,160,100,.38);}" +
+".r103-row.me{border-color:#7dffb0;box-shadow:0 0 12px rgba(125,255,176,.25);}.r103-row.me .w:after{content:'YOU';margin-left:7px;padding:2px 6px;border-radius:6px;font:900 9px system-ui;letter-spacing:.08em;color:#04301c;background:#7dffb0;}" +
+".r103-gap{text-align:center;color:#6f8cae;font:900 14px/1 system-ui;letter-spacing:.3em;margin:2px 0 8px;}" +
+".r103-msg{padding:22px 14px;text-align:center;color:#b9cfe8;font:700 13px/1.5 system-ui;}" +
+"#r103Free{position:fixed;inset:0;z-index:8000;pointer-events:none;background:radial-gradient(circle at 50% 45%,#ffffff 0%,#d8ffe6 25%,#7dffb8 55%,rgba(40,160,110,.9) 100%);opacity:0;}" +
+"#r103Free.go{animation:r103Free 3.4s ease-in-out forwards;}@keyframes r103Free{0%{opacity:0}38%{opacity:1}50%{opacity:1}100%{opacity:0}}";
+document.head.appendChild(st);
+})();
+function r103Rumble() {
+try {
+if (typeof audioContext === "undefined" || !audioContext)
+return;
+const A = audioContext, t = A.currentTime, D = (R103_IGN + R103_FLY) / 1000 + .5;
+const buf = A.createBuffer(1, Math.floor(A.sampleRate * D), A.sampleRate), d = buf.getChannelData(0);
+let lo = 0;
+for (let i = 0; i < d.length; i++) {
+lo += (Math.random() * 2 - 1 - lo) * .09;
+d[i] = lo * 3;
+}
+const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain();
+s.buffer = buf;
+f.type = "lowpass";
+f.frequency.setValueAtTime(110, t);
+f.frequency.exponentialRampToValueAtTime(900, t + R103_IGN / 1000 + .3);
+f.frequency.exponentialRampToValueAtTime(240, t + D);
+g.gain.setValueAtTime(.0001, t);
+g.gain.exponentialRampToValueAtTime(.16, t + .5);
+g.gain.exponentialRampToValueAtTime(.24, t + R103_IGN / 1000 + .2);
+g.gain.exponentialRampToValueAtTime(.0001, t + D);
+s.connect(f);
+f.connect(g);
+g.connect(A.destination);
+s.start(t);
+}
+catch (error) { }
+}
+function updateFlight() {
+if (!r103L || !r103L.fly || flightTarget !== 1)
+return updateFlight__r103.apply(this, arguments);
+const k = Math.min(1, (performance.now() - r103L.fly) / R103_FLY);
+flightProgress = Math.max(.0015, Math.min(1, Math.pow(k, 2.1)));
+if (k >= 1) {
+flightProgress = 1;
+const fn = flightOnArrive;
+flightOnArrive = null;
+r103LaunchEnd();
+if (fn)
+fn();
+}
+}
+function r103Puff(c, x, y, r, hot, a) {
+if (a <= .01 || r < .5)
+return;
+const g = c.createRadialGradient(x - r * .25, y - r * .3, r * .1, x, y, r);
+const L = (p, q) => Math.round(p + (q - p) * hot);
+g.addColorStop(0, "rgba(" + L(238, 255) + "," + L(232, 226) + "," + L(228, 160) + "," + a + ")");
+g.addColorStop(.55, "rgba(" + L(182, 255) + "," + L(172, 150) + "," + L(172, 70) + "," + a * .82 + ")");
+g.addColorStop(1, "rgba(" + L(120, 230) + "," + L(112, 80) + "," + L(124, 30) + ",0)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(x, y, r, 0, Math.PI * 2);
+c.fill();
+}
+function r103Smoke(c, feet, front) {
+if (!r103L)
+return;
+const a = (performance.now() - r103L.t0) / 1000, s = Math.max(.18, r19SurfScale);
+c.save();
+c.translate(feet.x, feet.y);
+c.scale(s, s);
+if (!front) {
+const k = Math.min(1, a / .5) * (.85 + .15 * Math.sin(a * 40));
+const g = c.createRadialGradient(0, 0, 4, 0, 0, 130);
+g.addColorStop(0, "rgba(255,214,140," + .8 * k + ")");
+g.addColorStop(.35, "rgba(255,130,50," + .42 * k + ")");
+g.addColorStop(1, "rgba(255,90,30,0)");
+c.globalCompositeOperation = "lighter";
+c.fillStyle = g;
+c.save();
+c.scale(1, .42);
+c.beginPath();
+c.arc(0, 0, 130, 0, Math.PI * 2);
+c.fill();
+c.restore();
+c.globalCompositeOperation = "source-over";
+}
+for (let i = 0; i < 66; i++) {
+if ((i % 3 === 0) !== front)
+continue;
+const born = .1 + i / 66 * 2.5, age = a - born;
+if (age < 0)
+continue;
+const h1 = r103Rnd(i), h2 = r103Rnd(i + 100), h3 = r103Rnd(i + 200), side = i % 2 ? 1 : -1;
+const out = side * (8 + (45 + 115 * h1) * (1 - Math.exp(-age * 1.9)));
+const y = (front ? 11 : 3) - (6 + 34 * h2) * age * (.45 + age * .3);
+const r = (9 + 12 * h3) * (1 + age * 1.15);
+const life = Math.max(0, 1 - age / 3.4);
+r103Puff(c, out, y, r, Math.max(0, 1 - age * 1.7) * (1 - Math.min(1, Math.abs(out) / 95)), Math.min(1, age * 6) * life * .88);
+}
+c.restore();
+}
+function r103Trail(c, feet, x, y) {
+if (!r103L || !r103L.fly)
+return;
+const L = Math.hypot(feet.x - x, feet.y - y);
+if (L < 14)
+return;
+const s = Math.max(.18, r19SurfScale), n = Math.min(26, Math.ceil(L / 9)), t = performance.now() / 1000;
+for (let i = n; i >= 1; i--) {
+const q = i / n;
+const px = x + (feet.x - x) * q + Math.sin(i * 2.7 + t * 2) * (2 + 9 * q * s), py = y + (feet.y - y) * q;
+r103Puff(c, px, py, (8 + 13 * q) * (.45 + .55 * s) * (1 + .12 * Math.sin(i * 5)), Math.max(0, 1 - q * 3.2), .8 * (1 - q * .35));
+}
+}
+function r103Flame(c) {
+if (!r103L)
+return;
+const now = performance.now(), a = (now - r103L.t0) / 1000;
+const k = Math.min(1, a / .7) * (r103L.fly ? 1 : .62);
+const fl = .88 + .12 * Math.sin(now / 21) + .06 * Math.sin(now / 9);
+const L = (r103L.fly ? 118 : 46) * k * fl, y0 = SHIP_GROUND_AT_SCALE - 9;
+c.save();
+c.globalCompositeOperation = "lighter";
+[[13, 1, "rgba(170,110,255,.38)", "rgba(120,60,255,0)"], [9.5, .86, "rgba(255,140,50,.95)", "rgba(255,60,20,0)"], [5.6, .6, "rgba(255,232,170,1)", "rgba(255,170,60,0)"], [2.8, .36, "rgba(255,255,255,1)", "rgba(255,255,220,0)"]].forEach(([w, h, c0, c1]) => {
+const len = L * h, g = c.createLinearGradient(0, y0, 0, y0 + len);
+g.addColorStop(0, c0);
+g.addColorStop(1, c1);
+c.fillStyle = g;
+c.beginPath();
+c.moveTo(-w * .7, y0);
+c.bezierCurveTo(-w * 1.5, y0 + len * .3, -w * .55, y0 + len * .75, 0, y0 + len);
+c.bezierCurveTo(w * .55, y0 + len * .75, w * 1.5, y0 + len * .3, w * .7, y0);
+c.closePath();
+c.fill();
+});
+const g = c.createRadialGradient(0, y0, 1, 0, y0, 40 * k);
+g.addColorStop(0, "rgba(255,220,150,.75)");
+g.addColorStop(1, "rgba(255,120,40,0)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(0, y0, 40 * k, 0, Math.PI * 2);
+c.fill();
+c.restore();
+}
+function r103Shake() {
+const cv = document.getElementById("planetFocusCanvas");
+if (!cv)
+return;
+if (!r103L) {
+return;
+}
+const a = (performance.now() - r103L.t0) / 1000;
+const k = Math.min(1, a / .9) * (r103L.fly ? Math.max(0, 1 - (performance.now() - r103L.fly) / 1100) : 1) * 2.4;
+cv.style.transform = "scale(1.012) translate(" + ((Math.random() - .5) * 2 * k).toFixed(1) + "px," + ((Math.random() - .5) * 2 * k).toFixed(1) + "px)";
+}
+var r103Rev = null, r103Hold = 0;
+function r103Prepare(rows) {
+if (!PLANET_LOOKS.nemesisFree)
+PLANET_LOOKS.nemesisFree = bossLushLook();
+if (!globeTexturesLow.nemesisFree)
+buildGlobeTextureRows("nemesisFree", rows ? rows * 4 : 0, "low");
+else if (rows && !globeTextures.nemesisFree)
+buildGlobeTextureRows("nemesisFree", rows, "high");
+}
+setInterval(() => {
+try {
+const own = bossState(running ? bossFlightOwner() : bossSurfaceOwner());
+if (!own || !own.found || globeTextures.nemesisFree)
+return;
+if (own.defeated || own.hp < own.maxHp * .7) {
+r103Prepare(3);
+if (globeTextures.nemesisFree && bossLookShown === "lush")
+globeTextures[NEM] = globeTextures.nemesisFree;
+}
+}
+catch (error) { }
+}, 90);
+function bossSyncLook(force) {
+if (r103Hold && performance.now() < r103Hold)
+return;
+const was = bossLookShown;
+const r = bossSyncLook__r103.apply(this, arguments);
+try {
+if (bossLookShown === "lush" && (was !== "lush" || force)) {
+while (!globeTexturesLow.nemesisFree)
+r103Prepare(0);
+globeTexturesLow[NEM] = globeTexturesLow.nemesisFree;
+if (globeTextures.nemesisFree)
+globeTextures[NEM] = globeTextures.nemesisFree;
+}
+}
+catch (error) { }
+return r;
+}
+function bossCelebrate(owner) {
+const now = performance.now();
+try {
+if (running && worldState === "orbital" && currentPlanetId === NEM) {
+const P = bossPlanetScreen();
+r103Rev = { t0: now, r: Math.max(60, r103LastR || P.r) };
+r103Hold = now + 1500;
+}
+else if (!running && selectedStartPlanet === NEM) {
+r103Hold = now + 1450;
+let el = document.getElementById("r103Free");
+if (!el) {
+el = document.createElement("div");
+el.id = "r103Free";
+document.body.appendChild(el);
+}
+el.classList.remove("go");
+void el.offsetWidth;
+el.classList.add("go");
+}
+if (r103Hold > now)
+setTimeout(() => {
+r103Hold = 0;
+try {
+bossSyncLook(true);
+}
+catch (error) { }
+}, r103Hold - now);
+}
+catch (error) { }
+const r = bossCelebrate__r103.apply(this, arguments);
+const el = r103Hold > now && document.getElementById("bossBanner");
+if (el) {
+el.classList.remove("show");
+setTimeout(() => el.classList.add("show"), 4300);
+setTimeout(() => el.classList.remove("show"), 10000);
+}
+return r;
+}
+var r103LastR = 0;
+function drawOrbitalScene() {
+const r = drawOrbitalScene__r103.apply(this, arguments);
+try {
+if (currentPlanetId === NEM && worldState === "orbital") {
+const d = Math.hypot(orbitalX, orbitalY);
+if (!r103Rev)
+r103LastR = r39PlanetR(d);
+else
+r103DrawReveal(ctx);
+}
+}
+catch (error) { }
+return r;
+}
+function r103DrawReveal(c) {
+const R = r103Rev, a = (performance.now() - R.t0) / 1000;
+const D = Math.hypot(orbitalX, orbitalY) || 1, r1 = r39PlanetR(D);
+const e = Math.max(0, Math.min(1, (a - 1.35) / .65)), r = R.r + (Math.max(r1, 0) - R.r) * e * e * (3 - 2 * e);
+const want = r + Math.min(W, H) * .19;
+if (a < 3.6 && D > want) {
+const k = 1 - Math.pow(.955, 1 + Math.min(3, a * 2));
+orbitalX += (orbitalX / D * want - orbitalX) * k;
+orbitalY += (orbitalY / D * want - orbitalY) * k;
+}
+if (a > 6) {
+r103Rev = null;
+return;
+}
+const x = W / 2 - orbitalX, y = H / 2 - orbitalY;
+const cover = a < .35 ? a / .35 * .75 : a < 1.4 ? .75 + (a - .35) / 1.05 * .25 : a < 2.05 ? 1 : Math.max(0, 1 - (a - 2.05) / 1.5);
+c.save();
+c.globalCompositeOperation = "lighter";
+const hr = r * (1.5 + Math.min(1.3, a * .75));
+const h = c.createRadialGradient(x, y, r * .6, x, y, hr);
+h.addColorStop(0, "rgba(170,255,205," + .8 * cover + ")");
+h.addColorStop(.4, "rgba(90,240,170," + .35 * cover + ")");
+h.addColorStop(1, "rgba(60,220,150,0)");
+c.fillStyle = h;
+c.beginPath();
+c.arc(x, y, hr, 0, Math.PI * 2);
+c.fill();
+if (a < 2.4)
+for (let i = 0; i < 14; i++) {
+const an = i / 14 * Math.PI * 2 + a * .25 + r103Rnd(i) * .4, L = r * (1.15 + Math.min(1, a) * (.7 + r103Rnd(i + 9) * .9)), w = .03 + .05 * r103Rnd(i + 20);
+c.globalAlpha = Math.min(1, a * 1.6) * Math.max(0, 1 - (a - 1.5) / .9) * .55;
+const g = c.createLinearGradient(x, y, x + Math.cos(an) * L, y + Math.sin(an) * L);
+g.addColorStop(.4, "rgba(235,255,240,.9)");
+g.addColorStop(1, "rgba(110,255,180,0)");
+c.fillStyle = g;
+c.beginPath();
+c.moveTo(x, y);
+c.lineTo(x + Math.cos(an - w) * L, y + Math.sin(an - w) * L);
+c.lineTo(x + Math.cos(an + w) * L, y + Math.sin(an + w) * L);
+c.closePath();
+c.fill();
+}
+c.globalCompositeOperation = "source-over";
+c.globalAlpha = cover;
+const g = c.createRadialGradient(x - r * .2, y - r * .25, r * .1, x, y, r * 1.03);
+g.addColorStop(0, "#ffffff");
+g.addColorStop(.6, "#dcffe9");
+g.addColorStop(1, "#8dffc2");
+c.fillStyle = g;
+c.beginPath();
+c.arc(x, y, r * 1.03, 0, Math.PI * 2);
+c.fill();
+if (a > 2) {
+const b = a - 2, q = Math.min(1, b / 1.5);
+c.globalAlpha = (1 - q) * .9;
+c.strokeStyle = "#bfffda";
+c.shadowColor = "#7dffb8";
+c.shadowBlur = 18;
+c.lineWidth = 5 * (1 - q) + 1;
+c.beginPath();
+c.arc(x, y, r * (1 + q * 1.9), 0, Math.PI * 2);
+c.stroke();
+c.shadowBlur = 0;
+for (let i = 0; i < 46; i++) {
+const an = r103Rnd(i) * Math.PI * 2 + b * .15, v = .35 + r103Rnd(i + 50) * .9, rr = r * (1 + v * (1 - Math.exp(-b * 1.4)) * 1.5);
+c.globalAlpha = Math.max(0, 1 - b / (2.1 + r103Rnd(i + 80) * 1.2));
+c.fillStyle = ["#ff9de6", "#ffe45c", "#7dffb0", "#c9a6ff", "#ffffff"][i % 5];
+c.save();
+c.translate(x + Math.cos(an) * rr, y + Math.sin(an) * rr);
+c.rotate(an + b * (2 + i % 3));
+c.beginPath();
+c.ellipse(0, 0, 5.5, 2.8, 0, 0, Math.PI * 2);
+c.fill();
+c.restore();
+}
+}
+c.restore();
+}
+function r103Pet(id, info, neon, fn) {
+r100Pet(id, neon, .7, fn);
+R23_INFO[id] = info;
+SPECIES_DISPLAY_NAMES[id] = info.name;
+SPECIES_FLOURISH_ICONS[id] = info.icon;
+PET_SPECIES_PACE[id] = info.pace;
+FORGE_RECIPES[id] = info.forge;
+R100_BASE[id] = info.stats;
+}
+r103Pet("talos", { name: "Little Talos", icon: "🏺", pace: .8, forge: ["ghost-shield", "incinerator-beam", "solar-blade"], stats: [2, 6, 3, 6, 2] }, "#ff9a5c", (k, c, s, seed) => {
+const clay = "#5f9c8e", dark = "#3f7468", cop = "#c9753f";
+r100Feet(k, cop, .18);
+[-1, 1].forEach(side => {
+c.save();
+c.translate(side * s * .44, -s * .02);
+c.rotate(side * (-.12 + Math.sin(k.t * 2.4 + seed + side) * .1));
+k.ell(0, .14, .12, .22, clay, .3);
+k.ell(0, .31, .13, .09, cop, .3);
+c.restore();
+});
+k.paint(() => {
+c.moveTo(-s * .24, -s * .2);
+c.bezierCurveTo(-s * .56, -s * .04, -s * .44, s * .46, -s * .2, s * .5);
+c.lineTo(s * .2, s * .5);
+c.bezierCurveTo(s * .44, s * .46, s * .56, -s * .04, s * .24, -s * .2);
+c.closePath();
+}, clay, .9);
+c.save();
+c.strokeStyle = cop;
+c.lineWidth = s * .05;
+c.beginPath();
+c.moveTo(-s * .41, s * .02);
+c.quadraticCurveTo(0, s * .12, s * .41, s * .02);
+c.moveTo(-s * .35, s * .34);
+c.quadraticCurveTo(0, s * .42, s * .35, s * .34);
+c.stroke();
+c.lineWidth = s * .024;
+c.strokeStyle = dark;
+c.beginPath();
+for (let i = 0; i <= 12; i++) {
+const x = -s * .36 + s * .72 * i / 12, y = s * (.2 + .02 * Math.sin(i)) + (i % 2 ? s * .045 : -s * .02);
+i ? c.lineTo(x, y) : c.moveTo(x, y);
+}
+c.stroke();
+c.restore();
+k.ell(0, -.36, .32, .27, clay, .8);
+k.ell(0, -.13, .2, .05, cop, .2, 0, .02);
+if (!k.back) {
+const f = .65 + .35 * Math.sin(k.t * 3 + seed);
+c.save();
+c.strokeStyle = "rgba(255," + Math.round(130 + 70 * f) + ",50,1)";
+c.shadowColor = "#ff7a1a";
+c.shadowBlur = 9 * f;
+c.lineWidth = s * .045;
+c.lineCap = "round";
+c.beginPath();
+c.moveTo(0, -s * .12);
+c.quadraticCurveTo(-s * .09, s * .08, s * .02, s * .2);
+c.quadraticCurveTo(s * .1, s * .32, 0, s * .46);
+c.stroke();
+c.restore();
+k.ell(0, -.36, .25, .11, "#22413c", 0, 0, .02, dark);
+k.eyes(.11, -.36, .052, "#ffb35c");
+k.smile(-.18, .06, "#22413c");
+}
+[-3, -2, -1, 0, 1, 2, 3].forEach(i => k.ell(i * .085, -.61 - .05 * Math.cos(i * .5), .035, .075, i % 2 ? "#a8e07a" : "#7cc45a", .3, i * .22, .018, "#d8ff9a"));
+});
+r103Pet("griffin", { name: "Griffin", icon: "🦅", pace: 1.25, forge: ["nova-burst", "ricochet-orb", "solar-blade"], stats: [6, 4, 3, 3, 3] }, "#ffd98a", (k, c, s, seed) => {
+const fur = "#c98f4e", fea = "#f7ead2", wing = "#8c5f9e";
+c.save();
+c.translate(s * .34, s * .3);
+c.rotate(-.5 + Math.sin(k.t * 2.4 + seed) * .25);
+k.paint(() => {
+c.moveTo(0, 0);
+c.quadraticCurveTo(s * .28, s * .04, s * .34, -s * .22);
+}, "rgba(0,0,0,0)", .3, .05, fur);
+k.ell(.34, -.26, .08, .1, "#7a4a2a", .3);
+c.restore();
+[-1, 1].forEach(side => {
+c.save();
+c.translate(side * s * .24, 0);
+c.rotate(side * (-.15 + Math.sin(k.t * 4 + seed) * .22));
+k.poly([[0, .08], [side * .2, -.28], [side * .5, -.42], [side * .44, -.18], [side * .5, -.08], [side * .36, .02], [side * .36, .14], [side * .16, .16]], wing, .6, .035, "#e2b8ff");
+c.restore();
+});
+k.ell(-.24, .55, .1, .07, "#ffb347", .3);
+k.ell(-.09, .57, .09, .065, fur, .3);
+k.ell(.09, .57, .09, .065, fur, .3);
+k.ell(.24, .55, .1, .07, "#ffb347", .3);
+k.ell(0, .22, .34, .32, fur, .7);
+k.ell(0, -.2, .34, .32, fea, 1);
+[-1, 1].forEach(side => k.poly([[side * .14, -.44], [side * .3, -.68], [side * .32, -.36]], fea, .4));
+if (!k.back) {
+k.ell(0, .12, .22, .18, fea, 0, 0, .02);
+k.eyes(.14, -.24, .058);
+k.poly([[-.08, -.16], [.08, -.16], [.03, .02], [-.02, .05]], "#ffb347", .3, .022);
+k.cheeks(.23, -.12, .045);
+}
+});
+r103Pet("cerberus", { name: "Cerberus Pup", icon: "🐕", pace: 1.1, forge: ["emp", "incinerator-beam", "nova-burst"], stats: [4, 5, 2, 4, 4] }, "#ff6a7a", (k, c, s, seed) => {
+const fur = "#4a3a5e", mz = "#8a749e";
+c.save();
+c.translate(s * .34, s * .26);
+c.rotate(.2 + Math.sin(k.t * 7 + seed) * .35);
+k.poly([[0, -.05], [.28, -.16], [.33, -.1], [0, .07]], fur, .4);
+c.restore();
+k.ell(-.26, .55, .1, .07, fur, .3);
+k.ell(-.1, .57, .09, .065, fur, .3);
+k.ell(.1, .57, .09, .065, fur, .3);
+k.ell(.26, .55, .1, .07, fur, .3);
+k.ell(0, .28, .4, .29, fur, .7);
+const head = (x, y, r, ph) => {
+const n = Math.sin(k.t * 2.2 + seed + ph);
+c.save();
+c.translate(x * s, y * s + n * s * .018);
+c.rotate(x * .35 + n * .06);
+const q = r / .26;
+[-1, 1].forEach(e => k.poly([[e * .1 * q, -.17 * q], [e * .27 * q, -.36 * q], [e * .27 * q, -.05 * q]], fur, .4));
+k.ell(0, 0, r, r * .92, fur, .9);
+if (!k.back) {
+k.ell(0, .09 * q, .14 * q, .1 * q, mz, 0, 0, .02);
+k.eyes(.1 * q, -.04 * q, .042 * q, "#ffcf5c");
+k.ell(0, .05 * q, .04 * q, .028 * q, "#1d1426", 0, 0, .01);
+k.smile(.12 * q, .05 * q, "#1d1426", true);
+}
+c.restore();
+};
+head(-.35, -.1, .21, 0);
+head(.35, -.1, .21, 2);
+head(0, -.26, .26, 4);
+k.ell(0, .1, .3, .06, "#c23a4a", .4, 0, .02);
+[-.2, -.07, .07, .2].forEach(x => k.poly([[x - .03, .09], [x, .2], [x + .03, .09]], "#ffe0a0", .2, .015));
+});
+r103Pet("hydra", { name: "Hydra Hatchling", icon: "🐍", pace: .9, forge: ["nebula-net", "regen-coil", "ricochet-orb"], stats: [2, 3, 6, 5, 3] }, "#7dffd0", (k, c, s, seed) => {
+const sk = "#3f9f86", be = "#c8f5d8";
+c.save();
+c.translate(s * .3, s * .36);
+c.rotate(Math.sin(k.t * 2 + seed) * .15);
+k.poly([[0, -.1], [.36, .06], [0, .12]], sk, .3);
+c.restore();
+r100Feet(k, sk, .18);
+const neck = (x, y, b, ph, r) => {
+const w = Math.sin(k.t * 1.9 + seed + ph) * .05, hx = x + w, hy = y + Math.cos(k.t * 1.6 + ph) * .02;
+c.save();
+c.lineCap = "round";
+[[.2, "#7dffd0"], [.155, sk]].forEach(([l, col]) => {
+c.strokeStyle = col;
+c.lineWidth = l * s * r / .2;
+c.beginPath();
+c.moveTo(b * s, s * .2);
+c.quadraticCurveTo((b + x) * .62 * s + w * s, (y + .2) * .5 * s + s * .06, hx * s, hy * s);
+c.stroke();
+});
+c.restore();
+k.ell(hx, hy, r, r * .88, sk, .8);
+[-1, 0, 1].forEach(i => k.poly([[hx + i * .07 - .025, hy - r * .72], [hx + i * .09, hy - r * 1.35], [hx + i * .07 + .03, hy - r * .72]], "#ff9f6a", .3, .018));
+if (!k.back) {
+c.save();
+c.translate(hx * s, hy * s);
+k.eyes(r * .42, -r * .12, r * .24);
+k.smile(r * .5, r * .35);
+c.restore();
+}
+};
+neck(-.42, -.16, -.14, 0, .165);
+neck(.42, -.16, .14, 2.4, .165);
+k.ell(0, .28, .33, .29, sk, .8);
+if (!k.back)
+k.ell(0, .32, .2, .2, be, 0, 0, .02);
+neck(0, -.4, 0, 1.2, .2);
+});
+r103Pet("kraken", { name: "Krakling", icon: "🐙", pace: .95, forge: ["emp", "nebula-net", "singularity"], stats: [3, 5, 4, 4, 4] }, "#8fb4ff", (k, c, s, seed) => {
+const sk = "#4a5fc0", su = "#ffc2dc";
+for (let i = 0; i < 6; i++) {
+const x = -.34 + i * .136, d = x < 0 ? -1 : 1, w = Math.sin(k.t * 3.1 + i * 1.3 + seed);
+k.paint(() => {
+c.moveTo((x - .05) * s, s * .08);
+c.quadraticCurveTo((x + d * .06) * s, s * .36, (x + d * (.12 + w * .05)) * s, s * .56);
+c.quadraticCurveTo((x + d * .2 + w * .04) * s, s * .6, (x + d * .2) * s, s * (.48 + w * .03));
+c.quadraticCurveTo((x + d * .14) * s, s * .34, (x + .06) * s, s * .08);
+c.closePath();
+}, sk, .4, .032);
+k.ell(x + d * .07, .34, .022, .022, su, 0, 0, .008, su);
+k.ell(x + d * .1, .44, .018, .018, su, 0, 0, .008, su);
+}
+k.paint(() => {
+c.moveTo(-s * .4, s * .1);
+c.bezierCurveTo(-s * .5, -s * .46, -s * .2, -s * .7, 0, -s * .74);
+c.bezierCurveTo(s * .2, -s * .7, s * .5, -s * .46, s * .4, s * .1);
+c.quadraticCurveTo(0, s * .24, -s * .4, s * .1);
+c.closePath();
+}, sk, 1);
+[[-.2, -.42, .05], [.17, -.5, .04], [.02, -.58, .03], [.27, -.32, .03]].forEach(q => k.ell(q[0], q[1], q[2], q[2] * .8, "#7f96f0", 0, 0, .01));
+if (!k.back) {
+k.eyes(.16, -.12, .085);
+k.smile(.04, .06);
+k.cheeks(.3, .0, .05, "#ff9ad0");
+}
+});
+r103Pet("sphinx", { name: "Sphinx Kitten", icon: "🐈", pace: 1.05, forge: ["chrono-field", "ghost-shield", "return-capsule"], stats: [3, 3, 4, 3, 6] }, "#7fe0ff", (k, c, s, seed) => {
+const fur = "#e2b979", cl = "#2f8fb0", cl2 = "#ffd76b";
+c.save();
+c.translate(s * .36, s * .32);
+c.rotate(.3 + Math.sin(k.t * 2 + seed) * .3);
+k.ell(.05, -.14, .045, .2, fur, .3);
+k.ell(.05, -.33, .06, .07, cl, .3);
+c.restore();
+k.ell(-.24, .55, .1, .07, fur, .3);
+k.ell(-.09, .57, .09, .065, fur, .3);
+k.ell(.09, .57, .09, .065, fur, .3);
+k.ell(.24, .55, .1, .07, fur, .3);
+k.ell(0, .24, .36, .31, fur, .7);
+k.paint(() => {
+c.moveTo(-s * .3, -s * .5);
+c.quadraticCurveTo(0, -s * .7, s * .3, -s * .5);
+c.lineTo(s * .46, s * .16);
+c.lineTo(s * .24, s * .2);
+c.lineTo(-s * .24, s * .2);
+c.lineTo(-s * .46, s * .16);
+c.closePath();
+}, cl, .8);
+c.save();
+c.strokeStyle = cl2;
+c.lineWidth = s * .032;
+[0, 1, 2].forEach(i => [-1, 1].forEach(e => {
+c.beginPath();
+c.moveTo(e * s * (.3 + i * .045), -s * (.3 - i * .17));
+c.lineTo(e * s * (.35 + i * .045), -s * (.27 - i * .17) + s * .01);
+c.moveTo(e * s * (.27 + i * .02), -s * (.3 - i * .17));
+c.lineTo(e * s * (.39 + i * .03), -s * (.24 - i * .17));
+c.stroke();
+}));
+c.restore();
+k.ell(0, -.18, .27, .25, fur, .5);
+[-1, 1].forEach(e => k.poly([[e * .1, -.47], [e * .26, -.72], [e * .3, -.42]], fur, .4));
+k.poly([[-.24, -.4], [0, -.47], [.24, -.4], [.24, -.35], [0, -.41], [-.24, -.35]], cl2, .3, .02);
+if (!k.back) {
+k.eyes(.12, -.19, .052);
+k.ell(0, -.1, .03, .022, "#7a4a3a", 0, 0, .01);
+k.smile(-.06, .05, null, true);
+const gl = .5 + .5 * Math.sin(k.t * 2 + seed);
+k.ell(0, -.46, .04, .05, "rgba(127,224,255," + (.6 + .4 * gl) + ")", .8, 0, .015);
+}
+});
+const R103_MYTHS = ["talos", "griffin", "cerberus", "hydra", "kraken", "sphinx"];
+PET_ROSTER_BY_PLANET[NEM] = ["procedural"].concat(R103_MYTHS);
+R102_KIND.kraken = "pulse";
+R102_HEAVY.talos = 1;
+try {
+r23RankCache = null;
+}
+catch (error) { }
+function getPetStyleUnlockRank(planetId, styleIndex) {
+return planetId === NEM ? null : getPetStyleUnlockRank__r103(planetId, styleIndex);
+}
+function isPetStyleUnlocked(planetId, styleIndex) {
+if (planetId === NEM && styleIndex > 0)
+return bossDefeatedFor(bossMyId());
+return isPetStyleUnlocked__r103(planetId, styleIndex);
+}
+const R103_SEED_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="a" cx=".4" cy=".35"><stop offset="0" stop-color="#fffbe0"/><stop offset=".45" stop-color="#ffd24a"/><stop offset="1" stop-color="#d0741a"/></radialGradient></defs>' +
+'<path d="M50 30 C44 16 34 10 22 12 C26 24 36 32 50 32 C62 32 74 22 80 8 C64 6 54 16 50 30Z" fill="#6fe08a" stroke="#1f7a4a" stroke-width="4" stroke-linejoin="round"/>' +
+'<path d="M50 28 C76 30 86 52 78 70 C72 86 60 92 50 95 C40 92 28 86 22 70 C14 52 24 30 50 28Z" fill="url(#a)" stroke="#8a4a10" stroke-width="4"/>' +
+'<path d="M50 40 C44 56 44 74 50 90 M34 46 C30 58 32 72 38 82 M66 46 C70 58 68 72 62 82" stroke="#b8f7ff" stroke-width="3.6" fill="none" stroke-linecap="round"/><circle cx="50" cy="60" r="7" fill="#eaffff" stroke="#5fe6ff" stroke-width="3"/></svg>';
+const R103_SEED_ITEM = { name: "Mega Seed", icon: '<img src="data:image/svg+xml,' + encodeURIComponent(R103_SEED_SVG) + '" style="height:1.15em;width:1.15em;vertical-align:-.25em;">', sell: 0, keep: true };
+const R103_REGROW = 7 * 60000, R103_SEED_LEVELS = 25;
+function r103Level() {
+try {
+return withMySave(() => getRankInfo().tierIndex + 1);
+}
+catch (error) {
+return 1;
+}
+}
+function r103Bloom() {
+const s = localPlanetSave || planetSave;
+return s.r103Bloom || (s.r103Bloom = { picked: {}, seeds: 0, at: 0 });
+}
+function r103SeedReady() {
+const b = r103Bloom();
+return !b.seeds || r103Level() >= (b.at || 0) + R103_SEED_LEVELS;
+}
+function sellExtra(planetId, id) {
+if (EXTRA_ITEMS[id] && EXTRA_ITEMS[id].keep) {
+showShipToast("The " + EXTRA_ITEMS[id].name + " is too rare to sell — it's safe in the Vault");
+try {
+renderPlanetDetail(planetId);
+}
+catch (error) { }
+return;
+}
+return sellExtra__r103.apply(this, arguments);
+}
+function worldItemInfo(d) {
+const r = worldItemInfo__r103.apply(this, arguments);
+if (r && d.k === "extra" && d.r === "megaseed") {
+r.colour = "#ffd24a";
+r.text = "Grown at the heart of the great bloom on the freed Nemesis. It's warm, and it hums. What it grows into is still a mystery — keep it safe.";
+}
+return r;
+}
+const R103_FLOWERS = (() => {
+const cols = [["#ff3fb4", "#ff9ade"], ["#ff9a1f", "#ffd65c"], ["#7a4dff", "#c39bff"], ["#ff3d4d", "#ff9a7a"], ["#1fb4ff", "#8fe8ff"], ["#ff6ad5", "#ffe45c"], ["#8fe02a", "#f4ff8a"], ["#ff6424", "#ffc04a"]];
+return cols.map((c, i) => {
+const a = i * 2.399 + .4, up = i / 7;
+return { i, a, z: .5 + up * .95, reach: .7 - .2 * up, r: .27 - .05 * up, kind: i % 4, col: c[0], lip: c[1] };
+});
+})();
+function r103Open(i) {
+const t = r103Bloom().picked[i];
+if (!t)
+return 1;
+return Math.max(0, Math.min(1, (Date.now() - t) / R103_REGROW));
+}
+function r103Flower(s, F, x, y, z, D, open, t, seed) {
+const E = { stroke: r96Css(r96Mix(r96Hex(F.col), [40, 8, 60], .5)), lw: .008 };
+const Fr = r98Frame(D), d = Fr.d, u = Fr.u, v = Fr.v;
+const dir = (a, lift) => {
+const ca = Math.cos(a), sa = Math.sin(a), k = Math.sqrt(Math.max(0, 1 - lift * lift));
+return r98Norm([(u[0] * ca + v[0] * sa) * k + d[0] * lift, (u[1] * ca + v[1] * sa) * k + d[1] * lift, (u[2] * ca + v[2] * sa) * k + d[2] * lift]);
+};
+const B = [x, y, z], r = F.r * (.55 + .45 * open), e = open * (.96 + .04 * Math.sin(t * 1.6 + seed));
+const ring = (n, off, l0, l1, len, wid, col) => {
+for (let i = 0; i < n; i++)
+r98Leaf(s, B, dir(i / n * Math.PI * 2 + off, l0 + (l1 - l0) * e), len * .92, wid * 1.35 * (.4 + .6 * e), col, E);
+};
+ring(4, .2, .9, -.35, r * .7, r * .2, "#4fbf6a");
+if (F.kind === 0) {
+ring(6, 0, .96, .12, r * 1.35, r * .4, F.col);
+ring(5, .5, .97, .5, r * .95, r * .3, F.lip);
+}
+else if (F.kind === 1) {
+ring(9, 0, .96, .02, r * 1.4, r * .24, F.col);
+ring(7, .3, .97, .42, r * 1.05, r * .22, F.lip);
+}
+else if (F.kind === 2) {
+ring(5, 0, .96, -.05, r * 1.4, r * .55, F.col);
+ring(3, .7, .97, .68, r * 1.15, r * .34, F.lip);
+}
+else {
+ring(7, 0, .96, .3, r * 1.25, r * .36, F.col);
+ring(7, .45, .97, .62, r * 1.2, r * .24, F.lip);
+}
+if (open > .5) {
+const q = [x + d[0] * r * .16, y + d[1] * r * .16, z + d[2] * r * .16];
+for (let i = 0; i < 4; i++) {
+const g = dir(i / 4 * Math.PI * 2 + t * .2, .8);
+r98Prism(s, q, g, r * .5, r * .03, r * .05, r * .05, 3, "#ffe45c", { stroke: "#fff8c0", lw: .006 });
+}
+}
+}
+function r103BloomModel(s, o, cap) {
+const t = o.t || 0, E = { stroke: "#165a38", lw: .01 };
+const pts = [];
+for (let i = 0; i < 14; i++) {
+const a = i / 14 * Math.PI * 2;
+pts.push([Math.cos(a) * .52, Math.sin(a) * .52, 0]);
+}
+s.ground(pts, "rgba(20,50,30,.55)", { stroke: false });
+s.g = 1;
+for (let i = 0; i < 9; i++) {
+const a = i / 9 * Math.PI * 2 + .2;
+r98Leaf(s, [Math.cos(a) * .08, Math.sin(a) * .08, .02], r98Norm([Math.cos(a), Math.sin(a), .38 + .22 * (i % 2)]), .66 + .12 * (i % 3), .13, i % 2 ? "#2f9a5a" : "#3fb86c", E);
+}
+const H = 1.55, N = 9;
+const stem = (z, ph) => {
+const q = z / H, a = q * 5 + ph;
+return [Math.cos(a) * .075 * (1 - q * .6) + Math.sin(t * .7) * .02 * q, Math.sin(a) * .075 * (1 - q * .6), z];
+};
+s.g = 2;
+[0, Math.PI].forEach((ph, k) => {
+for (let i = 0; i < N; i++) {
+const A = stem(H * i / N, ph), B = stem(H * (i + 1) / N, ph), D = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(...D);
+r98Prism(s, A, r98Norm(D), L * 1.04, .075 - .045 * i / N, .075 - .045 * (i + 1) / N, 0, 6, k ? "#2f8a52" : "#3aa562", E);
+}
+});
+const spot = (key, x, y, z, r, open, seed) => s.sprite(x, y, z, (c, U) => {
+const T = c.getTransform(), dpr = Math.min(2, window.devicePixelRatio || 1);
+cap.push({ key, x: T.e / dpr, y: T.f / dpr, r: r * U / dpr, open, seed });
+if (open < 1 && !seed)
+return;
+const b = .5 + .5 * Math.sin(t * 2.2 + (seed ? 0 : key * 1.3)), R = r * U * (seed ? 2 : 1.25);
+const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+g.addColorStop(0, (seed ? "rgba(255,235,150," : "rgba(255,255,255,") + (seed ? .3 + .25 * b : .08 + .16 * b) + ")");
+g.addColorStop(1, "rgba(255,255,255,0)");
+c.globalCompositeOperation = "lighter";
+c.fillStyle = g;
+c.beginPath();
+c.arc(0, 0, R, 0, Math.PI * 2);
+c.fill();
+c.globalCompositeOperation = "source-over";
+for (let i = 0; i < (seed ? 7 : 3); i++) {
+const q = (t * .35 + i / (seed ? 7 : 3)) % 1;
+c.globalAlpha = Math.sin(q * Math.PI);
+c.fillStyle = seed ? "#ffe88a" : "#ffffff";
+c.beginPath();
+c.arc(Math.sin(i * 2.4 + t) * R * .5, -q * R * 1.1, Math.max(1, U * .011), 0, Math.PI * 2);
+c.fill();
+}
+}, { bias: .25 });
+R103_FLOWERS.forEach(F => {
+const A = stem(F.z * .72, 0), sw = Math.sin(t * 1.1 + F.i) * .025;
+const tip = [Math.cos(F.a) * F.reach + sw, Math.sin(F.a) * F.reach, F.z * .9 + .14];
+const mid = [(A[0] + tip[0]) * .62, (A[1] + tip[1]) * .62, (A[2] + tip[2]) / 2 - .04];
+s.g = 3;
+[[A, mid, .032, .026], [mid, tip, .026, .018]].forEach(([p, q, r0, r1]) => {
+const D = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], L = Math.hypot(...D);
+r98Prism(s, p, r98Norm(D), L, r0, r1, 0, 5, "#3aa562", E);
+});
+r98Leaf(s, mid, r98Norm([Math.cos(F.a + 1.1), Math.sin(F.a + 1.1), .35]), .24, .06, "#4fcf7a", E);
+const open = r103Open(F.i);
+r103Flower(s, F, tip[0], tip[1], tip[2], r98Norm([Math.cos(F.a) * .75, Math.sin(F.a) * .75, .8]), open, t, F.i);
+spot(F.i, tip[0], tip[1], tip[2], F.r, open, false);
+});
+const top = stem(H, 0), ready = r103SeedReady(), op = ready ? 1 : .12;
+s.g = 4;
+const G = { r: .4, col: "#ffc21f", lip: "#fff08a", kind: 1 };
+r103Flower(s, G, top[0], top[1], H, [0, 0, 1], op, t, 9);
+if (ready) {
+r98Ball(s, top[0], top[1], H + .17 + Math.sin(t * 1.8) * .02, .085, "#ffcf3f", { stroke: "#fff8d0", lw: .014 }, 8);
+spot("seed", top[0], top[1], H + .17, .14, 1, true);
+}
+else
+spot("seed", top[0], top[1], H + .1, .14, 0, true);
+}
+function r103BloomSpot() {
+const b = r103Bloom();
+if (!b.lat) {
+const q = r53LL(.115, .4);
+b.lat = q.lat;
+b.lon = q.lon;
+}
+return b;
+}
+function r103Pick(h) {
+if (h.key === "seed") {
+if (!r103SeedReady()) {
+const left = Math.max(1, (r103Bloom().at || 0) + R103_SEED_LEVELS - r103Level());
+worldShowBubble({ x: h.x, y: h.y - h.r - 6, iconHtml: EXTRA_ITEMS.megaseed.icon, title: "The seed flower", meta: "Closed", text: "It has given up its seed. It'll grow another once you've climbed " + left + " more level" + (left === 1 ? "" : "s") + ".", buttons: [] });
+return;
+}
+withMySave(() => {
+const b = r103Bloom();
+b.seeds = (b.seeds || 0) + 1;
+b.at = r103Level();
+addExtraStock(NEM, "megaseed", 1);
+addRankPoints(150, "Mega Seed found");
+savePlanetProgress();
+});
+for (let i = 0; i < 16; i++)
+r57Spark(h.x, h.y, "spark", { a: i / 16 * Math.PI * 2, d: 70, col: "#ffe45c", life: 1 });
+r57Spark(h.x, h.y, "ring", { r0: 10, r1: 90, col: "#ffe45c", life: 1 });
+showMilestoneFlourish(EXTRA_ITEMS.megaseed.icon, "You found a Mega Seed!", "It's in this planet's Vault. One of a kind — the flower won't grow another until you're " + R103_SEED_LEVELS + " levels higher.");
+return;
+}
+if (h.open < 1) {
+const m = Math.ceil((1 - h.open) * R103_REGROW / 60000);
+showShipToast("Still a bud — it opens in about " + m + " minute" + (m === 1 ? "" : "s"));
+return;
+}
+withMySave(() => {
+const b = r103Bloom(), q = r103BloomSpot();
+b.picked[h.key] = Date.now();
+const put = (k, r, n, i) => worldPlacePut(NEM, { t: "ground", at: { t: "planet", lat: q.lat - (.1 + .03 * (i % 2)) * R53C, lon: q.lon + ((h.key % 5 - 2) * .05 + i * .035) * R53C } }, { k, r, n });
+const coins = 6 + Math.floor(Math.random() * 12), roll = Math.random();
+put("coin", "coin", coins, 0);
+let got = coins + " " + COIN_ICON_HTML;
+if (roll < .5) {
+const ms = Object.keys(MATERIALS), m = ms[Math.floor(Math.random() * ms.length)];
+put("mat", m, 1, 1);
+got += " and " + (MATERIALS[m].name || m);
+}
+else if (roll < .72) {
+const f = R100_STATS[Math.floor(Math.random() * R100_STATS.length)].food;
+put("food", f, 1, 1);
+got += " and a " + PERKS[f].name;
+}
+else if (roll < .88) {
+const it = R28_DROPS[Math.floor(Math.random() * R28_DROPS.length)];
+put("item", it, 1, 1);
+got += " and a " + getItemInfo(it).name;
+}
+savePlanetProgress();
+showShipToast("The bloom drops " + got);
+});
+const F = R103_FLOWERS[h.key];
+for (let i = 0; i < 10; i++)
+r57Spark(h.x, h.y, "spark", { a: i / 10 * Math.PI * 2, d: 44, col: i % 2 ? F.col : F.lip, life: .8 });
+try {
+bossSfx("gong", h.x);
+}
+catch (error) { }
+}
+function plantSurfaceEntries(queue, p, b, owner, now) {
+const r = plantSurfaceEntries__r103.apply(this, arguments);
+try {
+if (selectedStartPlanet === NEM && !roomState && b && b.defeated && bossIsMe(owner) && !(typeof activePlanetOwnerId !== "undefined" && activePlanetOwnerId)) {
+const q = r103BloomSpot();
+const pr = projectSphere(q.lat, q.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
+if (pr.visible) {
+const u = Math.max(r53K * 24, p.width * .15) * r19SurfScale * r103P(pr);
+const key = "r103bloom";
+queue.push({ z: p.groundDepthAt(pr.x, pr.y), alpha: 1, r20Fade: 1, draw: () => {
+const c = p.c, cap = [];
+c.save();
+try {
+r20Around(c, pr.x, pr.y, "radial", 1);
+c.translate(pr.x, pr.y);
+r99SetView(p);
+r63Faces[key] = .4;
+r63Render__r72(c, pr.x, pr.y, u, key, "keep", (s, o) => r103BloomModel(s, o, cap), { lat: q.lat, lon: q.lon });
+}
+catch (error) { }
+delete r63Faces[key];
+c.restore();
+cap.forEach(h => world.hits.push({ x: h.x, y: h.y, r: Math.max(h.key === "seed" ? 20 : 15, h.r * 1.15), z: h.key === "seed" ? 12 : 11, onTap: () => r103Pick(h) }));
+} });
+}
+}
+}
+catch (error) { }
+return r;
+}
+function r29RaiderPos(en, b, now) {
+try {
+const a = b && b.attack;
+if (a)
+worldGroundList(a.target).forEach(x => {
+if (x.r === "megaseed")
+x.r91NoGrab = Date.now() + 60000;
+});
+}
+catch (error) { }
+return r29RaiderPos__r103.apply(this, arguments);
+}
+const R103_BOARDS = [
+{ id: "points", name: "Points", unit: "", col: "#ffd24a", sub: "Best score in a single run", icon: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.8 6 6.6.8-4.9 4.5 1.3 6.5L12 17.1l-5.8 3.2 1.3-6.5L2.6 9.3l6.6-.8z" fill="#ffd24a" stroke="#fff3b8" stroke-width="1.3" stroke-linejoin="round"/></svg>' },
+{ id: "level", name: "Level", unit: "", col: "#5ff3ff", sub: "Highest player level", icon: '<svg viewBox="0 0 24 24"><path d="M4 13l8-7 8 7M4 20l8-7 8 7" stroke="#5ff3ff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+{ id: "station", name: "Station", unit: "MODULES", col: "#c9a6ff", sub: "Largest space station", icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="#c9a6ff"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5" stroke="#c9a6ff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="3.4" r="2" fill="#ece0ff"/><circle cx="12" cy="20.6" r="2" fill="#ece0ff"/><circle cx="3.4" cy="12" r="2" fill="#ece0ff"/><circle cx="20.6" cy="12" r="2" fill="#ece0ff"/></svg>' }
+];
+var r103LB = { tab: "points", data: null, at: 0, busy: null };
+function r103Url() {
+return typeof MULTIPLAYER_SERVER_URL === "string" && MULTIPLAYER_SERVER_URL ? MULTIPLAYER_SERVER_URL.replace(/^ws/, "http").replace(/\/+$/, "") + "/leaderboard" : "";
+}
+function r103Me() {
+let me = null;
+try {
+me = JSON.parse(localStorage.getItem("destroidLeaderboardId") || "null");
+}
+catch (error) { }
+if (!me || !me.id || !me.key) {
+const rnd = n => {
+const a = new Uint8Array(n);
+crypto.getRandomValues(a);
+return [...a].map(x => x.toString(16).padStart(2, "0")).join("");
+};
+me = { id: rnd(8), key: rnd(16) };
+try {
+localStorage.setItem("destroidLeaderboardId", JSON.stringify(me));
+}
+catch (error) { }
+}
+return me;
+}
+function r103Name() {
+try {
+return (localStorage.getItem("asteroidImpactPlayerName") || "").trim().slice(0, 18);
+}
+catch (error) {
+return "";
+}
+}
+function r103Station() {
+let best = 0;
+const add = mods => {
+best = Math.max(best, mods.reduce((n, m) => n + ((m && m.size) || 1), 0));
+};
+try {
+const P = ((localPlanetSave || planetSave).r38 || {}).parked || {};
+Object.keys(P).forEach(pid => (P[pid] || []).forEach(pk => add((pk && pk.mods) || [])));
+}
+catch (error) { }
+try {
+if (best > Number(localStorage.getItem("destroidBestStation") || 0))
+localStorage.setItem("destroidBestStation", String(best));
+best = Math.max(best, Number(localStorage.getItem("destroidBestStation") || 0));
+}
+catch (error) { }
+return best;
+}
+function r103Mine() {
+let pts = 0;
+try {
+pts = Math.max(Math.floor(highScore) || 0, gameOver ? Math.floor(score) || 0 : 0);
+}
+catch (error) { }
+return { points: pts, level: r103Level(), station: r103Station() };
+}
+async function r103Sync(post) {
+const url = r103Url();
+if (!url)
+throw new Error("no server");
+const me = r103Me(), name = r103Name();
+let res;
+if (post && name) {
+const body = Object.assign({ id: me.id, key: me.key, name }, r103Mine());
+try {
+const keep = JSON.parse(localStorage.getItem("destroidLeaderboardCopy") || "null");
+if (keep && Array.isArray(keep))
+body.restore = keep;
+}
+catch (error) { }
+res = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+}
+else
+res = await fetch(url + "?id=" + me.id, { cache: "no-store" });
+if (!res.ok)
+throw new Error("leaderboard " + res.status);
+const d = await res.json();
+if (!d || !d.boards)
+throw new Error("bad leaderboard");
+try {
+if (Array.isArray(d.copy) && d.copy.length)
+localStorage.setItem("destroidLeaderboardCopy", JSON.stringify(d.copy));
+}
+catch (error) { }
+r103LB.data = d;
+r103LB.at = Date.now();
+return d;
+}
+function r103Medal(n) {
+const c = [["#ffd24a", "#8a5a00"], ["#dfe9f7", "#5a6a80"], ["#ffab70", "#7a3a10"]][n - 1];
+return '<svg viewBox="0 0 26 26"><path d="M8 2l5 8 5-8" stroke="' + c[0] + '" stroke-width="3" fill="none" opacity=".7"/><circle cx="13" cy="16" r="8" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="1.5"/><text x="13" y="19.6" text-anchor="middle" font-size="10.5" font-weight="900" font-family="system-ui" fill="' + c[1] + '">' + n + '</text></svg>';
+}
+function r103Rows(d, tab, max) {
+const B = R103_BOARDS.find(b => b.id === tab), rows = ((d.boards || {})[tab] || []).slice(0, max || 50), mine = (d.you || {})[tab];
+const row = (n, name, v, me) => '<div class="r103-row' + (n <= 3 ? " t" + n : "") + (me ? " me" : "") + '"><span class="n">' + (n <= 3 ? r103Medal(n) : n) + '</span><span class="w">' + escapeHTML(name) + '</span><span class="v">' + Number(v).toLocaleString() + (B.unit ? "<small>" + (v === 1 ? "MODULE" : B.unit) + "</small>" : "") + '</span></div>';
+if (!rows.length)
+return '<div class="r103-msg">Nobody\'s on this board yet — be the first!</div>';
+let h = rows.map((r, i) => row(r.rank || i + 1, r.name, r.value, r.me)).join("");
+if (mine && mine.rank > rows.length)
+h += '<div class="r103-gap">···</div>' + row(mine.rank, r103Name() || "You", mine.value, true);
+return h;
+}
+function r103Paint(el, status) {
+const main = el === mainLeaderboard, tab = main ? r103LB.tab : "points", B = R103_BOARDS.find(b => b.id === tab);
+let h = "";
+if (main) {
+h += '<div class="r103-lb">' + R103_BOARDS.map(b => '<button type="button" data-r103="' + b.id + '" class="' + (b.id === tab ? "on" : "") + '" style="--c:' + b.col + '">' + b.icon + b.name + '</button>').join("") + '</div>';
+if (!r103Name())
+h += '<div class="r103-join"><input maxlength="18" placeholder="Your name on the boards" autocomplete="nickname"><button type="button" data-r103="join">Join</button></div>';
+}
+h += r103LB.data ? r103Rows(r103LB.data, tab, main ? 50 : 10) : '<div class="r103-msg">' + (r103LB.fail ? "Couldn't reach the leaderboards.<br>Check your connection and try again in a minute." : "Waking the game server…<br>This can take up to a minute.") + '</div>';
+el.innerHTML = h;
+if (status)
+status.textContent = main ? B.sub : status.textContent;
+if (!el.r103) {
+el.r103 = true;
+el.addEventListener("click", e => {
+const b = e.target.closest("[data-r103]");
+if (!b)
+return;
+e.stopPropagation();
+try {
+sound("click");
+}
+catch (error) { }
+if (b.dataset.r103 === "join") {
+const v = (el.querySelector(".r103-join input").value || "").trim().slice(0, 18);
+if (!v)
+return;
+localStorage.setItem("asteroidImpactPlayerName", v);
+loadLeaderboard(el, status);
+return;
+}
+r103LB.tab = b.dataset.r103;
+r103Paint(el, status);
+});
+}
+}
+async function loadLeaderboard(element, statusElement) {
+r103LB.fail = false;
+r103Paint(element, statusElement);
+try {
+await (r103LB.busy || (r103LB.busy = r103Sync(true)));
+}
+catch (error) {
+r103LB.fail = true;
+}
+finally {
+r103LB.busy = null;
+}
+const typing = element.querySelector(".r103-join input");
+if (typing && (typing === document.activeElement || typing.value))
+return;
+r103Paint(element, statusElement);
+}
+async function submitScore() {
+const v = (playerNameInput.value || "").trim().slice(0, 18);
+if (!v) {
+leaderboardStatus.textContent = "Type a name first";
+return;
+}
+localStorage.setItem("asteroidImpactPlayerName", v);
+submitScoreButton.disabled = true;
+leaderboardStatus.textContent = "Sending…";
+await loadLeaderboard(leaderboardEl, leaderboardStatus);
+leaderboardStatus.textContent = r103LB.fail ? "Couldn't reach the server — your best is kept and sent next time" : "You're on the boards";
+submitScoreButton.disabled = false;
+}
+setTimeout(() => {
+const go = () => {
+if (r103Name() && navigator.onLine !== false)
+r103Sync(true).catch(() => { });
+};
+go();
+setInterval(go, 600000);
+}, 12000);
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
@@ -83477,6 +84742,10 @@ f = fade.limb + (fade.centre - fade.limb) * k * k * (3 - 2 * k);
 }
 const rim = (1 - Math.sqrt(e2)) * Rc * scale;
 a *= f * .62 * (rim < 1.5 ? rim / 1.5 : 1);
+if (r53z && dist > R) {
+const h = Math.max(0, 1 - (dist - R) / (Rc - R) * 1.15);
+a *= h * h;
+}
 }
 let sh = 0;
 const gx = sx * invR, gy = -sy * invR;
@@ -84987,7 +86256,7 @@ function startFlightIn(onArrive) {
 flightTarget = 0;
 flightOnArrive = onArrive || null;
 }
-function launchWithAnimation__r61() {
+function launchWithAnimation__r103() {
 if (flightTarget === 1)
 return;
 if (planetDetailId) {
@@ -85003,7 +86272,7 @@ flightProgress = 0;
 flightTarget = 0;
 });
 }
-function updateFlight() {
+function updateFlight__r103() {
 if (flightProgress === flightTarget) {
 return;
 }
@@ -87441,7 +88710,7 @@ if (d.k === "food")
 buttons.push({ label: "Sell one", action: () => worldRunAction({ "data-action": "sell-perk-stock", "data-perk": d.r }) });
 if (d.k === "snack")
 buttons.push({ label: "Sell one (" + SNACK_SELL_PER_COIN + " = 1 " + COIN_ICON_HTML + ")", action: () => worldRunAction({ "data-action": "sell-snack" }) });
-if (d.k === "extra")
+if (d.k === "extra" && !(EXTRA_ITEMS[d.r] || {}).keep)
 buttons.push({ label: "Sell one · " + ((EXTRA_ITEMS[d.r] || {}).sell || 1) + " " + COIN_ICON_HTML, action: () => worldRunAction({ "data-action": "sell-extra", "data-item": d.r }) });
 const ship = worldShip(planetId, world.shownShipId);
 if (ship && d.k !== "item" && d.k !== "snack" && d.k !== "extra") {
@@ -89563,7 +90832,8 @@ sorbet: { name: "Frost Sorbet", icon: "🍧", energy: 100, wellFedMin: 30, sell:
 stew: { name: "Berry Stew", icon: "🍲", energy: 100, wellFedMin: 40, sell: 1 },
 roast: { name: "Roasted Berries", icon: "🍢", energy: 100, wellFedMin: 30, sell: 1 },
 cake: { name: "Cloud Cake", icon: "🍰", energy: 100, wellFedMin: 35, sell: 1 },
-pearl: { name: "Tide Pearl", icon: "🦪", sell: 3 }
+pearl: { name: "Tide Pearl", icon: "🦪", sell: 3 },
+megaseed: R103_SEED_ITEM
 };
 const DISH_BERRIES = 2;
 const DISH_COOK_MS = 20000;
@@ -89577,7 +90847,7 @@ if (!planetSave.extraStock[planetId])
 planetSave.extraStock[planetId] = {};
 planetSave.extraStock[planetId][id] = Math.max(0, getExtraStock(planetId, id) + n);
 }
-function sellExtra(planetId, id) {
+function sellExtra__r103(planetId, id) {
 const def = EXTRA_ITEMS[id];
 if (!def || getExtraStock(planetId, id) < 1)
 return;
@@ -90567,7 +91837,7 @@ const upAngle = Math.atan2(iy - cy, ix - cx);
 const r20M = r20Orient(c, ix, iy, "radial");
 r57Pop(c, item, ix, iy, r19SurfScale * Math.max(r53K * 60, r53U * .175));
 const iconSize = r19SurfScale *
-Math.max(r53K * (item.kind === "ship" ? 40 : 60), r53U * (item.kind === "ship" ? .115 : .175));
+Math.max(r53K * (item.kind === "ship" ? 40 : 60), r53U * (item.kind === "ship" ? .115 : .175)) * r103P(proj);
 const renderBody = (rc = c) => {
 let drewCustomDesign = false;
 const designKey = item.designKey ||
@@ -90628,7 +91898,8 @@ rc.textBaseline = "alphabetic";
 rc.fillText(item.icon, 0, -iconSize * .18);
 }
 };
-if (item.kind === "structure" && !item.site && typeof r63DrawStructure === "function" && (r63View = { vLat: roamViewLat, vLon: roamViewLon, cx: cx, cy: cy, R: radius }) && r63DrawStructure(c, item, iconSize, r20M, ix, iy, itemLat, itemLon)) { }
+if (item.kind === "structure" && item.site && (r63View = { vLat: roamViewLat, vLon: roamViewLon, cx: cx, cy: cy, R: radius }) && r103DrawSite(c, item, iconSize, ix, iy, itemLat, itemLon)) { }
+else if (item.kind === "structure" && !item.site && typeof r63DrawStructure === "function" && (r63View = { vLat: roamViewLat, vLon: roamViewLon, cx: cx, cy: cy, R: radius }) && r63DrawStructure(c, item, iconSize, r20M, ix, iy, itemLat, itemLon)) { }
 else if (item.kind !== "ship" && typeof r19Cutout === "function")
 r19Cutout(c, item, iconSize, r20M, oc => {
 if (item.site)
@@ -90796,7 +92067,7 @@ r93PetBase() * .45);
 return;
 }
 const petSize = r19SurfScale *
-r93PetBase();
+r93PetBase() * r103P(petProj);
 const isPetWorking = role === "builder" &&
 !!petJob &&
 targetPosition !== null;
@@ -90863,10 +92134,14 @@ if (shipVisible) {
 c.save();
 c.translate(r21Feet.x, r21Feet.y);
 r20Orient(c, r21Feet.x, r21Feet.y, "radial");
-c.scale(r19SurfScale, r19SurfScale);
+c.scale(r19SurfScale * r103P(r21Feet), r19SurfScale * r103P(r21Feet));
 c.translate(0, -SHIP_GROUND_AT_SCALE);
 drawLaunchPad(c, SHIP_GROUND_AT_SCALE, r19SurfaceFade(flight), !!padShip, flightProgress);
 c.restore();
+}
+if (r103L) {
+r103Shake();
+r103Smoke(c, r21Feet, false);
 }
 if (padShip &&
 shipVisible) {
@@ -90891,10 +92166,12 @@ shipEase;
 const shipY = surfaceY +
 (centreY - surfaceY) *
 shipEase;
+if (r103L)
+r103Trail(c, r21Feet, shipX, shipY + 30);
 canvas._shipHitArea = {
 x: shipX,
 y: shipY,
-r: Math.max(r53K * 38, r53U * .11)
+r: Math.max(r53K * 38, r53U * .11) * r103P(r21Feet)
 };
 c.save();
 c.translate(shipX, shipY);
@@ -90902,6 +92179,7 @@ const shipUpAngle = Math.atan2(surfaceY - cy, surfaceX - cx);
 if (flightProgress <= .001) {
 c.translate(r21Feet.x - surfaceX, r21Feet.y - surfaceY);
 r20Orient(c, r21Feet.x, r21Feet.y, "radial");
+c.scale(r103P(r21Feet), r103P(r21Feet));
 c.translate(0, -SHIP_GROUND_AT_SCALE);
 }
 else
@@ -90914,7 +92192,9 @@ c.translate(0, -PAD_HEIGHT * (1 - shipEase) -
 (1 - swapK) * (1 - swapK) * 70);
 if (roamingActive && flightProgress <= .001)
 world.hits.push({ x: shipX, y: shipY, r: Math.max(r53K * 30, r53U * .08), z: 6, onTap: () => openShipBubble(chosenFocusShip.id, shipX, shipY - 60) });
-const pulse = Math.sin(time * 3) * 1.5;
+const pulse = r103L ? (Math.random() - .5) * 1.6 : Math.sin(time * 3) * 1.5;
+if (r103L)
+r103Flame(c);
 if (typeof ShapeObject !== "undefined") {
 c.save();
 c.scale(.55, .55);
@@ -90943,6 +92223,8 @@ else {
 canvas._shipHitArea = null;
 world.shownShipId = null;
 }
+if (r103L)
+r103Smoke(c, r21Feet, true);
 }
 catch (shipDrawError) {
 console.error("Ship draw failed:", shipDrawError);
@@ -105691,7 +106973,7 @@ return `
 })
 .join("");
 }
-async function loadLeaderboard(element, statusElement) {
+async function loadLeaderboard__r103(element, statusElement) {
 element.innerHTML =
 `
         <div class="leaderboard-row">
@@ -105723,7 +107005,7 @@ statusElement.textContent =
 "Check your internet connection.";
 }
 }
-async function submitScore() {
+async function submitScore__r103() {
 let player = playerNameInput
 .value
 .trim();
