@@ -11054,6 +11054,7 @@ c.translate(0, -SHIP_GROUND_AT_SCALE * scale / .55);
 c.scale(scale, scale);
 c.translate(-200, -140);
 drawCargoAura(c, info);
+r104ShipLegs(c, ship, 1);
 for (const shape of getShipShapesForShip(ship))
 shape.draw(c, !!engines, info, getPrimaryCargoPerkId(ship.cargoPets, ship.pendingPilot));
 c.restore();
@@ -11062,10 +11063,12 @@ const yardSeen = {};
 function shipYardEntries(o) {
 const out = [];
 world.yardLatLon = {};
-const ships = (o.ships || []).slice(0, YARD_MAX);
+const ships = (o.ships || []).filter((s, i) => i < YARD_MAX || s.at);
 const now = performance.now();
 ships.forEach((ship, slot) => {
-const pos = yardSlotLatLon(slot);
+if (r104H && r104H.id === ship.id && !r104H.gone)
+return;
+const pos = r104Spot(ship, slot);
 world.yardLatLon[ship.id] = pos;
 if (ship.id === o.padShipId) {
 delete yardSeen[ship.id];
@@ -11084,7 +11087,7 @@ draw: () => {
 const c = o.c;
 const appear = Math.min(1, (performance.now() - yardSeen[ship.id]) / 450);
 const claim = shipClaimedByOther(ship);
-const scale = r19SurfScale * .55 * r103P(proj);
+const scale = r19SurfScale * .55 * r104K(proj);
 const up = Math.atan2(proj.y - o.cy, proj.x - o.cx) + Math.PI / 2;
 c.save();
 c.globalAlpha *= appear;
@@ -11112,6 +11115,14 @@ c.fillStyle = glow;
 c.beginPath();
 c.arc(0, -28, 52, 0, Math.PI * 2);
 c.fill();
+c.restore();
+}
+const r104l = r104Lift(ship) * scale / .55;
+if (r104l > .5) {
+c.translate(0, -r104l);
+c.save();
+c.translate(0, -26 * scale / .55);
+r104Jet(c, 46 * scale / .55, 9 * scale / .55);
 c.restore();
 }
 try {
@@ -16936,7 +16947,7 @@ return true;
 }
 return false;
 }
-function resolveLaunchShip(ships) {
+function resolveLaunchShip__r104(ships) {
 return resolveLaunchShip__orig((ships || []).filter(s => !s.enemy));
 }
 function mpFieldShift(obj, dx, dy, depth) {
@@ -28134,7 +28145,7 @@ let r33FactoryPick = {};
 function r33Fav(planetId) {
 return withMySave(() => ((planetSave.shipFav || {})[planetId]) || null);
 }
-function r33SaveFav(planetId) {
+function r33SaveFav__r104(planetId) {
 withMySave(() => {
 if (!planetSave.shipFav)
 planetSave.shipFav = {};
@@ -28147,7 +28158,7 @@ shield: shipBuildToggles.shield || 0
 savePlanetProgress();
 });
 }
-function r33ApplyFav(planetId) {
+function r33ApplyFav__r104(planetId) {
 const f = r33Fav(planetId);
 if (!f)
 return;
@@ -28171,7 +28182,7 @@ r33ApplyFav(selectedStartPlanet);
 }
 catch (error) { }
 }, 700);
-function r33NewCost(planetId) {
+function r33NewCost__r104(planetId) {
 let cost = computeShipBuildCost(planetId);
 R33_TOGGLES.forEach(t => {
 if (shipBuildToggles[t.key] && hasPurchasedToggleUpgrade(planetId, "ship-factory", t.toggle))
@@ -29084,7 +29095,7 @@ r34BuildStyle = null;
 }
 return ship;
 }
-function queueShipBuild(planetId, options) {
+function queueShipBuild__r104(planetId, options) {
 const n = getBuildQueue(planetId).length;
 const r = queueShipBuild__r34(planetId, options);
 const q = getBuildQueue(planetId);
@@ -35808,7 +35819,7 @@ function r39CoreStruct(m) {
 const tok = r39CoreToken(m);
 return tok && STRUCTURES[tok] ? tok : null;
 }
-function renderPlanetFocus() {
+function renderPlanetFocus__r104() {
 const r = renderPlanetFocus__r39();
 try {
 r39FocusChrome();
@@ -43198,14 +43209,15 @@ const land = width > height * 1.08;
 const U = land ? Math.min(width * .4, height * .7) : Math.min(width, height * .56);
 const now = performance.now(), dt = r53ZT ? Math.min(.1, (now - r53ZT) / 1000) : 0;
 r53ZT = now;
-const zt = roamingActive && !roomState ? r93RoamZoom() : 1;
+const zt = r104H ? 1 + (R104_Z - 1) * r104E() : roamingActive && !roomState ? r93RoamZoom() : 1;
 r53Zs += (zt - r53Zs) * (dt ? 1 - Math.exp(-dt * 5) : 1);
 const Z = r53Zs, roamK = Math.max(0, Math.min(1, (Z - 1) / .6));
 const Hs = U * (land ? 2.05 : 1.45) * Z;
 const R = Hs / R53C;
-const Fy = height * (land ? .64 : .665);
+const Fy = height * ((land ? .64 : .665) + (.6 - (land ? .64 : .665)) * r104E());
 const depth = height * ((land ? .26 : .225) + ((land ? .34 : .3) - (land ? .26 : .225)) * roamK);
-const Tp = Math.max(.6, Math.min(1.4, Math.asin(Math.max(-1, Math.min(1, 1 - depth / R)))));
+const r104tp = Math.max(.6, Math.min(1.4, Math.asin(Math.max(-1, Math.min(1, 1 - depth / R)))));
+const Tp = r104tp + (R104_TP - r104tp) * r104E();
 R53P = { U, K: Math.min(1, U / 420), Hs, Tp, Rbig: R, cy: Fy + R * Math.sin(Tp), land, Z };
 r53U = U * Z;
 r53UP = U;
@@ -43269,16 +43281,16 @@ const m = Math.hypot(e, n) || 1;
 return { e: e / m * d, n: n / m * d, d };
 }
 var R53_SLOT = {
-shop: [-.168, .0],
-stock: [.168, .0],
-"pilot-training": [-.272, .122],
-"powerup-forge": [.272, .122],
-board: [-.1, .205],
-"ship-factory": [.118, .215],
-"satellite-factory": [-.165, .415],
+shop: [-.182, -.005],
+stock: [.182, -.005],
+"pilot-training": [-.262, .3],
+"powerup-forge": [.29, .29],
+board: [-.085, .19],
+"ship-factory": [.125, .43],
+"satellite-factory": [-.125, .56],
 "bio-dome": [.235, -.205]
 };
-var R53_EXTRA = [[.26, .32], [0, .38], [-.42, .2], [.42, .2], [-.14, .44], [.14, .44], [-.4, .4], [.4, .4]];
+var R53_EXTRA = [[.33, .58], [0, .46], [-.42, .2], [.42, .2], [-.14, .44], [.14, .44], [-.4, .4], [.4, .4]];
 var R53_PEN = [-.235, -.205];
 function r53SlotLL(item, index) {
 let at = item && item.kind === "structure" ? R53_SLOT[item.structureId] : null;
@@ -43292,7 +43304,7 @@ return r53LL(R53_PEN[0], R53_PEN[1]);
 function yardSlotLatLon(slot) {
 const side = slot % 2 === 0 ? -1 : 1;
 const rank = Math.floor(slot / 2);
-return r53LL(side * (.135 + rank * .15), .6 + (rank % 2) * .05);
+return r53LL(side * (.235 + rank * .17), .8 + (rank % 2) * .06);
 }
 var R53_FOREST = {
 earth: ["tree", "pine", "pine"],
@@ -43313,9 +43325,10 @@ const out = [[0, 0, .14], [0, -.17, .1], [0, -.3, .1], [R53_PEN[0], R53_PEN[1], 
 for (const k in R53_SLOT)
 out.push([R53_SLOT[k][0], R53_SLOT[k][1], .105]);
 R53_EXTRA.slice(0, 2).forEach(a => out.push([a[0], a[1], .09]));
+out.push([0, .6, .13]);
 for (let i = 0; i < 8; i++) {
 const side = i % 2 === 0 ? -1 : 1, rank = Math.floor(i / 2);
-out.push([side * (.135 + rank * .15), .6 + (rank % 2) * .05, .085]);
+out.push([side * (.235 + rank * .17), .8 + (rank % 2) * .06, .085]);
 }
 return out;
 }
@@ -44958,6 +44971,7 @@ else
 r56SetNewTier(planetId, tier + 1);
 sound("click");
 });
+r104BoardGear(c, planetId, ship, sel, capX + 3 * bR + 40 * s, x + w - 12 * s, ry, rowH, s, locked);
 ry += rowH;
 if (ship) {
 const pets = r56PerkPets(ship);
@@ -45022,6 +45036,8 @@ for (let i = 0; i < sel.s; i++)
 list.push("shield-heart");
 if (sel.t > curT)
 list.push(R33_TOGGLES[sel.t - 1].service);
+if (sel.g && !ship.gear)
+list.push("landing-gear");
 const cost = list.reduce((n, id) => n + SHIP_SERVICES[id].cost, 0);
 const time = list.reduce((n, id) => n + computeShipServiceDuration(planetId, id), 0);
 const can = list.length && getTotalAvailableCoins(planetId) >= cost;
@@ -45274,7 +45290,7 @@ world.hits.push({ x: cx, y: cy, r: Math.min(cw, ch) * .45, z: 8, onTap: () => r5
 } });
 }
 var r57Feel = { on: false, cx: 0, cy: 0, R: 1 };
-function r57FeelSet(cx, cy, R) {
+function r57FeelSet__r104(cx, cy, R) {
 r57Feel.on = false;
 if (!R53V || !R53V.inScene || !r53Match(R))
 return;
@@ -46319,6 +46335,7 @@ return Object.assign({}, real, {
 id: currentShipId || "run",
 lives,
 shieldHearts: runShieldHearts,
+gear: r104RunGear,
 materials: Object.assign({}, runMaterials || {}),
 coins: runCoins || 0,
 cargoPets: (currentShipCargoPets || []).slice(),
@@ -48565,7 +48582,7 @@ return (getPets(pid) || []).some(p => p.r39Astro === ship.id);
 function r61InNexus() {
 return !!(r38.nexus || (r38.world && r38.world.kind === "nexus"));
 }
-function launchWithAnimation() {
+function launchWithAnimation__r104() {
 try {
 const pid = selectedStartPlanet;
 if (!running && r39IsStn(pid) && r61InNexus()) {
@@ -52840,7 +52857,7 @@ if (r64G)
 r64Input(r64G, "up", pt(e));
 });
 }
-const names = { build: "Laser Stack", flight: "Flight Run", cook: "Berry Bake", supply: "Supply Catch", grow: "Water It" };
+const names = { build: "Stack It Up", flight: "Flight Run", cook: "Berry Bake", supply: "Supply Catch", grow: "Water It" };
 ov.querySelector(".r64-ttl").textContent = names[T.theme] || "Minigame";
 ov.querySelector(".r64-sub").textContent = T.title + " · " + r64Fmt(T.left) + " to go";
 ov.classList.add("on");
@@ -52945,7 +52962,7 @@ r64Tap(G, p);
 else if (type === "up")
 G.down = false;
 }
-function r64Reset(G) {
+function r64Reset__r104(G) {
 G.fx = [];
 G.down = false;
 const W = G.W, H = G.H;
@@ -52992,7 +53009,7 @@ const top = G.layers[G.layers.length - 1];
 const n = G.layers.length;
 G.slab = { x: Math.random() < .5 ? -top.w * .2 : G.W - top.w * .8, w: top.w, dir: Math.random() < .5 ? 1 : -1, v: (140 + n * 20) * (1 + G.D * .55) };
 }
-function r64Tap(G, p) {
+function r64Tap__r104(G, p) {
 if (G.theme === "build") {
 const s = G.slab, top = G.layers[G.layers.length - 1];
 const l = Math.max(s.x, top.x), r = Math.min(s.x + s.w, top.x + top.w);
@@ -53066,7 +53083,7 @@ G.rate = (.32 + k * .08) * (1 + G.D * .5);
 G.judged = false;
 G.pour = false;
 }
-function r64Step(G, dt) {
+function r64Step__r104(G, dt) {
 G.fx = G.fx.filter(f => {
 f.life -= dt;
 if (f.vx != null) {
@@ -53272,7 +53289,7 @@ c.fill();
 c.globalAlpha = 1;
 });
 if (G.state !== "play") {
-c.fillStyle = G.state === "win" ? "rgba(4,10,20,.45)" : "rgba(4,8,18,.62)";
+c.fillStyle = G.state === "win" ? (G.r104 ? "rgba(4,10,20,0)" : "rgba(4,10,20,.45)") : "rgba(4,8,18,.62)";
 c.fillRect(0, 0, W, H);
 c.textAlign = "center";
 c.textBaseline = "middle";
@@ -53280,7 +53297,7 @@ let big, small, col;
 if (G.state === "intro") {
 big = "TAP TO START";
 col = "#5ff3ff";
-small = { build: "Tap to drop each layer. The laser trims what hangs over — stack " + G.goal + " to finish the build.",
+small = { build: "Tap to drop each piece onto the last. Stack all " + G.goal + " — it doesn't have to be perfect!",
 flight: "Tap to thrust. Weave through " + G.goal + " seconds of asteroids to the end of the run.",
 cook: "Slide to catch " + G.goal + " berries in the pie dish. Dodge the burnt bits!",
 supply: "Slide to catch " + G.goal + " crates from the supply drone. Dodge the junk!",
@@ -53301,12 +53318,12 @@ small = "Tap to try again";
 c.font = "900 26px system-ui,sans-serif";
 c.lineWidth = 6;
 c.strokeStyle = "rgba(0,0,0,.55)";
-c.strokeText(big, W / 2, H * .42);
+c.strokeText(big, W / 2, H * (G.r104 && G.state === "win" ? .135 : .42));
 c.fillStyle = col;
-c.fillText(big, W / 2, H * .42);
+c.fillText(big, W / 2, H * (G.r104 && G.state === "win" ? .135 : .42));
 c.font = "600 14px system-ui,sans-serif";
 c.fillStyle = "#dce8f7";
-r64Wrap(c, small, W / 2, H * .52, W * .8, 19);
+r64Wrap(c, small, W / 2, H * (G.r104 && G.state === "win" ? .95 : .52), W * .8, 19);
 }
 }
 function r64Wrap(c, text, x, y, maxW, lh) {
@@ -53352,7 +53369,7 @@ c.fillText(right, W - 18, 20.5);
 }
 c.restore();
 }
-function r64DrawBuild(G, c, W, H) {
+function r64DrawBuild__r104(G, c, W, H) {
 c.fillStyle = "#0c2346";
 c.fillRect(0, 0, W, H);
 c.strokeStyle = "rgba(120,190,255,.12)";
@@ -58653,7 +58670,7 @@ out.push({ kind: "planet", planetId: p.id, ship: s });
 return out.concat(r70StationShips());
 });
 }
-function getEarthLaunchCandidates() {
+function getEarthLaunchCandidates__r104() {
 try {
 const real = getShips("earth") || [];
 if (!running && !real.length && !r70LaunchableShips().length) {
@@ -67788,7 +67805,7 @@ catch (error) {
 return r59CurRaw__r90();
 }
 }
-function createShip(...args) {
+function createShip__r104(...args) {
 const ship = createShip__r90(...args);
 try {
 if (ship && running && currentShipStyleRaw && !ship.styleDesign)
@@ -68388,10 +68405,10 @@ r92.unwind = null;
 r92.pre = { t0: performance.now(), kind, id, key, from: { lat: r92View.lat, lon: r92View.lon, z: r92View.z }, to: { lat: turn.lat, lon: turn.lon, z: z1 } };
 return true;
 }
-function r92ViewLat() {
+function r92ViewLat__r104() {
 return PLANET_VIEW_LAT + r92View.lat;
 }
-function r92ViewLon() {
+function r92ViewLon__r104() {
 return r92View.lon;
 }
 function drawPlanetFocusScene__r93b() {
@@ -70384,7 +70401,7 @@ function r75PetPx(W) {
 const ppr = r93.ppr || (r93PetBase() / Math.max(1, lastDrawnPlanetRadius || 1));
 return Math.max(10, ppr * (roomGeo && roomGeo.R || W));
 }
-function drawPlanetFocusScene() {
+function drawPlanetFocusScene__r104() {
 const r = drawPlanetFocusScene__r93b();
 try {
 if (!roomState && lastDrawnPlanetRadius > 0 && r19SurfScale >= .99)
@@ -72828,6 +72845,16 @@ const info = r60SelInfo(ship);
 const stn = r39IsStn(planetId);
 if (info.other)
 return { label: "Join as co-pilot", col: "#ffd76b", act: () => worldRunAction({ "data-action": "join-copilot", "data-ship": ship.id }) };
+if (ship.at)
+return { label: "Select", col: "#5ff3ff", act: () => {
+if (roamingActive) {
+leaveRoom();
+endRoaming();
+}
+else
+leaveRoomView();
+r104Recall(ship, true, 500);
+} };
 if (info.mine || stn)
 return { label: "Launch", col: "#7dffb0", act: () => {
 if (stn && !info.mine)
@@ -72837,12 +72864,13 @@ roomLaunchShip(ship);
 return { label: "Select", col: "#5ff3ff", act: () => worldRunAction({ "data-action": "select-launch-ship", "data-ship": ship.id }) };
 };
 list.push({ v: .06, draw: () => {
-const y = -.86;
+const y = -.86, gear = !!ship.gear;
 r96Draw(c, (sc) => {
 sc.g = 1;
-sc.box(-.24, .24, y - .07, y + .13, 0, .1, "#26304a", null, { cols: { top: "#34405e" } });
-sc.box(-.22, -.13, y - .02, y + .09, .1, .125, "#1c2438", null, { cols: { top: "#222c44" } });
-sc.box(.13, .22, y - .02, y + .09, .1, .125, "#1c2438", null, { cols: { top: "#222c44" } });
+const w = gear ? .33 : .24, i0 = gear ? .235 : .13, i1 = gear ? .31 : .22;
+sc.box(-w, w, y - .07, y + .13, 0, .1, "#26304a", null, { cols: { top: "#34405e" } });
+sc.box(-i1, -i0, y - .02, y + .09, .1, .125, "#1c2438", null, { cols: { top: "#222c44" } });
+sc.box(i0, i1, y - .02, y + .09, .1, .125, "#1c2438", null, { cols: { top: "#222c44" } });
 sc.g = 2;
 sc.quad([[-.17, y - .07, .24], [.17, y - .07, .24], [.17, y - .045, .11], [-.17, y - .045, .11]], [0, .8, .6], "#0a2a3c", null, { stroke: "#5ff3ff", lw: .012 });
 });
@@ -72859,18 +72887,18 @@ i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y);
 c.stroke();
 c.restore();
 const T = performance.now() / 1000;
-[-.195, -.155, .155, .195].forEach((dx, i) => [0, .045].forEach((dy, j) => {
+(gear ? [-.29, -.255, .255, .29] : [-.195, -.155, .155, .195]).forEach((dx, i) => [0, .045].forEach((dy, j) => {
 const q = r96P(dx, y + .012 + dy, .127);
 c.fillStyle = (Math.floor(T * 1.5 + i * 1.7 + j * 2.3) % 4) ? ["#5ff3ff", "#ffd76b", "#ff7ac8", "#7dffb0"][i] : "#33405c";
 c.beginPath();
 c.ellipse(q.x, q.y, .011 * U, .009 * U, 0, 0, Math.PI * 2);
 c.fill();
 }));
-const f = pause ? null : flight();
+const dome = (f, dx, dr) => {
 const pulse = .6 + .4 * Math.sin(T * 4);
 const col = f ? f.col : "#7dffb0", rgb = r96Hex(col);
-const b = r96P(0, y + .04, .1), R = .098 * U, Ry = R * g.sa * .72;
-const press = world.r102Press && performance.now() - world.r102Press < 180 ? 1 : 0;
+const b = r96P(dx, y + .04, .1), R = dr * U, Ry = R * g.sa * .72;
+const press = world.r102Press && performance.now() - world.r102Press < 180 && world.r104Press === dx ? 1 : 0;
 const lift = (press ? .25 : 1) * .026 * U;
 c.save();
 c.fillStyle = "#10151f";
@@ -72910,8 +72938,13 @@ c.restore();
 if (f)
 world.hits.push({ x: b.x, y: b.y - lift * .5, r: R * 1.1, z: 9, onTap: () => {
 world.r102Press = performance.now();
+world.r104Press = dx;
 f.act();
 } });
+};
+dome(pause ? null : flight(), gear ? .112 : 0, gear ? .09 : .098);
+if (gear)
+dome(pause ? null : r104Dome(ship), -.112, .09);
 } });
 list.push({ v: .26, walk: pause ? null : { u: .5, v: .26, r: .08, id: "seat", onWalk: () => roomSitInSeat(ship) }, draw: () => {
 const y = -.5;
@@ -77728,8 +77761,7 @@ r97Helmet(c, q.x, py, size, t);
 catch (error) { }
 }
 function r103P(pr) {
-const k = (R53V && R53V.pk) || 0;
-return k > 0 && pr ? 1 + (r53Persp(pr) - 1) * k : 1;
+return pr ? r53Persp(pr) : 1;
 }
 function r103Rnd(i) {
 const v = Math.sin(i * 127.1 + 11.7) * 43758.5453;
@@ -78701,11 +78733,9 @@ spot("seed", top[0], top[1], H + .1, .14, 0, true);
 }
 function r103BloomSpot() {
 const b = r103Bloom();
-if (!b.lat) {
-const q = r53LL(.115, .4);
+const q = r53LL(0, .6);
 b.lat = q.lat;
 b.lon = q.lon;
-}
 return b;
 }
 function r103Pick(h) {
@@ -78774,7 +78804,7 @@ if (selectedStartPlanet === NEM && !roomState && b && b.defeated && bossIsMe(own
 const q = r103BloomSpot();
 const pr = projectSphere(q.lat, q.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
 if (pr.visible) {
-const u = Math.max(r53K * 24, p.width * .15) * r19SurfScale * r103P(pr);
+const u = Math.max(r53K * 40 * (r53U / Math.max(1, r53UP)), p.width * .225) * r19SurfScale * r103P(pr);
 const key = "r103bloom";
 queue.push({ z: p.groundDepthAt(pr.x, pr.y), alpha: 1, r20Fade: 1, draw: () => {
 const c = p.c, cap = [];
@@ -78992,6 +79022,1278 @@ r103Sync(true).catch(() => { });
 go();
 setInterval(go, 600000);
 }, 12000);
+function r104K(pr) {
+const z = R53V && R53V.inScene && R53P && R53P.Z ? R53P.Z : 1;
+return z * r103P(pr);
+}
+function r104Job(G) {
+const sp = G.spec;
+if (sp.kind === "ruin") {
+const ruin = exploreLayout(sp.planetId).ruins.find(r => r.id === sp.id);
+const m = ruin && R63_MODELS[R63_RUIN_MODEL[ruin.type]];
+return m ? { model: m } : null;
+}
+const job = sp.kind === "job" && r30FindJob(sp.planetId, sp.key);
+if (!job)
+return null;
+if (job.structureId && R63_MODELS[job.structureId])
+return { model: R63_MODELS[job.structureId] };
+if (job.type === "ship" || job.type === "ship-service") {
+const s = job.shipId && worldShip(sp.planetId, job.shipId);
+const ship = Object.assign({ cargoPets: [] }, s || { styleId: job.style || r34FavStyle(sp.planetId) || "custom1", gear: job.gear });
+ship.cargoPets = [];
+ship.pendingPilot = null;
+return { kind: "ship", paint: c => drawShipAtScale(c, ship, 1.55, false) };
+}
+if (job.type === "satellite")
+return { kind: "satellite", paint: c => {
+c.save();
+c.beginPath();
+c.rect(-300, -90 - (SAT_RADIUS + 9) * 230 / 52, 600, 700);
+c.clip();
+r44DrawSat(c, job.satType, 0, -90, 230);
+c.restore();
+} };
+return null;
+}
+function r104Bounds(model) {
+const sc = r63Scene();
+model(sc, { t: 0, beta: .6, U: 100, near: () => true, dv: [0, .8, .6], sx: [1, 0, 0], sy: [0, -.6, .8] });
+const F = sc.F.filter(f => f.pts && !f.flat);
+let H = 0;
+F.forEach(f => f.pts.forEach(p => { H = Math.max(H, p[2]); }));
+const at = z => {
+let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+F.forEach(f => {
+const zs = f.pts.map(p => p[2]);
+if (Math.min(...zs) <= z && Math.max(...zs) >= z)
+r103Clip(f.pts, () => z).forEach(p => {
+x0 = Math.min(x0, p[0]);
+x1 = Math.max(x1, p[0]);
+y0 = Math.min(y0, p[1]);
+y1 = Math.max(y1, p[1]);
+});
+});
+return x1 > x0 ? { x0, x1, y0, y1, a: (x1 - x0) * (y1 - y0) } : null;
+};
+let big = null, top = 0;
+for (let i = 0; i < 24; i++) {
+const b = at(H * (i + .5) / 24);
+if (b && (!big || b.a > big.a))
+big = b;
+}
+big = big || { x0: -.4, x1: .4, y0: -.3, y1: .3, a: .48 };
+for (let i = 0; i < 24; i++) {
+const z = H * (i + .5) / 24, b = at(z);
+if (b && b.a > big.a * .16)
+top = z;
+}
+return Object.assign(big, { H, top: Math.max(top, H * .35) });
+}
+function r104Setup(G) {
+G.r104 = null;
+let J = null;
+try {
+J = r104Job(G);
+}
+catch (error) { }
+if (!J)
+return;
+const n = G.goal = 5 + Math.round(G.D * 5);
+const R = { n, off: [], i: 0, three: !!J.model, model: J.model, kind: J.kind, falls: [], drop: 0, ang: .62 };
+if (J.model) {
+const b = R.b = r104Bounds(J.model);
+R.z = [];
+for (let i = 0; i <= n; i++)
+R.z.push(i === n ? b.H + .01 : b.top * i / n);
+R.z[0] = -1;
+R.span = [b.x1 - b.x0, b.y1 - b.y0];
+}
+else {
+const cv = document.createElement("canvas");
+cv.width = 640;
+cv.height = 760;
+const x = cv.getContext("2d", { willReadFrequently: true });
+x.translate(320, 640);
+J.paint(x);
+const d = x.getImageData(0, 0, 640, 760).data;
+let x0 = 640, x1 = 0, y0 = 760, y1 = 0;
+for (let y = 0; y < 760; y += 2)
+for (let q = 0; q < 640; q += 2)
+if (d[(y * 640 + q) * 4 + 3] > 90) {
+x0 = Math.min(x0, q);
+x1 = Math.max(x1, q);
+y0 = Math.min(y0, y);
+y1 = Math.max(y1, y);
+}
+if (x1 <= x0)
+return;
+const p = 6;
+R.cv = cv;
+R.b = { x: x0 - p, y: y0 - p, w: x1 - x0 + 2 * p, h: y1 - y0 + 2 * p };
+R.k = Math.min(G.H * .56 / R.b.h, G.W * .52 / R.b.w);
+R.span = [R.b.w * R.k, 1];
+}
+G.r104 = R;
+r104Next(G);
+}
+function r104Next(G) {
+const R = G.r104, i = R.off.length, last = i ? R.off[i - 1] : [0, 0];
+const ax = R.three ? i % 2 : 0;
+R.cur = { ax, base: last, ph: Math.random() < .5 ? 0 : Math.PI, t: 0, v: (1.25 + i * .09) * (1 + G.D * .45), q: 0 };
+}
+function r104Cur(G) {
+const R = G.r104, C = R.cur;
+if (!C)
+return [0, 0];
+const w = 2 / Math.PI * Math.asin(Math.sin(C.t * C.v + C.ph + Math.PI / 2));
+const o = C.base.slice();
+o[C.ax] += w * R.span[C.ax] * 1.15;
+return o;
+}
+function r104Tap(G) {
+const R = G.r104, C = R.cur;
+if (!C || R.drop > .02)
+return;
+const o = r104Cur(G), d = o[C.ax] - C.base[C.ax], sp = R.span[C.ax], k = Math.abs(d) / sp;
+const at = r104Pt(G, R.off.length, o);
+if (k > .52) {
+G.lives--;
+R.falls.push({ i: R.off.length, o, t: 0, s: Math.sign(d), ax: C.ax });
+try {
+sound("hit");
+}
+catch (error) { }
+G.fx.push({ text: "MISSED", x: at.x, y: at.y - 20, life: .9, col: "#ff8b9d" });
+if (G.lives <= 0)
+r64Lose(G);
+else
+r104Next(G);
+return;
+}
+const good = k < .07;
+if (good)
+o[C.ax] = C.base[C.ax];
+R.off.push(o);
+R.drop = 1;
+R.glow = good ? 1 : .35;
+R.combo = good ? (R.combo || 0) + 1 : 0;
+G.fx.push({ text: good ? (R.combo > 1 ? "PERFECT ×" + R.combo : "PERFECT") : k < .2 ? "NICE" : "WOBBLY", x: at.x, y: at.y - 26, life: .9, col: good ? "#ffd25a" : k < .2 ? "#9ff6ff" : "#ffb46b" });
+for (let i = 0; i < (good ? 18 : 9); i++)
+G.fx.push({ x: at.x + (Math.random() - .5) * G.W * .4, y: at.y + 6, vx: (Math.random() - .5) * 220, vy: -Math.random() * 130, life: .5, col: good ? "#ffe9a0" : "#9ff6ff", r: 1.6, g: 1 });
+try {
+sound("click", 1 + R.off.length * .07);
+r57Buzz(good ? [18] : [8]);
+}
+catch (error) { }
+G.layers.push({ x: 0, w: 10 });
+if (R.off.length >= R.n) {
+R.cur = null;
+r64Win(G);
+}
+else
+r104Next(G);
+}
+function r104View(G) {
+const R = G.r104, b = R.b, beta = R.ang, al = .56, W = G.W, H = G.H;
+const dx = b.x1 - b.x0, dy = b.y1 - b.y0;
+const wide = dx * Math.abs(Math.cos(.62)) + dy * Math.abs(Math.sin(.62));
+const U = Math.min(W * .56 / wide, H * .62 / (b.H * Math.cos(al) + wide * Math.sin(al)));
+return { U, beta, al, x: W / 2, y: H * .83 - wide * .5 * Math.sin(al) * U, cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2 };
+}
+function r104Pt(G, i, o) {
+const R = G.r104;
+if (R.three) {
+const V = r104View(G), x = o[0], y = o[1], z = R.b.top * i / R.n;
+const cb = Math.cos(V.beta), sb = Math.sin(V.beta), sa = Math.sin(V.al), ca = Math.cos(V.al);
+return { x: V.x + (cb * x - sb * y) * V.U, y: V.y - (-sb * sa * x - cb * sa * y + ca * z) * V.U };
+}
+const h = R.b.h * R.k;
+return { x: G.W / 2 + o[0], y: G.H * .84 - h * i / R.n };
+}
+function r104Step(G, dt) {
+const R = G.r104;
+if (R.cur && G.state === "play")
+R.cur.t += dt;
+R.drop = Math.max(0, R.drop - dt * 7);
+R.glow = Math.max(0, (R.glow || 0) - dt * 2.4);
+R.falls.forEach(f => { f.t += dt; });
+R.falls = R.falls.filter(f => f.t < 1.4);
+if (G.state === "win") {
+const w = G.t - G.endAt;
+const e = Math.min(1, dt * (w < .25 ? 0 : 7));
+R.off.forEach(o => {
+o[0] -= o[0] * e;
+o[1] -= o[1] * e;
+});
+if (w > .95 && !R.flash) {
+R.flash = G.t;
+for (let i = 0; i < 34; i++) {
+const a = i / 34 * Math.PI * 2;
+G.fx.push({ x: G.W / 2, y: G.H * .55, vx: Math.cos(a) * 300, vy: Math.sin(a) * 220, life: .8, col: i % 2 ? "#ffe45c" : "#9ff6ff", r: 2.2 });
+}
+try {
+sound("purchase");
+}
+catch (error) { }
+}
+if (R.three && w > .9)
+R.ang += dt * .7 * Math.min(1, (w - .9) * 2);
+}
+}
+function r104Hull(P) {
+P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+const half = Q => {
+const h = [];
+Q.forEach(p => {
+while (h.length > 1) {
+const a = h[h.length - 2], b = h[h.length - 1];
+if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) <= 1e-9)
+h.pop();
+else
+break;
+}
+h.push(p);
+});
+h.pop();
+return h;
+};
+return half(P).concat(half(P.reverse()));
+}
+function r104PushSlice(s, F, R, V, i, o, dz, cap, glow) {
+const z0 = R.z[i], z1 = R.z[i + 1], last = i === R.n - 1, pl = [];
+const mv = p => [p[0] - V.cx + o[0], p[1] - V.cy + o[1], p[2] + dz];
+F.forEach(f => {
+if (f.sprite) {
+if (f.at[2] >= z0 && f.at[2] < z1)
+s.F.push(Object.assign({}, f, { at: mv(f.at), g: i * 20 + (f.g || 0) }));
+return;
+}
+if (f.flat) {
+if (!i)
+s.F.push(Object.assign({}, f, { pts: f.pts.map(mv), uv: f.uv && f.uv.map(mv), uvq: f.uvq && f.uvq.map(mv) }));
+return;
+}
+let lo = 9, hi = -9;
+f.pts.forEach(p => {
+lo = Math.min(lo, p[2]);
+hi = Math.max(hi, p[2]);
+});
+if (hi <= z0 || lo > z1 || (hi - lo < 1e-6 && !(hi > z0 && hi <= z1)))
+return;
+let pts = f.pts;
+if (hi > z1)
+pts = r103Clip(pts, () => z1);
+if (lo < z0)
+pts = r103Clip(pts.map(p => [p[0], p[1], -p[2]]), () => -z0).map(p => [p[0], p[1], -p[2]]);
+if (pts.length < 3)
+return;
+if (cap && !last)
+pts.forEach(p => {
+if (p[2] > z1 - 1e-4)
+pl.push([p[0], p[1]]);
+});
+const g = Object.assign({}, f, { pts: pts.map(mv), g: i * 20 + Math.max(0, f.g || 0) });
+if (f.uv)
+g.uv = f.uv.map(mv);
+if (f.uvq)
+g.uvq = f.uvq.map(mv);
+if (f.paint && !f.uv && !f.uvq)
+g.uvq = f.pts.map(mv);
+s.F.push(g);
+});
+if (pl.length > 2) {
+const h = r104Hull(pl);
+if (h.length > 2)
+s.F.push({ pts: h.map(p => mv([p[0], p[1], z1])), n: [0, 0, 1], col: glow > 0 ? r96Css(r96Mix([52, 70, 118], [255, 236, 150], glow)) : "#344676", stroke: "#7fe9ff", lw: .012, g: i * 20 + 18 });
+}
+}
+function r104DrawBuild(G, c, W, H) {
+const R = G.r104, won = G.state === "win", w = won ? G.t - G.endAt : 0;
+const bg = c.createRadialGradient(W / 2, H * .6, 20, W / 2, H * .6, H * .75);
+bg.addColorStop(0, "#163a6e");
+bg.addColorStop(1, "#081530");
+c.fillStyle = bg;
+c.fillRect(0, 0, W, H);
+c.save();
+c.strokeStyle = "rgba(120,200,255,.16)";
+c.lineWidth = 1;
+for (let i = -8; i <= 8; i++) {
+c.beginPath();
+c.moveTo(W / 2 + i * 22, H * .62);
+c.lineTo(W / 2 + i * 90, H);
+c.stroke();
+}
+for (let i = 0; i < 8; i++) {
+const y = H * .62 + H * .38 * Math.pow(i / 7, 1.8);
+c.beginPath();
+c.moveTo(0, y);
+c.lineTo(W, y);
+c.stroke();
+}
+c.restore();
+const cur = !won && G.state !== "lose" && R.cur ? r104Cur(G) : null, k = R.off.length;
+const dz = R.drop * R.drop;
+const pop = won && R.flash ? 1 + .07 * Math.max(0, 1 - (G.t - R.flash) * 3) * Math.sin((G.t - R.flash) * 18) : 1;
+if (R.three) {
+const V = r104View(G), b = R.b;
+const lift = b.H * .1;
+const ex = (b.x1 - b.x0) * .62, ey = (b.y1 - b.y0) * .62;
+const T = c.getTransform();
+r63RenderRaw(c, T.a * V.x + T.e, T.d * V.y + T.f, 0, 0, V.U * pop * T.a, V.beta, V.al, (s, o) => {
+s.ground([[-ex, -ey], [ex, -ey], [ex, ey], [-ex, ey]], "#12305c", { stroke: "#5ff3ff", lw: .014 });
+const n0 = s.F.length;
+R.model(s, Object.assign({}, o, { t: won ? o.t : 0 }));
+const F = s.F.splice(n0);
+for (let i = 0; i < k; i++)
+r104PushSlice(s, F, R, V, i, R.off[i], i === k - 1 ? dz * lift : 0, i === k - 1, i === k - 1 ? R.glow : 0);
+if (cur)
+r104PushSlice(s, F, R, V, k, cur, lift, true, 0);
+R.falls.forEach(f => {
+const o2 = f.o.slice();
+o2[f.ax] += f.s * f.t * R.span[f.ax] * .5;
+r104PushSlice(s, F, R, V, f.i, o2, lift - f.t * f.t * b.H * 2.6, true, 0);
+});
+});
+if (cur) {
+const A = r104Pt(G, k, R.cur.base), B = r104Pt(G, k, cur);
+c.save();
+c.strokeStyle = "rgba(95,243,255,.55)";
+c.setLineDash([4, 6]);
+c.lineWidth = 1.5;
+c.beginPath();
+c.moveTo(A.x, A.y);
+c.lineTo(B.x, B.y);
+c.stroke();
+c.restore();
+}
+}
+else {
+const b = R.b, h = b.h * R.k, ww = b.w * R.k, base = H * .84, sh = b.h / R.n;
+const fly = won && R.flash && R.kind === "ship" ? Math.max(0, G.t - R.flash - .2) : 0;
+const up = R.kind === "ship" ? fly <= 0 ? 0 : Math.min(26, fly * 30) + Math.sin(G.t * 3) * 3 * Math.min(1, fly) : won && R.flash ? Math.sin((G.t - R.flash) * 2) * 5 - 8 : 0;
+c.save();
+c.fillStyle = "#1b2a4c";
+c.strokeStyle = "#5ff3ff";
+c.lineWidth = 2;
+c.beginPath();
+c.ellipse(W / 2, base + 6, ww * .72, 13, 0, 0, Math.PI * 2);
+c.fill();
+c.stroke();
+c.restore();
+if (up > 6 && R.kind === "ship") {
+const g = c.createLinearGradient(0, base - up - h * .14, 0, base + 34);
+g.addColorStop(0, "rgba(255,240,180,.95)");
+g.addColorStop(.4, "rgba(255,140,50,.8)");
+g.addColorStop(1, "rgba(255,80,20,0)");
+c.fillStyle = g;
+c.beginPath();
+c.moveTo(W / 2 - ww * .13, base - up - h * .14);
+c.quadraticCurveTo(W / 2, base + 50 + Math.sin(G.t * 40) * 8, W / 2 + ww * .13, base - up - h * .14);
+c.fill();
+}
+const slice = (i, ox, dy, rot, edge) => {
+const y1 = base - h * i / R.n - dy - up, dh = h / R.n;
+c.save();
+c.translate(W / 2 + ox, y1 - dh / 2);
+c.rotate(rot || 0);
+c.scale(pop, pop);
+c.drawImage(R.cv, b.x, b.y + b.h - sh * (i + 1), b.w, sh + (i ? 1 : 0), -ww / 2, -dh / 2, ww, dh + (i ? 1 : 0) * R.k);
+if (edge && i < R.n - 1) {
+c.strokeStyle = R.glow > 0 ? "rgba(255,228,120," + (.4 + .6 * R.glow) + ")" : "rgba(127,233,255,.55)";
+c.lineWidth = 1.6;
+c.beginPath();
+c.moveTo(-ww * .5, -dh / 2);
+c.lineTo(ww * .5, -dh / 2);
+c.stroke();
+}
+c.restore();
+};
+for (let i = 0; i < k; i++)
+slice(i, R.off[i][0], i === k - 1 ? dz * 30 : 0, 0, !won && i === k - 1);
+R.falls.forEach(f => slice(f.i, f.o[0] + f.s * f.t * 50, 30 - f.t * f.t * 620, f.s * f.t * 1.5, false));
+if (cur) {
+slice(k, cur[0], 30, 0, true);
+const y = base - h * (k + 1) / R.n - 30;
+c.save();
+c.strokeStyle = "rgba(255,204,77,.85)";
+c.lineWidth = 2;
+c.beginPath();
+c.moveTo(W / 2 + cur[0], y - 46);
+c.lineTo(W / 2 + cur[0] - ww * .3, y);
+c.moveTo(W / 2 + cur[0], y - 46);
+c.lineTo(W / 2 + cur[0] + ww * .3, y);
+c.stroke();
+c.fillStyle = "#ffcc4d";
+c.fillRect(W / 2 + cur[0] - 12, y - 56, 24, 12);
+c.fillStyle = "rgba(90,110,150,.8)";
+c.fillRect(0, y - 60, W, 5);
+c.restore();
+}
+}
+if (won && R.flash) {
+const f = Math.max(0, 1 - (G.t - R.flash) * 2.2);
+if (f > 0) {
+c.fillStyle = "rgba(255,250,220," + f * .6 + ")";
+c.fillRect(0, 0, W, H);
+}
+}
+r64Hud(c, W, "PIECE " + Math.min(R.n, k) + " / " + R.n, "♥".repeat(Math.max(0, G.lives)));
+}
+function r64Reset(G) {
+r64Reset__r104(G);
+if (G.theme === "build")
+r104Setup(G);
+}
+function r64Tap(G, p) {
+if (G.r104)
+return r104Tap(G);
+return r64Tap__r104(G, p);
+}
+function r64Step(G, dt) {
+r64Step__r104(G, dt);
+if (G.r104)
+r104Step(G, dt);
+}
+function r64DrawBuild(G, c, W, H) {
+if (G.r104)
+return r104DrawBuild(G, c, W, H);
+return r64DrawBuild__r104(G, c, W, H);
+}
+const R104_FACTORIES = 9, R104_COST = 10;
+function r104Factories() {
+let n = 0;
+try {
+withMySave(() => Object.keys(planetSave.structures || {}).forEach(p => {
+if (hasStructure(p, "ship-factory"))
+n++;
+}));
+}
+catch (error) { }
+return n;
+}
+function r104Open() {
+return r104Factories() >= R104_FACTORIES || !!(localPlanetSave || planetSave).r104Gear;
+}
+setInterval(() => {
+try {
+const s = localPlanetSave || planetSave;
+if (!s || s.r104Gear || running || r104Factories() < R104_FACTORIES)
+return;
+withMySave(() => {
+planetSave.r104Gear = true;
+savePlanetProgress();
+});
+showMilestoneFlourish(r104GearSvg("#5ff3ff", 64), "Landing gear unlocked!", "Nine Ship Factories! Fit it at any factory, then press HOVER inside the ship to fly over the planet and land wherever you like.");
+}
+catch (error) { }
+}, 3000);
+function r104GearSvg(col, size) {
+return '<svg viewBox="0 0 48 48" width="' + size + '" height="' + size + '" fill="none" stroke="' + col + '" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8h16l4 12H12z" fill="' + col + '" fill-opacity=".25"/><path d="M14 20L7 38M34 20l7 18M24 20v18"/><path d="M3 40h9M36 40h9M20 40h8"/></svg>';
+}
+function isShipServiceApplicable(ship, serviceId) {
+if (serviceId === "landing-gear")
+return !ship.gear && r104Open();
+return isShipServiceApplicable__r104(ship, serviceId);
+}
+function r33SaveFav(planetId) {
+r33SaveFav__r104(planetId);
+withMySave(() => {
+planetSave.shipFav[planetId].gear = !!shipBuildToggles.gear;
+savePlanetProgress();
+});
+}
+function r33ApplyFav(planetId) {
+r33ApplyFav__r104(planetId);
+const f = r33Fav(planetId);
+if (f)
+shipBuildToggles.gear = !!f.gear;
+}
+function r33NewCost(planetId) {
+return r33NewCost__r104(planetId) + (shipBuildToggles.gear && r104Open() ? R104_COST : 0);
+}
+function queueShipBuild(planetId, options) {
+const gear = !!(options && options.gear) && r104Open();
+if (gear && getTotalAvailableCoins(planetId) < r33NewCost(planetId)) {
+showShipToast("Not enough coins for a ship with landing gear");
+return;
+}
+const n = getBuildQueue(planetId).length;
+const r = queueShipBuild__r104(planetId, options);
+const q = getBuildQueue(planetId);
+if (gear && q.length > n && spendCoins(planetId, R104_COST)) {
+q[q.length - 1].gear = true;
+savePlanetProgress();
+}
+return r;
+}
+var r104BuildGear = false, r104RunGear = false;
+function createShip(...args) {
+const ship = createShip__r104(...args);
+if (ship) {
+if (r104BuildGear || (running && !gameOver && r104RunGear))
+ship.gear = true;
+r104BuildGear = false;
+}
+return ship;
+}
+function r104BoardGear(c, planetId, ship, sel, x0, x1, y, rowH, s, locked) {
+const open = r104Open(), have = !!(ship && ship.gear);
+const on = have || (open && (ship ? !!sel.g : !!shipBuildToggles.gear));
+const w = Math.min(x1 - x0, 122 * s), h = Math.max(20 * s, Math.min(rowH * 1.02, 34 * s)), x = x1 - w;
+const col = have ? "#7dffb0" : on ? "#5ff3ff" : open ? "#8fa7c7" : "#5a6272";
+c.save();
+c.beginPath();
+c.roundRect(x, y - h / 2, w, h, h * .32);
+c.fillStyle = have ? "rgba(125,255,176,.16)" : on ? "rgba(95,243,255,.2)" : "rgba(0,0,0,.4)";
+c.fill();
+c.strokeStyle = col;
+c.lineWidth = 1.5;
+if (on) {
+c.shadowColor = col;
+c.shadowBlur = 8;
+}
+c.stroke();
+c.shadowBlur = 0;
+const q = h * .36, gx = x + h * .62, gy = y - h * .02;
+c.lineWidth = Math.max(1.6, h * .07);
+c.lineCap = "round";
+c.beginPath();
+c.moveTo(gx - q * .5, gy - q * .8);
+c.lineTo(gx + q * .5, gy - q * .8);
+c.lineTo(gx + q * .7, gy - q * .1);
+c.lineTo(gx - q * .7, gy - q * .1);
+c.closePath();
+[-1, 0, 1].forEach(e => {
+c.moveTo(gx + e * q * .55, gy - q * .1);
+c.lineTo(gx + e * q, gy + q * .8);
+c.moveTo(gx + e * q - q * .26, gy + q * .86);
+c.lineTo(gx + e * q + q * .26, gy + q * .86);
+});
+c.stroke();
+c.fillStyle = open || have ? "#eafcff" : "#7a8494";
+c.textAlign = "left";
+c.textBaseline = "middle";
+const tx = x + h * 1.25, tw = w - h * 1.5;
+c.font = "900 " + Math.round(7 * s + 2) + "px system-ui,sans-serif";
+c.fillText(have ? "Gear fitted" : !open ? "Gear · " + r104Factories() + "/" + R104_FACTORIES : on ? "Gear added" : "Landing gear +" + (ship ? R104_COST + 2 : R104_COST) + " ¢", tx, y + .5, tw);
+c.restore();
+world.hits.push({ x: x + w / 2, y, r: Math.max(h * .75, w * .42), z: 11, onTap: () => {
+sound("click");
+if (have)
+return showShipToast("This ship has landing gear — press HOVER inside it");
+if (!open) {
+worldShowBubble({ x: x + w / 2, y: y - h * .6, iconHtml: r104GearSvg("#5ff3ff", 30), title: "Landing gear", meta: r104Factories() + " of " + R104_FACTORIES + " Ship Factories built", text: "Build a Ship Factory on " + R104_FACTORIES + " planets to unlock it. A ship with landing gear can hover over the whole planet and land anywhere.", buttons: [] });
+return;
+}
+if (locked)
+return;
+if (ship)
+sel.g = !sel.g;
+else {
+shipBuildToggles.gear = !shipBuildToggles.gear;
+r33SaveFav(planetId);
+}
+} });
+}
+function r104Legs(c, k) {
+if (k <= .02)
+return;
+c.save();
+c.shadowBlur = 0;
+c.lineCap = "round";
+c.lineJoin = "round";
+const y = 172 + 44 * k;
+[[-24, -52], [24, 52], [0, 0]].forEach(([a, b]) => {
+const fx = a + (b - a) * k;
+[[11, "#0b1228"], [7, "#8fa3c8"], [2.5, "#e8f2ff"]].forEach(([w, col]) => {
+c.strokeStyle = col;
+c.lineWidth = w;
+c.beginPath();
+c.moveTo(a, 164);
+c.lineTo(fx, y);
+c.stroke();
+});
+c.fillStyle = "#5ff3ff";
+c.strokeStyle = "#0b1228";
+c.lineWidth = 2.5;
+c.beginPath();
+c.roundRect(fx - 14, y - 2, 28, 8, 4);
+c.fill();
+c.stroke();
+});
+c.restore();
+}
+function r104ShipLegs(c, ship, k) {
+if (!ship || !ship.gear)
+return;
+c.save();
+c.translate(200, 0);
+r104Legs(c, k);
+c.restore();
+}
+var r104H = null, r104T = {}, r104F = 0;
+function r104Away(pid) {
+try {
+return (getShips(pid || selectedStartPlanet) || []).filter(s => s && s.at && !s.enemy);
+}
+catch (error) {
+return [];
+}
+}
+function resolveLaunchShip(ships) {
+return resolveLaunchShip__r104((ships || []).filter(s => !s.at));
+}
+function getEarthLaunchCandidates() {
+const r = getEarthLaunchCandidates__r104.apply(this, arguments);
+return r104F ? r.filter(s => !s.at) : r;
+}
+function resolveEarthLaunchChoice() {
+r104F++;
+try {
+return resolveEarthLaunchChoice__r104.apply(this, arguments) || null;
+}
+finally {
+r104F--;
+}
+}
+function r104PadEmpty(pid) {
+const ships = (pid === "earth" ? getEarthLaunchCandidates() : getShips(pid)) || [];
+return !resolvePadShip(ships);
+}
+function r104CanCall() {
+const pid = selectedStartPlanet;
+return !roomState && !running && !activePlanetOwnerId && !r39IsStn(pid) && r104Away(pid).length > 0 && r104PadEmpty(pid);
+}
+function renderPlanetFocus() {
+const r = renderPlanetFocus__r104.apply(this, arguments);
+try {
+const btn = document.getElementById("focusLaunchBtn");
+if (btn && r104CanCall()) {
+const n = r104Away().length;
+btn.dataset.mode = "r104-call";
+btn.classList.remove("orbital-ready");
+btn.innerHTML = r104GearSvg("#5ff3ff", 22) + "<span>" + (Object.keys(r104T).length ? "On its way…" : n > 1 ? "Call Ships Back" : "Call Ship Back") + "</span>";
+btn.dataset.r51 = btn.innerHTML;
+}
+}
+catch (error) { }
+return r;
+}
+function launchWithAnimation() {
+try {
+if (r104H)
+return;
+if (r104CanCall()) {
+const btn = document.getElementById("focusLaunchBtn");
+sound("click");
+if (btn && !Object.keys(r104T).length)
+r104Away().forEach((s, i) => r104Recall(s, false, i * 220));
+return;
+}
+}
+catch (error) { }
+return launchWithAnimation__r104.apply(this, arguments);
+}
+function r104Vec(p) {
+const c = Math.cos(p.lat);
+return [c * Math.sin(p.lon), Math.sin(p.lat), c * Math.cos(p.lon)];
+}
+function r104LL(v) {
+const l = Math.hypot(...v) || 1;
+return { lat: Math.asin(Math.max(-1, Math.min(1, v[1] / l))), lon: Math.atan2(v[0], v[2]) };
+}
+function r104Dist(a, b) {
+const p = r104Vec(a), q = r104Vec(b);
+return Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])));
+}
+function r104Mix(a, b, k) {
+const p = r104Vec(a), q = r104Vec(b), w = r104Dist(a, b);
+if (w < 1e-5)
+return { lat: b.lat, lon: b.lon };
+if (w > 3.1)
+q[0] += .05;
+const s = Math.sin(w), u = Math.sin((1 - k) * w) / s, v = Math.sin(k * w) / s;
+return r104LL([p[0] * u + q[0] * v, p[1] * u + q[1] * v, p[2] * u + q[2] * v]);
+}
+function r104Recall(ship, pick, wait) {
+if (!ship || !ship.at || r104T[ship.id])
+return;
+const pid = selectedStartPlanet, slot = Math.max(0, (getShips(pid) || []).findIndex(s => s.id === ship.id));
+const to = pick ? { lat: SHIP_LAT, lon: 0 } : yardSlotLatLon(slot);
+const from = { lat: ship.at.lat, lon: ship.at.lon };
+r104T[ship.id] = { pid, ship, pick, from, to, at: from, t0: performance.now() + (wait || 0), dur: 1500 + r104Dist(from, to) * 900, lift: 0 };
+try {
+sound("arrival");
+}
+catch (error) { }
+renderPlanetFocus();
+}
+function r104Travel() {
+const now = performance.now();
+Object.keys(r104T).forEach(id => {
+const T = r104T[id], k = Math.max(0, Math.min(1, (now - T.t0) / T.dur));
+const e = k * k * (3 - 2 * k);
+T.at = r104Mix(T.from, T.to, e);
+T.lift = Math.sin(Math.PI * k) * (26 + 44 * Math.min(1, r104Dist(T.from, T.to) * 2));
+if (k < 1)
+return;
+delete r104T[id];
+withMySave(() => {
+const s = worldShip(T.pid, id);
+if (!s)
+return;
+delete s.at;
+savePlanetProgress();
+});
+if (T.pick && T.pid === selectedStartPlanet)
+worldRunAction({ "data-action": "select-launch-ship", "data-ship": id });
+else if (!Object.keys(r104T).length)
+showShipToast("Back in the yard, ready to fly");
+renderPlanetFocus();
+});
+}
+setInterval(() => {
+try {
+if (Object.keys(r104T).length)
+r104Travel();
+}
+catch (error) { }
+}, 60);
+function r104Spot(ship, slot) {
+const T = r104T[ship.id];
+return T ? T.at : ship.at || yardSlotLatLon(slot);
+}
+function r104Lift(ship) {
+const T = r104T[ship.id];
+return T ? T.lift : 0;
+}
+function r104Jet(c, len, w) {
+const f = .85 + .15 * Math.sin(performance.now() / 23);
+c.save();
+c.globalCompositeOperation = "lighter";
+[[w, 1, "rgba(110,150,255,.55)"], [w * .6, .75, "rgba(120,240,255,.9)"], [w * .28, .45, "#ffffff"]].forEach(([q, l, col]) => {
+const L = len * l * f, g = c.createLinearGradient(0, 0, 0, L);
+g.addColorStop(0, col);
+g.addColorStop(1, "rgba(90,160,255,0)");
+c.fillStyle = g;
+c.beginPath();
+c.moveTo(-q, 0);
+c.quadraticCurveTo(-q * .7, L * .6, 0, L);
+c.quadraticCurveTo(q * .7, L * .6, q, 0);
+c.closePath();
+c.fill();
+});
+c.restore();
+}
+const R104_Z = .52, R104_TP = .62;
+function r104E() {
+return r104H ? r104H.e : 0;
+}
+function r104CanHover(ship) {
+return !!(ship && ship.gear) && !activePlanetOwnerId && !r39IsStn(selectedStartPlanet) && !running;
+}
+function r104Start(ship) {
+const pid = selectedStartPlanet;
+if (!r104CanHover(ship) || r104H || r104L103())
+return;
+if (isShipInService(ship)) {
+showShipToast("This ship is being worked on — it can hover once that's done");
+return;
+}
+if (r104T[ship.id])
+return;
+sound("click");
+const ships = getShips(pid) || [], pad = resolvePadShip(pid === "earth" ? getEarthLaunchCandidates() : ships);
+const from = ship.at ? { lat: ship.at.lat, lon: ship.at.lon } : pad && pad.id === ship.id ? { lat: SHIP_LAT, lon: 0 } : yardSlotLatLon(Math.max(0, ships.findIndex(s => s.id === ship.id)));
+const was = !!ship.at;
+if (roomState && roomState.viewOnly)
+leaveRoomView();
+roomState = null;
+if (roamingActive)
+endRoaming();
+try {
+r72.exit = null;
+r92.pre = null;
+r92.unwind = null;
+r92View.lat = r92View.lon = 0;
+r92View.z = 1;
+worldHideBubble();
+worldCloseHolo();
+closePlanetDetail();
+}
+catch (error) { }
+startScreenView = "focus";
+r104H = { ship, id: ship.id, pid, lat: from.lat, lon: from.lon, from, was, onPad: !was && pad && pad.id === ship.id, vx: 0, vy: 0, bank: 0, e: 0, alt: 0, phase: "up", t0: performance.now(), last: performance.now(),
+cam: { lat: SHIP_LAT, lon: 0 }, cam0: { lat: SHIP_LAT, lon: 0 } };
+r104UI();
+r104Hum(true);
+r57Buzz([20, 40, 20]);
+renderPlanetFocus();
+}
+function r104L103() {
+return !!(typeof r103L !== "undefined" && r103L) || flightTarget === 1 || flightProgress > .01;
+}
+var r104Snd = null;
+function r104Hum(on) {
+try {
+if (!on) {
+if (r104Snd) {
+r104Snd.g.gain.cancelScheduledValues(audioContext.currentTime);
+r104Snd.g.gain.setTargetAtTime(.0001, audioContext.currentTime, .25);
+r104Snd.s.stop(audioContext.currentTime + 1.4);
+r104Snd = null;
+}
+return;
+}
+if (typeof audioContext === "undefined" || !audioContext || r104Snd)
+return;
+const A = audioContext, b = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = b.getChannelData(0);
+let lo = 0;
+for (let i = 0; i < d.length; i++) {
+lo += (Math.random() * 2 - 1 - lo) * .05;
+d[i] = lo * 3;
+}
+const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain();
+s.buffer = b;
+s.loop = true;
+f.type = "lowpass";
+f.frequency.value = 360;
+g.gain.value = .0001;
+g.gain.setTargetAtTime(.07, A.currentTime, .4);
+s.connect(f);
+f.connect(g);
+g.connect(A.destination);
+s.start();
+r104Snd = { s, g, f };
+}
+catch (error) { }
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = "body.r104-hover #focusLogo,body.r104-hover #focusPlanetName,body.r104-hover #focusBottom,body.r104-hover #focusLeaderboardBtn,body.r104-hover #rankCircleWrap,body.r104-hover #focusTip,body.r104-hover #focusLaunchBtn,body.r104-hover #roamBar{visibility:hidden!important;pointer-events:none!important;}" +
+"#r104Ov{position:fixed;inset:0;z-index:7600;touch-action:none;display:none;font-family:system-ui,-apple-system,sans-serif;}#r104Ov.on{display:block;}" +
+"#r104Ov .top{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);left:0;right:0;text-align:center;pointer-events:none;}" +
+"#r104Ov .top b{display:inline-block;padding:9px 18px;border-radius:999px;font:italic 900 13px/1 system-ui;letter-spacing:.09em;color:#eafcff;background:rgba(6,12,30,.8);border:1.5px solid rgba(95,243,255,.6);box-shadow:0 0 16px rgba(95,243,255,.28);}" +
+"#r104Ov .bar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 34px);display:flex;gap:10px;justify-content:center;padding:0 18px;}" +
+"#r104Ov button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 20px;border-radius:999px;font:900 14px/1 system-ui;letter-spacing:.04em;color:#dff6ff;background:rgba(6,12,30,.88);border:1.5px solid rgba(120,200,255,.45);transition:transform .12s,opacity .2s;}" +
+"#r104Ov button:active{transform:scale(.95);}#r104Ov button.go{padding:0 30px;color:#04202a;background:linear-gradient(180deg,#8ff5ff,#3bbcff);border-color:#c9fbff;box-shadow:0 0 22px rgba(95,243,255,.5);}" +
+"#r104Ov button.go.bad{background:#2a3044;color:#97a4bc;border-color:#525e78;box-shadow:none;}#r104Ov.busy .bar{opacity:0;pointer-events:none;}#r104Ov .bar{transition:opacity .3s;}";
+document.head.appendChild(st);
+})();
+function r104UI() {
+let ov = document.getElementById("r104Ov");
+if (!ov) {
+ov = document.createElement("div");
+ov.id = "r104Ov";
+ov.innerHTML = '<div class="top"><b></b></div><div class="bar"></div>';
+document.body.appendChild(ov);
+const P = {};
+ov.addEventListener("pointerdown", e => {
+if (e.target.closest("button"))
+return;
+e.preventDefault();
+Object.assign(P, { on: true, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), far: 0, id: e.pointerId });
+if (r104H) {
+r104H.vx = r104H.vy = 0;
+r104H.goal = null;
+r104H.drag = true;
+}
+});
+ov.addEventListener("pointermove", e => {
+if (!P.on || e.pointerId !== P.id || !r104H)
+return;
+const dx = e.clientX - P.x, dy = e.clientY - P.y, now = performance.now(), dt = Math.max(8, now - P.t) / 1000;
+P.x = e.clientX;
+P.y = e.clientY;
+P.t = now;
+P.far = Math.max(P.far, Math.hypot(P.x - P.x0, P.y - P.y0));
+if (r104H.phase !== "fly" || P.far < 5)
+return;
+r104Slide(dx, dy);
+r104H.vx = r104H.vx * .6 + dx / dt * .4;
+r104H.vy = r104H.vy * .6 + dy / dt * .4;
+});
+const up = e => {
+if (!P.on || e.pointerId !== P.id)
+return;
+P.on = false;
+if (!r104H)
+return;
+r104H.drag = false;
+if (performance.now() - P.t > 90)
+r104H.vx = r104H.vy = 0;
+if (e.type === "pointerup" && P.far < 8 && r104H.phase === "fly") {
+const g = r104Pick(e.clientX, e.clientY);
+if (g) {
+r104H.goal = { to: g, from: { lat: r104H.lat, lon: r104H.lon }, t0: performance.now(), d: Math.max(420, r104Dist(g, r104H) * 1700) };
+sound("click");
+}
+}
+};
+ov.addEventListener("pointerup", up);
+ov.addEventListener("pointercancel", up);
+ov.addEventListener("click", e => {
+const b = e.target.closest("button");
+if (!b || !r104H)
+return;
+e.stopPropagation();
+r104Do(b.dataset.a);
+});
+}
+const H = r104H;
+ov.classList.toggle("on", !!H);
+document.body.classList.toggle("r104-hover", !!H);
+if (!H)
+return;
+const busy = !(H.phase === "fly" || H.phase === "landed");
+ov.classList.toggle("busy", busy);
+const bad = H.phase === "fly" && H.block;
+const html = H.phase === "landed" ? '<button data-a="again">Take off</button><button data-a="in">Go inside</button><button class="go" data-a="home">Done</button>' :
+'<button data-a="back">Return</button><button class="go' + (bad && !H.block.pad ? " bad" : "") + '" data-a="land">' + (bad ? H.block.pad ? "Land on the pad" : "Too close to " + H.block.name : "Land here") + '</button>';
+const bar = ov.querySelector(".bar");
+if (bar.r104 !== html)
+bar.innerHTML = bar.r104 = html;
+const txt = H.phase === "up" ? "LIFTING OFF" : H.phase === "landed" ? "LANDED" : H.phase === "fly" ? "DRAG TO FLY · TAP TO GO THERE" : H.phase === "down" ? "LANDING" : "HEADING HOME";
+const t = ov.querySelector(".top b");
+if (t.textContent !== txt)
+t.textContent = txt;
+}
+function r104Slide(dx, dy) {
+const H = r104H, R = lastDrawnPlanetRadius || 700, cl = Math.cos(H.lat);
+H.lat = wrapAngle(H.lat + dy / (R * Math.cos(R104_TP)));
+H.lon = wrapAngle(H.lon - dx / R * (cl < 0 ? -1 : 1) / Math.max(.3, Math.abs(cl)));
+}
+function r104Pick(sx, sy) {
+const cv = document.getElementById("planetFocusCanvas"), q = cv.getBoundingClientRect(), S = world.scene;
+if (!S || !(S.R > 0))
+return null;
+const x = (sx - q.left - S.cx) / S.R, y = -(sy - q.top - S.cy) / S.R, d = x * x + y * y;
+if (d >= .97)
+return null;
+const o = r53Inv(x, y, Math.sqrt(1 - d)), a = S.viewLat;
+const py = o.y * Math.cos(a) + o.z * Math.sin(a), pz = -o.y * Math.sin(a) + o.z * Math.cos(a);
+const l = r104LL([o.x, py, pz]);
+return { lat: l.lat, lon: wrapAngle(l.lon + S.viewLon) };
+}
+function r104Block(at) {
+if (r104Dist(at, { lat: SHIP_LAT, lon: 0 }) < .05)
+return { pad: true, name: "the pad" };
+const pos = world.structureLatLon || {};
+for (const id in pos) {
+const p = pos[id];
+if (p && isFinite(p.lat) && r104Dist(at, p) < (id === "board" ? .03 : .045))
+return { name: id === "board" ? "the board" : id === "shop" ? "the Shop" : id === "stock" ? "the Vault" : "the " + ((STRUCTURES[id] || {}).name || "building") };
+}
+if (r104Dist(at, r26PenCentre()) < .06)
+return { name: "the pets" };
+const other = (getShips(r104H.pid) || []).some((s, i) => s.id !== r104H.id && !(world.shownShipId === s.id) && r104Dist(at, r104Spot(s, i)) < .035);
+if (other)
+return { name: "another ship" };
+if (selectedStartPlanet === NEM && bossDefeatedFor(bossMyId()) && r104Dist(at, r103BloomSpot()) < .06)
+return { name: "the flower" };
+return null;
+}
+function r104Do(a) {
+const H = r104H;
+if (H.phase === "fly") {
+if (a === "back") {
+sound("click");
+H.phase = "back";
+H.t0 = performance.now();
+H.goal = { to: H.from, from: { lat: H.lat, lon: H.lon }, t0: performance.now(), d: Math.max(500, r104Dist(H.from, H) * 1500) };
+}
+else if (a === "land") {
+if (H.block && !H.block.pad) {
+sound("hit");
+showShipToast("Too close to " + H.block.name + " — drift clear of it first");
+return;
+}
+sound("click");
+H.vx = H.vy = 0;
+H.goal = null;
+H.toPad = !!H.block;
+if (H.toPad)
+H.goal = { to: { lat: SHIP_LAT, lon: 0 }, from: { lat: H.lat, lon: H.lon }, t0: performance.now(), d: 420 };
+H.phase = "down";
+H.t0 = performance.now();
+}
+else
+return;
+}
+else if (H.phase === "landed") {
+sound("click");
+if (a === "again") {
+H.phase = "up";
+H.a0 = 0;
+H.t0 = performance.now();
+H.from = { lat: H.lat, lon: H.lon };
+H.was = true;
+H.onPad = false;
+r104Hum(true);
+}
+else {
+H.inside = a === "in";
+H.phase = "home";
+H.t0 = performance.now();
+H.cam1 = { lat: H.cam.lat, lon: H.cam.lon };
+}
+}
+r104UI();
+}
+function r104Touch() {
+const H = r104H, home = H.toPad || (H.returning && !H.was);
+const spot = r104LL(r104Vec(H));
+H.lat = spot.lat + (Math.abs(spot.lat - H.lat) > 1e-6 ? 0 : 0);
+H.lon = spot.lon;
+withMySave(() => {
+const s = worldShip(H.pid, H.id);
+if (!s)
+return;
+if (home)
+delete s.at;
+else
+s.at = { lat: spot.lat, lon: spot.lon };
+savePlanetProgress();
+});
+if (H.toPad || (home && H.onPad))
+worldRunAction({ "data-action": "select-launch-ship", "data-ship": H.id });
+for (let i = 0; i < 14; i++)
+r57Spark(H.sx || 195, (H.sy || 500), "spark", { a: Math.PI + Math.PI * i / 13, d: 46, col: "#cfe6ff", life: .7 });
+r57Buzz([40]);
+try {
+bossSfx("thud", H.sx);
+}
+catch (error) { }
+r104Hum(false);
+if (home) {
+H.phase = "home";
+H.t0 = performance.now();
+H.cam1 = { lat: H.cam.lat, lon: H.cam.lon };
+H.gone = true;
+}
+else {
+H.phase = "landed";
+H.gone = true;
+H.t0 = performance.now();
+}
+renderPlanetFocus();
+r104UI();
+}
+function r104Near(a, b) {
+return a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
+}
+function r104Tick() {
+const H = r104H;
+if (!H)
+return;
+const now = performance.now(), dt = Math.min(.06, (now - H.last) / 1000);
+H.last = now;
+if (running || H.pid !== selectedStartPlanet || roamingActive || (roomState && !H.inside)) {
+r104End();
+return;
+}
+const sm = k => k * k * (3 - 2 * k), k = (now - H.t0) / 1000;
+if (H.goal) {
+const g = H.goal, q = Math.min(1, (now - g.t0) / g.d), p = r104Mix(g.from, g.to, sm(q));
+H.bank += ((r104Near(H.lon, p.lon) - H.lon) * 260 - H.bank) * Math.min(1, dt * 4);
+H.lat = p.lat;
+H.lon = p.lon;
+if (q >= 1)
+H.goal = null;
+}
+else if (H.phase === "fly" && !H.drag) {
+const f = Math.exp(-dt * 2.6);
+if (Math.hypot(H.vx, H.vy) > 4)
+r104Slide(H.vx * dt, H.vy * dt);
+H.vx *= f;
+H.vy *= f;
+}
+const want = Math.max(-26, Math.min(26, -H.vx * .05));
+if (!H.goal)
+H.bank += (want - H.bank) * Math.min(1, dt * 6);
+H.bank = Math.max(-26, Math.min(26, H.bank));
+if (H.phase === "up") {
+const q = Math.min(1, k / 1.5);
+H.alt = sm(q);
+H.e = Math.max(H.e, sm(Math.min(1, k / 1.7)));
+if (k >= 1.7) {
+H.phase = "fly";
+H.e = 1;
+}
+}
+else if (H.phase === "fly") {
+H.alt = 1;
+H.e = 1;
+H.block = r104Block(H);
+}
+else if (H.phase === "back") {
+if (!H.goal) {
+H.phase = "down";
+H.returning = true;
+H.t0 = now;
+}
+}
+else if (H.phase === "down") {
+const q = Math.min(1, k / 1.25);
+H.alt = 1 - sm(q);
+if (q >= 1) {
+r104Touch();
+return;
+}
+}
+else if (H.phase === "home") {
+const q = sm(Math.min(1, k / 1.3));
+H.e = 1 - q;
+H.cam.lat = H.cam1.lat + (r104Near(H.cam1.lat, SHIP_LAT) - H.cam1.lat) * q;
+H.cam.lon = H.cam1.lon + (r104Near(H.cam1.lon, 0) - H.cam1.lon) * q;
+if (k >= 1.35) {
+const id = H.id, inside = H.inside, pid = H.pid, away = !!(worldShip(pid, id) || {}).at;
+r104End();
+if (inside)
+enterRoomView("ship", id);
+else if (away)
+showShipToast("Parked out there. Open it and press SELECT, or use Call Ship Back");
+return;
+}
+}
+if (H.phase !== "home") {
+const q = H.phase === "up" && !H.seen ? sm(Math.min(1, k / 1.3)) : 1;
+if (q < 1) {
+H.cam.lat = H.cam0.lat + (r104Near(H.cam0.lat, H.lat) - H.cam0.lat) * q;
+H.cam.lon = H.cam0.lon + (r104Near(H.cam0.lon, H.lon) - H.cam0.lon) * q;
+}
+else {
+H.seen = true;
+H.cam.lat = H.lat;
+H.cam.lon = H.lon;
+}
+}
+r104UI();
+}
+function r104End() {
+r104H = null;
+r104Hum(false);
+r104UI();
+r53Zs = Math.max(r53Zs, .9);
+renderPlanetFocus();
+}
+function r92ViewLat() {
+return r104H ? r104H.cam.lat - HOME_VIEW_TILT : r92ViewLat__r104();
+}
+function r92ViewLon() {
+return r104H ? r104H.cam.lon : r92ViewLon__r104();
+}
+function r57FeelSet(cx, cy, R) {
+r57FeelSet__r104(cx, cy, R);
+const e = r104E();
+if (e > 0 && r57Feel.on) {
+r57Feel.cy += (cy - r57Feel.cy) * e;
+r57Feel.R += (R - r57Feel.R) * e;
+}
+}
+function drawPlanetFocusScene() {
+try {
+r104Tick();
+}
+catch (error) {
+r104End();
+}
+const r = drawPlanetFocusScene__r104.apply(this, arguments);
+try {
+if (r104H && !roomState)
+r104Draw();
+}
+catch (error) { }
+return r;
+}
+function r104Draw() {
+const H = r104H, cv = document.getElementById("planetFocusCanvas"), S = world.scene;
+if (!cv || !S || H.gone && H.phase !== "up")
+return;
+H.gone = false;
+const c = cv.getContext("2d"), dpr = Math.min(window.devicePixelRatio || 1, 2);
+R53V.inScene = true;
+let pr;
+try {
+pr = projectSphere(H.lat, H.lon, S.viewLat, S.viewLon, S.cx, S.cy, S.R);
+}
+finally {
+R53V.inScene = false;
+}
+H.sx = pr.x;
+H.sy = pr.y;
+const t = performance.now() / 1000, a = H.alt, g0 = .55 * ((R53P && R53P.Z) || 1), sc = g0 + (.58 - g0) * a;
+const up = a * S.H * .15 + Math.sin(t * 2) * 3.5 * a;
+c.save();
+c.setTransform(dpr, 0, 0, dpr, 0, 0);
+if (H.phase === "fly" || H.phase === "down") {
+const bad = H.block && !H.block.pad, col = bad ? "#ff7a8a" : H.block ? "#7dffb0" : "#5ff3ff";
+c.save();
+c.translate(pr.x, pr.y);
+c.scale(1, Math.max(.5, Math.cos(R104_TP)));
+c.globalAlpha = .35 + .65 * a;
+c.strokeStyle = col;
+c.shadowColor = col;
+c.shadowBlur = 9;
+c.lineWidth = 2.4;
+c.setLineDash([12, 9]);
+c.lineDashOffset = -t * 18;
+c.beginPath();
+c.arc(0, 0, 30 + 3 * Math.sin(t * 3), 0, Math.PI * 2);
+c.stroke();
+c.setLineDash([]);
+c.lineWidth = 2;
+c.beginPath();
+c.moveTo(-7, 0);
+c.lineTo(7, 0);
+c.moveTo(0, -7);
+c.lineTo(0, 7);
+c.stroke();
+c.restore();
+}
+c.save();
+c.translate(pr.x, pr.y);
+c.scale(1, .55);
+const sr = (30 + 20 * a) * sc / .55, sg = c.createRadialGradient(0, 0, 2, 0, 0, sr);
+sg.addColorStop(0, "rgba(0,0,0," + (.5 - .2 * a) + ")");
+sg.addColorStop(1, "rgba(0,0,0,0)");
+c.fillStyle = sg;
+c.beginPath();
+c.arc(0, 0, sr, 0, Math.PI * 2);
+c.fill();
+c.restore();
+if (a < .45 && a > .01)
+for (let i = 0; i < 12; i++) {
+const q = (t * 1.3 + i / 12) % 1, d = i % 2 ? 1 : -1;
+r103Puff(c, pr.x + d * (12 + q * 62), pr.y - q * 10, 6 + q * 13, 0, (1 - q) * .55 * (1 - a / .45));
+}
+c.translate(pr.x, pr.y - up);
+c.rotate(H.bank * Math.PI / 180);
+c.save();
+c.translate(0, -26 * sc / .55);
+r104Jet(c, (a > .02 ? 46 + 10 * Math.sin(t * 30) : 0) * sc / .55, 10 * sc / .55);
+c.restore();
+c.shadowColor = "#5ce4ff";
+c.shadowBlur = 14;
+drawShipAtScale(c, H.ship, sc, true);
+c.restore();
+}
+function r104Dome(ship) {
+if (!ship || !ship.gear)
+return null;
+return { label: "Hover", col: "#c29bff", act: () => {
+if (activePlanetOwnerId) {
+showShipToast("You can only hover your own ships at home");
+return;
+}
+if (r39IsStn(selectedStartPlanet)) {
+showShipToast("Hovering needs a planet underneath");
+return;
+}
+setTimeout(() => r104Start(ship), 120);
+} };
+}
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
@@ -91674,7 +92976,7 @@ c.restore();
 }
 try {
 renderGlobe(c, planet.id, cx, cy, radius, globeViewLat, globeViewLon, {
-scale: roamingActive ? .55 : .75,
+scale: roamingActive || r104H ? .55 : .75,
 bounds: { x0: 0, y0: 0, x1: width, y1: height },
 time,
 fps: 4,
@@ -92123,8 +93425,8 @@ r19SurfaceFade(flight);
 c.restore();
 }
 const shipProj = projectSphere(SHIP_LAT, 0, roamViewLat, roamViewLon, cx, cy, radius);
-const r21Feet = projectSphere(SHIP_LAT - r21PadDrop(homeRadius), 0, roamViewLat, roamViewLon, cx, cy, radius);
-const shipVisible = !roamingActive ||
+const r21Feet = projectSphere(SHIP_LAT - r21PadDrop(homeRadius / Math.max(.3, R53P.Z || 1)), 0, roamViewLat, roamViewLon, cx, cy, radius);
+const shipVisible = (!roamingActive && !r104H) ||
 shipProj.visible;
 const padShip = resolvePadShip(focusShips);
 const drawShipLayer = () => {
@@ -92134,7 +93436,7 @@ if (shipVisible) {
 c.save();
 c.translate(r21Feet.x, r21Feet.y);
 r20Orient(c, r21Feet.x, r21Feet.y, "radial");
-c.scale(r19SurfScale * r103P(r21Feet), r19SurfScale * r103P(r21Feet));
+c.scale(r19SurfScale * r104K(r21Feet), r19SurfScale * r104K(r21Feet));
 c.translate(0, -SHIP_GROUND_AT_SCALE);
 drawLaunchPad(c, SHIP_GROUND_AT_SCALE, r19SurfaceFade(flight), !!padShip, flightProgress);
 c.restore();
@@ -92179,7 +93481,7 @@ const shipUpAngle = Math.atan2(surfaceY - cy, surfaceX - cx);
 if (flightProgress <= .001) {
 c.translate(r21Feet.x - surfaceX, r21Feet.y - surfaceY);
 r20Orient(c, r21Feet.x, r21Feet.y, "radial");
-c.scale(r103P(r21Feet), r103P(r21Feet));
+c.scale(r104K(r21Feet), r104K(r21Feet));
 c.translate(0, -SHIP_GROUND_AT_SCALE);
 }
 else
@@ -92203,6 +93505,7 @@ c.shadowBlur = 18;
 c.shadowColor = "#5ce4ff";
 const focusCargoPetInfo = getCargoPetPreviewInfo(chosenFocusShip);
 drawCargoAura(c, focusCargoPetInfo);
+r104ShipLegs(c, chosenFocusShip, Math.max(0, 1 - flightProgress * 8));
 for (const shape of getShipShapesForShip(chosenFocusShip)) {
 shape.draw(c, flightProgress > 0, focusCargoPetInfo, chosenFocusShip
 ? getPrimaryCargoPerkId(chosenFocusShip.cargoPets, chosenFocusShip.pendingPilot)
@@ -92945,6 +94248,7 @@ changed = true;
 if (build.type ===
 "ship") {
 r17BuildShield = build.shield || 0;
+r104BuildGear = !!build.gear;
 r34BuildStyle = build.style || null;
 createShip(planetId, 0, 0, shipFactoryDefaultPower(planetId), 1, 3, {}, null, shipBuildCargoBonus(build), !!build.dualPerk, null, build.dualPerk
 ? 3
@@ -92980,6 +94284,9 @@ materialCapBonus || 0, CARGO_TIER_BONUS.cargoHold);
 else if (build.serviceId === "pet-bay") {
 servedShip.materialCapBonus =
 Math.max(servedShip.materialCapBonus || 0, CARGO_TIER_BONUS.petBay);
+}
+else if (build.serviceId === "landing-gear") {
+servedShip.gear = true;
 }
 else if (build.serviceId === "pet-bay-2") {
 servedShip.materialCapBonus =
@@ -93043,6 +94350,7 @@ return Math.max(20, Math.round(base /
 (1 + pets * .6)));
 }
 const SHIP_SERVICES = {
+"landing-gear": { name: "Landing Gear", cost: 12, energyPerPet: 5, baseSeconds: 75, requiresUpgrade: null },
 "shield-heart": {
 name: "+1 Shield Heart",
 cost: 15,
@@ -93079,7 +94387,7 @@ baseSeconds: 75,
 requiresUpgrade: "ship-factory-dual-perk"
 }
 };
-function isShipServiceApplicable(ship, serviceId) {
+function isShipServiceApplicable__r104(ship, serviceId) {
 if (serviceId === "restore-heart")
 return (Number(ship.lives) || 3) < 3;
 if (serviceId === "shield-heart")
@@ -93556,7 +94864,7 @@ console.error("Co-pilot arrival view failed:", error);
 }
 }
 }
-function resolveEarthLaunchChoice() {
+function resolveEarthLaunchChoice__r104() {
 const candidates = getEarthLaunchCandidates();
 const explicit = candidates.find(s => s.id ===
 selectedLaunchShipId &&
@@ -104837,6 +106145,7 @@ launchPendingRouteStops;
 currentShipCargoPetCapacity =
 launchCargoPetCapacity;
 runShieldHearts = (satLaunchShip && satLaunchShip.shieldHearts) || 0;
+r104RunGear = !!(satLaunchShip && satLaunchShip.gear);
 satBeginRun(satLaunchShip);
 satLaunchShip = null;
 combo = 1;
