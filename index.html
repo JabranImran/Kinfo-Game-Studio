@@ -11084,7 +11084,7 @@ draw: () => {
 const c = o.c;
 const appear = Math.min(1, (performance.now() - yardSeen[ship.id]) / 450);
 const claim = shipClaimedByOther(ship);
-const scale = r19SurfScale * YARD_SHIP_SCALE * (.85 + .15 * Math.min(1, proj.z * 1.4));
+const scale = r19SurfScale * .55;
 const up = Math.atan2(proj.y - o.cy, proj.x - o.cx) + Math.PI / 2;
 c.save();
 c.globalAlpha *= appear;
@@ -15551,7 +15551,7 @@ catch (error) { }
 p.carry = null;
 }
 getCorpses(planetId).push(p);
-showShipToast("💀 A " + corpseName(p) + " on " + bossPlanetName(planetId) + " ran out of energy. Feed it to a snapjaw plant — or take it to Kepler, where a snapjaw fed a Chrono Crystal can bring it back.");
+showShipToast("💀 A " + corpseName(p) + " on " + bossPlanetName(planetId) + " ran out of energy. Feed it to a snapjaw plant — one fed a Chrono Crystal first can bring it back.");
 }
 function corpseForEachPet(fn) {
 const s = planetSave;
@@ -15674,7 +15674,7 @@ const ll = cp.at && cp.at.t === "planet" ? cp.at : corpseDefaultSpot(cp.id);
 const pr = projectSphere(ll.lat, ll.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
 if (!pr.visible)
 return;
-const size = Math.max(r53K * 22, p.width * .062);
+const size = Math.max(10, r19SurfScale * r93PetBase());
 queue.push({
 anchor: pr,
 z: p.groundDepthAt(pr.x, pr.y),
@@ -15705,7 +15705,7 @@ title: corpseName(cp) + " · out of energy",
 meta: "Can't eat, walk or work",
 text: planet === "kepler"
 ? "Feed the snapjaw here a Chrono Crystal, then this body — its lily will bring the pet back."
-: "Drag it onto a pet to carry it, onto a ship to load it, or feed it to the snapjaw plant. On Kepler, a snapjaw fed a Chrono Crystal can bring it back to life.",
+: "Drag it onto a pet to carry it, onto a ship to load it, or feed it to a snapjaw plant. A snapjaw fed a Chrono Crystal first can bring it back to life.",
 buttons
 });
 }
@@ -15774,7 +15774,7 @@ return {
 name: "A " + name + "'s body",
 iconHtml: "💀",
 colour: "#aab3c8",
-text: "Out of energy for good — unless you get it to Kepler. Fly it there in a ship's hold and feed it to the snapjaw after a Chrono Crystal — or feed it to any snapjaw for a reward."
+text: "Out of energy for good — unless a snapjaw that has eaten a Chrono Crystal grows a lily for it. Or feed it to any snapjaw for a reward."
 };
 }
 return worldItemInfo__orig(d);
@@ -15985,7 +15985,7 @@ if (!n && !r)
 return "";
 return '<div class="boss-card corpse"><b>' + (n ? "💀 " + n + " pet" + (n > 1 ? "s have" : " has") + " run out of energy here" : "🌸 A pet is reviving") + '</b><span>' +
 (r ? "The Revival Bloom is mending a " + corpseName(r.pet) + ". " : "") +
-(n ? "Bodies can't eat. Feed one to the snapjaw plant for a reward — or take it to Kepler, where a snapjaw fed a Chrono Crystal brings pets back." : "") + '</span></div>';
+(n ? "Bodies can't eat. Feed one to a snapjaw plant for a reward — one fed a Chrono Crystal first brings pets back." : "") + '</span></div>';
 }
 const CORPSE_BLOCKED = new Set(["feed-pet", "feed-extra", "feed-perk-food", "carry-feed", "set-pet-role", "assign-pending-pilot", "roam-pet", "train-pet-stat", "toggle-ship-pilot", "forge-powerup", "site-workers", "special-use"]);
 function r13Blocks(target) {
@@ -15998,7 +15998,7 @@ const id = action === "carry-feed" ? target.getAttribute("data-target") : target
 if (!isDeadPetId(id))
 return false;
 if (bossThrottle("deadToast", 1500))
-showShipToast("💀 That pet has no energy left — it can't eat or work. A snapjaw on Kepler, fed a Chrono Crystal, can revive it.");
+showShipToast("💀 That pet has no energy left — it can't eat or work. A snapjaw fed a Chrono Crystal can revive it.");
 return true;
 }
 function releaseMyClaims(exceptKey) {
@@ -16481,7 +16481,7 @@ plantStoryMaybe();
 }
 catch (error) { }
 }, 1500);
-const TRAP_COUNT = 3;
+const TRAP_COUNT = 7;
 function trapSpots(planetId) {
 let h = 2166136261;
 for (let i = 0; i < planetId.length; i++)
@@ -16543,7 +16543,7 @@ showShipToast("🌱 The plant is still digesting");
 return;
 }
 if (d && d.k === "mat" && d.r === "chrono-crystal") {
-if (planetId !== "kepler" || st.lily)
+if (st.lily)
 return;
 if (!worldPlaceTake(planetId, src, d))
 return;
@@ -16597,7 +16597,7 @@ pet.energy = REVIVE_ENERGY;
 pet.lastEnergyCheck = Date.now();
 pet.revived = (pet.revived || 0) + 1;
 pet.lily = true;
-pet.homePlanetId = "kepler";
+pet.homePlanetId = pet.homePlanetId || planetId;
 pet.at = null;
 pet.carry = null;
 if (!planetSave.pets[planetId])
@@ -16802,7 +16802,7 @@ world.hits.push({ x: fruit.x, y: fruit.y, r: fruit.r, z: 8, onTap: () => { bossS
 world.drops.push({
 x: hit.x, y: hit.y, r: hit.r * 1.2,
 kind: "trap",
-accept: d => !!d && stage === "hungry" && (d.k === "corpse" || (planetId === "kepler" && d.k === "mat" && d.r === "chrono-crystal" && !st.lily)),
+accept: d => !!d && stage === "hungry" && (d.k === "corpse" || (d.k === "mat" && d.r === "chrono-crystal" && !st.lily)),
 drop: (d, src) => {
 bossSfx("snarl", x);
 worldRunAction({ "data-action": "trap-feed", "data-target": JSON.stringify(src || {}), "data-item": JSON.stringify(d), "data-option": String(idx) });
@@ -16828,10 +16828,10 @@ iconHtml: st.lily || st.revive ? "🌸" : "🌱",
 title: st.lily || st.revive ? "Lily snapjaw" : "Snapjaw",
 meta: stage === "growing" ? (st.revive ? "Mending a " + corpseName(st.revive) : "Digesting a " + (SPECIES_DISPLAY_NAMES[st.ate] || "pet")) + " · " + left + "s" : "Hungry",
 text: stage === "growing"
-? (st.revive ? "The lily has closed round the body. When it opens, the pet comes back with " + REVIVE_ENERGY + "% energy — a Kepler native now." : "It's growing something on its stem. When it's ripe, tap the fruit to drop it.")
+? (st.revive ? "The lily has closed round the body. When it opens, the pet comes back with " + REVIVE_ENERGY + "% energy." : "It's growing something on its stem. When it's ripe, tap the fruit to drop it.")
 : st.lily
 ? "A lily bud has grown on it. Drag a pet's body onto it and the lily will bring the pet back to life."
-: "A carnivorous plant. It only eats one thing: drag a pet's body onto it and it'll bloom, then grow something on its stem — the pet's favourite food, coins, or for a licensed pilot, an asteroid material." + (kepler ? " Feed this one a Chrono Crystal first and it grows a lily that revives the pet instead." : ""),
+: "A carnivorous plant. It only eats one thing: drag a pet's body onto it and it'll bloom, then grow something on its stem — the pet's favourite food, coins, or for a licensed pilot, an asteroid material." + " Feed it a Chrono Crystal first and it grows a lily that revives the pet instead.",
 buttons: stage === "growing" ? r64Btn({ kind: "trap", planetId, st }) : []
 });
 }
@@ -19648,7 +19648,7 @@ last = rank;
 r23RankCache = map;
 return map;
 }
-function getPetStyleUnlockRank(planetId, styleIndex) {
+function getPetStyleUnlockRank__r101(planetId, styleIndex) {
 if (styleIndex < 3)
 return null;
 const r = r23LockedRanks()[planetId + ":" + styleIndex];
@@ -21837,7 +21837,7 @@ if (r29Docked().length < 2 || b.coins < R29_COST.fuel * 2)
 return false;
 return Math.random() < 1 / 12;
 }
-function r29NemesisAI(b, now, dt) {
+function r29NemesisAI__r101(b, now, dt) {
 b.coins = Math.min(4000, b.coins + dt / 60000 * 1.2);
 const alive = b.pets.filter(p => p.hp > 0).length;
 b.coins -= alive * .3 * dt / 60000;
@@ -38373,7 +38373,7 @@ return;
 r41.joy = { x0: p.x, y0: p.y, x: p.x, y: p.y, t0: performance.now(), moved: false, yaw0: r41.yawT };
 event.stopImmediatePropagation();
 }
-function worldPointerMove(event) {
+function worldPointerMove__r101(event) {
 if (!r41On())
 return worldPointerMove__r41(event);
 const p = worldPointerPos(event);
@@ -45911,7 +45911,7 @@ const nEl = el.querySelector(".r57-n");
 if (nEl && nEl.textContent !== String(shown))
 nEl.textContent = String(shown);
 }
-function worldDrawOverlay(c, W, H) {
+function worldDrawOverlay__r101(c, W, H) {
 try {
 r57DragTick();
 }
@@ -58424,7 +58424,7 @@ else
 fx = '<circle cx="32" cy="32" r="20" fill="none" stroke="' + c + '" stroke-width="1.6" opacity=".6"/><circle cx="32" cy="32" r="25" fill="none" stroke="' + c + '" stroke-width="1.3" opacity=".4"/><circle cx="32" cy="32" r="30" fill="none" stroke="' + c + '" stroke-width="1" opacity=".25"/>';
 return '<svg viewBox="0 0 64 64" width="56" height="56">' + fx + rock + '</svg>';
 }
-function r51Unlocks() {
+function r51Unlocks__r101() {
 const out = r51Unlocks__r69();
 try {
 R69_ROCKS.forEach(r => {
@@ -59880,7 +59880,7 @@ else {
 el.style.top = ((parseFloat(el.style.top) || 0) + lack) + "px";
 }
 }
-function shipBubblePlace() {
+function shipBubblePlace__r101() {
 const r = shipBubblePlace__r71();
 try {
 const holo = document.getElementById("roomHolo");
@@ -65274,7 +65274,7 @@ r85Release(a);
 catch (error) { }
 return r;
 }
-function loseOneHeart__r100() {
+function loseOneHeart() {
 try {
 if (r84.hintA > .5) {
 r85.hurtHinted++;
@@ -72901,6 +72901,8 @@ try {
 r57ShipBoard(c, planetId, ship, { x: bx, y: by, w, h });
 }
 catch (error) { }
+if (!pause && typeof r101UpgradeShip === "function")
+r33Pill(c, bx + w / 2, by + h + 7 + 15, "Upgrade", "#ff9f3a", true, () => r101UpgradeShip(ship));
 } });
 list.push({ v: .62, draw: () => {
 const x = -.3, y = r96XY(0, .63)[1];
@@ -72911,38 +72913,51 @@ const rgb = r96Hex(col);
 const t = performance.now() / 1000;
 r96Draw(c, (sc) => {
 sc.g = 1;
-sc.cyl(x, y, .11, .1, 0, .05, 14, "#4a5468");
+sc.cyl(x, y, .105, .095, 0, .035, 16, "#4a5468", null, { topCol: "#5a6478" });
+sc.cyl(x, y, .085, .08, .035, .06, 16, r96Css(r96Mix(rgb, [40, 50, 70], .55)));
 });
-const p0 = r96P(x, y, .06), p1 = r96P(x, y, .49);
-const rr = .055 * U;
+const p0 = r96P(x, y, .06), p1 = r96P(x, y, .3);
+const size = .15 * U;
+const iy = p1.y + Math.sin(t * 2) * 3;
 c.save();
-c.strokeStyle = r96Css(rgb, .8);
+const dg = c.createRadialGradient(p0.x, p0.y, 1, p0.x, p0.y, .11 * U);
+dg.addColorStop(0, r96Css(rgb, .55));
+dg.addColorStop(.6, r96Css(rgb, .18));
+dg.addColorStop(1, r96Css(rgb, 0));
+c.fillStyle = dg;
+c.beginPath();
+c.ellipse(p0.x, p0.y, .11 * U, .11 * U * .9, 0, Math.PI, 0);
+c.fill();
+const bg = c.createLinearGradient(0, p0.y, 0, iy);
+bg.addColorStop(0, r96Css(rgb, .55));
+bg.addColorStop(1, r96Css(rgb, 0));
+c.fillStyle = bg;
+c.beginPath();
+c.moveTo(p0.x - .045 * U, p0.y);
+c.lineTo(p0.x + .045 * U, p0.y);
+c.lineTo(p0.x + .02 * U, iy);
+c.lineTo(p0.x - .02 * U, iy);
+c.closePath();
+c.fill();
+const hg = c.createRadialGradient(p0.x, iy, size * .2, p0.x, iy, size * .95);
+hg.addColorStop(0, r96Css(rgb, .5));
+hg.addColorStop(1, r96Css(rgb, 0));
+c.fillStyle = hg;
+c.beginPath();
+c.arc(p0.x, iy, size * .95, 0, Math.PI * 2);
+c.fill();
+c.strokeStyle = r96Css(rgb, .85);
 c.shadowColor = col;
 c.shadowBlur = 10;
 c.lineWidth = 1.6;
-for (let k = 0; k < 3; k++) {
+[0, 1].forEach(k => {
 c.beginPath();
-for (let i = 0; i <= 20; i++) {
-const yy = p0.y + (p1.y - p0.y) * i / 20;
-const xx = p0.x + Math.sin(t * 3 + i * .6 + k * 2.1) * rr * .8;
-i ? c.lineTo(xx, yy) : c.moveTo(xx, yy);
-}
+c.ellipse(p0.x, iy, size * .66, size * .2, (k ? -1 : 1) * (.35 + .1 * Math.sin(t * 1.3)), t * 2.2 + k * Math.PI, t * 2.2 + k * Math.PI + Math.PI * 1.4);
 c.stroke();
-}
-c.restore();
-const size = .09 * U;
-const iy = (p0.y + p1.y) / 2 + Math.sin(t * 2) * 4;
-c.save();
-c.shadowColor = col;
-c.shadowBlur = 18;
+});
+c.shadowBlur = 22;
 drawWorldItem(c, d, p0.x, iy, size, {});
 c.restore();
-r96Draw(c, (sc) => {
-sc.g = 2;
-sc.cyl(x, y, .075, .075, .05, .5, 14, r96Css(rgb, .16), null, { glass: true, stroke: r96Css(rgb, .45), noTop: true });
-sc.g = 3;
-sc.cyl(x, y, .088, .08, .5, .54, 14, "#5a6478", null, { topCol: r96Css(r96Mix(rgb, [40, 50, 70], .6)) });
-});
 const base = r96P(x, y, 0);
 r96Label(c, "POWER CORE", base.x, base.y + .1 * U * g.sa, col);
 if (!pause) {
@@ -74618,7 +74633,7 @@ worldRunAction({ "data-action": "trap-collect", "data-option": String(idx) });
 world.drops.push({
 x: hit.x, y: hit.y, r: hit.r * 1.2,
 kind: "trap",
-accept: d => !!d && stage === "hungry" && (d.k === "corpse" || (planetId === "kepler" && d.k === "mat" && d.r === "chrono-crystal" && !st.lily)),
+accept: d => !!d && stage === "hungry" && (d.k === "corpse" || (d.k === "mat" && d.r === "chrono-crystal" && !st.lily)),
 drop: (d, src) => {
 bossSfx("snarl", x);
 worldRunAction({ "data-action": "trap-feed", "data-target": JSON.stringify(src || {}), "data-item": JSON.stringify(d), "data-option": String(idx) });
@@ -75142,9 +75157,11 @@ k.ell(0, .12, .46, .32, skin, 1);
 k.ell(-.38, -.02, .2, .17, skin, .8);
 if (!k.back) {
 k.ell(0, .24, .3, .13, "#bff09a", 0, 0, .02);
-k.eyes(.06, -.06, .045);
-k.ell(-.44, -.04, .04, .04, "#2a1d2e", 0, 0, .01);
+c.save();
+c.translate(-s * .4, 0);
+k.eyes(.07, -.07, .04);
 k.smile(.04, .05);
+c.restore();
 }
 });
 r100Pet("salamander", "#ff7a1a", .9, (k, c, s, seed) => {
@@ -75454,14 +75471,16 @@ el.remove();
 el = document.createElement("button");
 el.id = "r100Raid";
 el.setAttribute("aria-label", "Next Nemesis raid");
-el.addEventListener("click", e => {
+["pointerdown", "touchstart", "mousedown", "click"].forEach(ev => el.addEventListener(ev, e => {
 e.stopPropagation();
+if (ev !== "click")
+return;
 try {
 sound("click");
 }
 catch (error) { }
-r100RaidToast();
-});
+r101RaidMenu(el);
+}, { passive: true }));
 wrap.appendChild(el);
 }
 const now = Date.now();
@@ -75482,8 +75501,8 @@ cls = left < 60000 ? "soon" : "";
 }
 else {
 cls = "calm";
-label = "NEMESIS";
-big = S.k === "down" ? "GROUNDED" : "REGROUPING";
+label = S.k === "down" ? "GROUNDED" : "REGROUPING";
+big = S.eta ? "~" + r100Clock(S.eta - now) : "…";
 }
 el.className = cls;
 const C = 2 * Math.PI * 12;
@@ -75697,7 +75716,7 @@ return d === 0 ? "Uses energy at the usual rate" : Math.abs(d) + "% " + (d > 0 ?
 health: { pet: L => {
 const d = Math.round((1 - r100ToughMul(L)) * 100);
 return d === 0 ? "Takes raid hits as usual" : Math.abs(d) + "% " + (d > 0 ? "less" : "more") + " raid damage";
-}, ship: L => 2 * L + "% chance to shrug off a hit", short: L => 2 * L + "% block" },
+}, ship: L => "shields stay up " + 6 * L + "% longer after a hit", short: L => "+" + 6 * L + "% shield" },
 recharge: { pet: L => {
 const d = Math.round((1 - r100ForgeMul(L)) * 100);
 return d === 0 ? "Forging costs the usual energy" : "Forging costs " + Math.abs(d) + "% " + (d > 0 ? "less" : "more") + " energy";
@@ -75892,7 +75911,7 @@ return .04 * r100ShipSum(list, "recharge");
 if (type === "legShorten")
 return Math.min(.3, .012 * r100ShipSum(list, "speed"));
 if (type === "plating")
-return Math.min(.35, .02 * r100ShipSum(list, "health"));
+return Math.min(1, .06 * r100ShipSum(list, "health"));
 return 0;
 }
 function getPerkEffect(effectType) {
@@ -75915,16 +75934,14 @@ return Math.max(500, Math.round(v * (1 - k) / 500) * 500);
 catch (error) { }
 return v;
 }
-function loseOneHeart() {
+function computeInvulnerabilityDuration() {
+const v = computeInvulnerabilityDuration__r100.apply(this, arguments);
 try {
-const k = getPerkEffect("plating");
-if (k > 0 && Math.random() < k) {
-floatingText("PLATING HELD", W / 2, H / 2 - 70, "#ff9ac0");
-return;
+return v * (1 + getPerkEffect("plating"));
 }
+catch (error) {
+return v;
 }
-catch (error) { }
-return loseOneHeart__r100.apply(this, arguments);
 }
 const R100_SHIP_ROWS = [["stamina", "coinMultiplier", "Coins"], ["strength", "materialDropBoost", "Materials"], ["recharge", "chargeRateBoost", "Charge"], ["speed", "legShorten", "Thrusters"], ["health", "plating", "Plating"]];
 function r34PerkRows(ship) {
@@ -75933,7 +75950,7 @@ if (!list.length)
 return [];
 return R100_SHIP_ROWS.map(([s, t, lab]) => {
 const v = r100PerkOf(list, t);
-return [lab, Math.min(1, v / (t === "plating" ? .35 : t === "legShorten" ? .3 : 1)), (t === "legShorten" ? "−" : "+") + Math.round(v * 100) + "%", R100_BY[s].col];
+return [lab, Math.min(1, v / (t === "legShorten" ? .3 : 1)), (t === "legShorten" ? "−" : "+") + Math.round(v * 100) + "%", R100_BY[s].col];
 });
 }
 function roamingPaceNow() {
@@ -76227,6 +76244,547 @@ a[1] = r57Cur.homePlanetId;
 catch (error) { }
 return drawSpacePet__r100.apply(this, a);
 }
+const R101_REGROUP_MS = 6 * 60000, R101_DOWN_MS = 8 * 60000;
+function r100RaidState(b, now) {
+now = now || Date.now();
+if (!b || !b.found || b.defeated)
+return { k: "none" };
+if (b.attack)
+return { k: "on", target: b.attack.target, stage: b.attack.stage };
+try {
+if (!r29NemAlive("pilot-training"))
+return { k: "down", eta: (b.downSince || now) + R101_DOWN_MS };
+if (r29Docked().length < 2 || b.coins < R29_COST.fuel * 2)
+return { k: "regroup", eta: (b.regroupSince || now) + R101_REGROUP_MS };
+}
+catch (error) {
+return { k: "none" };
+}
+const last = b.lastAttackAt || 0;
+if (!b.nextRaidAt || b.nextRaidAt < last + BOSS_ATTACK_GAP_MS)
+b.nextRaidAt = Math.max(last + BOSS_ATTACK_GAP_MS, now) + Math.floor(Math.random() * R100_RAID_JIT);
+return { k: "wait", at: b.nextRaidAt };
+}
+function r101Unstick(b, now, dt) {
+if (!b || b.defeated || !b.found || b.attack)
+return;
+const down = !r29NemAlive("pilot-training");
+const thin = r29Docked().length < 2 || b.coins < R29_COST.fuel * 2;
+if (down) {
+b.downSince = b.downSince || now;
+b.coins = Math.min(4000, b.coins + dt / 60000 * 6);
+if (now - b.downSince > R101_DOWN_MS) {
+withMySave(() => {
+if (!planetSave.structures[NEM])
+planetSave.structures[NEM] = {};
+planetSave.structures[NEM]["pilot-training"] = (b.ruinsData && b.ruinsData["pilot-training"]) || { level: 1 };
+if (b.ruinsData)
+delete b.ruinsData["pilot-training"];
+const q = ((planetSave.buildQueue || {})[NEM]) || [];
+for (let i = q.length - 1; i >= 0; i--)
+if (q[i].nemesis && q[i].structureId === "pilot-training")
+q.splice(i, 1);
+savePlanetProgress();
+});
+delete b.downSince;
+bossMark(true);
+bossAnnounce("☠ Nemesis has rebuilt its pilot school — the raids are coming back.");
+}
+}
+else
+delete b.downSince;
+if (!down && thin) {
+b.regroupSince = b.regroupSince || now;
+b.coins = Math.min(4000, b.coins + dt / 60000 * 8);
+if (now - b.regroupSince > R101_REGROUP_MS) {
+withMySave(() => {
+let n = 0;
+while (r29Docked().length < 2 && n++ < 2)
+enemyFleetShip(b);
+savePlanetProgress();
+});
+b.coins = Math.max(b.coins, R29_COST.fuel * 3);
+b.regroupSince = now;
+bossMark(true);
+}
+}
+else
+delete b.regroupSince;
+}
+function r29NemesisAI(b, now, dt) {
+const r = r29NemesisAI__r101.apply(this, arguments);
+try {
+r101Unstick(b, now, dt);
+}
+catch (error) { }
+return r;
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = "#r101Nem{position:fixed;z-index:60;width:min(300px,88vw);padding:10px;border-radius:18px;box-sizing:border-box;" +
+"background:linear-gradient(180deg,rgba(40,8,54,.97),rgba(16,4,26,.97));border:1.5px solid rgba(208,43,255,.65);box-shadow:0 0 24px rgba(208,43,255,.35),0 12px 30px rgba(0,0,0,.5);" +
+"font:700 12px/1.4 system-ui,sans-serif;color:#f3dcff;animation:worldBubbleIn .16s ease-out;}" +
+"#r101Nem:before{content:'';position:absolute;top:-7px;left:var(--ax,40px);width:12px;height:12px;transform:rotate(45deg);background:rgba(40,8,54,.97);border-left:1.5px solid rgba(208,43,255,.65);border-top:1.5px solid rgba(208,43,255,.65);}" +
+"#r101Nem .hd{display:flex;align-items:center;gap:10px;}#r101Nem .hd svg{width:40px;height:40px;flex:none;}" +
+"#r101Nem .k{font:800 9px system-ui;letter-spacing:.16em;color:#c98fe0;}" +
+"#r101Nem .big{font:900 19px/1.1 system-ui;color:#fff;font-variant-numeric:tabular-nums;}" +
+"#r101Nem .big.red{color:#ff6b8f;text-shadow:0 0 10px rgba(255,59,107,.6);}" +
+"#r101Nem p{margin:8px 2px;color:#e2c8f0;font-weight:600;}" +
+"#r101Nem .rows{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0;}" +
+"#r101Nem .rows div{padding:6px 4px;border-radius:10px;background:rgba(208,43,255,.1);border:1px solid rgba(208,43,255,.25);text-align:center;}" +
+"#r101Nem .rows b{display:block;font:900 15px system-ui;color:#fff;}#r101Nem .rows small{font:800 8px system-ui;letter-spacing:.1em;color:#c98fe0;}" +
+"#r101Nem button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;padding:9px;border-radius:12px;cursor:pointer;" +
+"background:linear-gradient(180deg,#b02bff,#7a14c8);color:#fff;font:900 12px system-ui;letter-spacing:.06em;}";
+document.head.appendChild(st);
+})();
+function r101NemClose() {
+const el = document.getElementById("r101Nem");
+if (el)
+el.remove();
+clearInterval(r101NemTimer);
+document.removeEventListener("pointerdown", r101NemAway, true);
+}
+var r101NemTimer = 0;
+function r101NemAway(e) {
+const el = document.getElementById("r101Nem");
+if (el && !el.contains(e.target) && !(e.target.closest && e.target.closest("#r100Raid")))
+r101NemClose();
+}
+function r101NemHtml() {
+let b = null;
+try {
+b = bossMine();
+}
+catch (error) { }
+const S = r100RaidState(b), now = Date.now();
+let k = "NEXT RAID", big = "", red = false, txt = "";
+if (S.k === "on") {
+k = "RAID UNDER WAY";
+big = "On " + r100PlanetName(S.target);
+red = true;
+txt = "Its raiders are on " + r100PlanetName(S.target) + ". Land there and fight them off with your powerups before they fly home with your things.";
+}
+else if (S.k === "wait") {
+big = "in " + r100Clock(S.at - now);
+red = S.at - now < 60000;
+txt = "It strikes a world you've visited, the ones nearest its routes first. Keep powerups on your ships to fight back.";
+}
+else if (S.k === "regroup") {
+k = "REGROUPING";
+big = "back in ~" + r100Clock(S.eta - now);
+txt = "Nemesis needs at least two raiders docked and fuel to launch. It's building and buying them now — at the latest, it has a fleet again when this runs out.";
+}
+else if (S.k === "down") {
+k = "GROUNDED";
+big = "rebuilding ~" + r100Clock(S.eta - now);
+txt = "You wrecked its pilot school, so no raids for now. It's rebuilding — when the clock runs out, the raids come back.";
+}
+let docked = 0;
+try {
+docked = r29Docked().length;
+}
+catch (error) { }
+return '<div class="hd">' + R100_TENTACLE + '<div><div class="k">' + k + '</div><div class="big' + (red ? " red" : "") + '">' + big + '</div></div></div>' +
+'<p>' + txt + '</p>' +
+'<div class="rows"><div><b>' + docked + '</b><small>RAIDERS</small></div><div><b>' + Math.floor((b && b.coins) || 0) + '</b><small>WAR CHEST</small></div>' +
+'<div><b>' + ((b && b.raidsRepelled) || 0) + '</b><small>REPELLED</small></div></div>' +
+'<button data-k="map">Open the star map</button>';
+}
+function r101RaidMenu(chip) {
+if (document.getElementById("r101Nem")) {
+r101NemClose();
+return;
+}
+try {
+r95CloseGold();
+}
+catch (error) { }
+const el = document.createElement("div");
+el.id = "r101Nem";
+el.innerHTML = r101NemHtml();
+document.body.appendChild(el);
+const rc = chip.getBoundingClientRect();
+const w = el.getBoundingClientRect().width;
+const left = Math.max(8, Math.min(window.innerWidth - w - 8, rc.left + rc.width / 2 - 40));
+el.style.left = left + "px";
+el.style.top = (rc.bottom + 10) + "px";
+el.style.setProperty("--ax", Math.max(14, Math.min(w - 26, rc.left + rc.width / 2 - left - 6)) + "px");
+el.addEventListener("click", e => {
+const bt = e.target.closest("button[data-k]");
+if (!bt)
+return;
+r101NemClose();
+try {
+sound("click");
+openStarMap();
+}
+catch (error) { }
+});
+r101NemTimer = setInterval(() => {
+const e = document.getElementById("r101Nem");
+if (!e)
+return clearInterval(r101NemTimer);
+const k = e.querySelector(".big"), n = document.createElement("div");
+n.innerHTML = r101NemHtml();
+const nb = n.querySelector(".big");
+if (k && nb) {
+k.textContent = nb.textContent;
+k.className = nb.className;
+}
+}, 1000);
+setTimeout(() => document.addEventListener("pointerdown", r101NemAway, true), 0);
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = ".room-holo.as-bubble.r101-full::after{display:none;}" +
+".room-holo.as-bubble.r101-full .room-holo-body{overflow:visible!important;max-height:none!important;}" +
+"#focusLogo{z-index:6!important;pointer-events:none;}" +
+"#roamHint{pointer-events:none!important;}#roamBar{pointer-events:none!important;}#roamBar button{pointer-events:auto!important;}" +
+"body.r101-inship #roamHint{opacity:0!important;}";
+document.head.appendChild(st);
+})();
+function shipBubblePlace() {
+const r = shipBubblePlace__r101.apply(this, arguments);
+try {
+const holo = document.getElementById("roomHolo");
+const full = !!(holo && roomHoloOpen && roomHoloOpen.bubble && holo.querySelector(".r34-vend"));
+if (holo)
+holo.classList.toggle("r101-full", full);
+if (full) {
+const host = holo.parentElement.getBoundingClientRect();
+holo.style.maxHeight = "none";
+holo.style.bottom = "auto";
+holo.classList.remove("tail-up");
+const h = holo.getBoundingClientRect().height;
+const top = Math.max(r71SafeTop() + 10, Math.min(host.height - h - 10, (roomHoloOpen.bubble.y || 0) - h - 20));
+holo.style.top = Math.max(r71SafeTop() + 10, top) + "px";
+}
+}
+catch (error) { }
+return r;
+}
+setInterval(() => {
+try {
+document.body.classList.toggle("r101-inship", !!(roamingActive && roomState && roomState.kind === "ship"));
+}
+catch (error) { }
+}, 250);
+var R101_SCHED = null;
+function r101Schedule() {
+if (R101_SCHED)
+return R101_SCHED;
+const taken = {}, pet = {}, music = {}, rock = {};
+PLANETS.forEach(p => {
+if (p.unlockRank)
+taken[p.unlockRank] = "planet:" + p.id;
+});
+const fixRock = { spinner: 5, comet: 9, pulsar: 15, choir: 20 };
+R69_ROCKS.forEach(r => {
+let L = fixRock[r.id] || r.lvl;
+while (taken[L])
+L++;
+taken[L] = "rock:" + r.id;
+rock[r.id] = L;
+});
+const od = MUSIC_STYLES.find(s => s.name === "overdrive");
+if (od) {
+taken[1] = "music:overdrive";
+music.overdrive = 1;
+}
+const mq = MUSIC_STYLES.filter(s => s.unlockRank && s.name !== "overdrive").sort((a, b) => a.unlockRank - b.unlockRank).map(s => s.name);
+const pq = [];
+PLANETS.slice().sort((a, b) => (a.unlockRank || 0) - (b.unlockRank || 0)).forEach(p => {
+getPetRosterForPlanet(p.id).forEach((sp, i) => {
+if (i >= 3)
+pq.push({ key: p.id + ":" + i, min: (p.unlockRank || 0) + 1, layer: i - 3, pr: p.unlockRank || 0 });
+});
+});
+pq.sort((a, b) => a.layer - b.layer || a.pr - b.pr);
+let placedM = 0, placedP = 0;
+for (let L = 2; L < 200 && (mq.length || pq.length); L++) {
+if (taken[L])
+continue;
+const wantMusic = mq.length && (placedM * 2 <= placedP || !pq.some(x => x.min <= L));
+if (wantMusic) {
+const n = mq.shift();
+music[n] = L;
+taken[L] = "music:" + n;
+placedM++;
+continue;
+}
+const k = pq.findIndex(x => x.min <= L);
+if (k >= 0) {
+const x = pq.splice(k, 1)[0];
+pet[x.key] = L;
+taken[L] = "pet:" + x.key;
+placedP++;
+}
+}
+R101_SCHED = { pet, music, rock, taken };
+return R101_SCHED;
+}
+function r101ApplySchedule() {
+R101_SCHED = null;
+const S = r101Schedule();
+MUSIC_STYLES.forEach(s => {
+if (S.music[s.name])
+s.unlockRank = S.music[s.name];
+});
+R69_ROCKS.forEach(r => {
+if (S.rock[r.id])
+r.lvl = S.rock[r.id];
+});
+}
+function getPetStyleUnlockRank(planetId, styleIndex) {
+if (styleIndex < 3)
+return null;
+const v = r101Schedule().pet[planetId + ":" + styleIndex];
+return v || getPetStyleUnlockRank__r101(planetId, styleIndex);
+}
+function r51Unlocks() {
+const out = r51Unlocks__r101.apply(this, arguments);
+try {
+for (const k in out)
+out[k].forEach(it => {
+if (it.kind === "pet" && it.species === "procedural")
+it.name = r100PlanetName(it.planet) + " native";
+});
+}
+catch (error) { }
+return out;
+}
+setTimeout(() => {
+try {
+r101ApplySchedule();
+}
+catch (error) { }
+}, 0);
+function r101UpgradeShip(ship) {
+const pid = selectedStartPlanet;
+if (!hasStructure(pid, "ship-factory")) {
+showShipToast("Build a Ship Factory on this planet to upgrade ships here");
+return;
+}
+try {
+sound("click");
+}
+catch (error) { }
+try {
+worldRunAction({ "data-action": "select-launch-ship", "data-ship": ship.id });
+}
+catch (error) { }
+const walking = roamingActive;
+if (walking) {
+leaveRoom();
+setTimeout(() => {
+try {
+enterRoom("structure", "ship-factory");
+}
+catch (error) { }
+}, 60);
+}
+else {
+leaveRoomView();
+try {
+r72.exit = null;
+}
+catch (error) { }
+setTimeout(() => {
+try {
+enterRoomView("structure", "ship-factory");
+}
+catch (error) { }
+}, 60);
+}
+}
+function r101Hue(hex) {
+const [r, g, b] = r96Hex(hex).map(v => v / 255);
+const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+if (!d)
+return 200;
+let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+return (h * 60 + 360) % 360;
+}
+var R101_LOGO_HUE = { earth: 195, mars: 12, europa: 190, titan: 32, neptune: 215, kepler: 285, aurora: 160, helios: 38, nova: 265, zenith: 300, nemesis: 300 };
+function r96LogoSync() {
+try {
+const pid = selectedStartPlanet;
+if (pid === r96LogoFor)
+return;
+const el = document.getElementById("focusLogo");
+if (!el)
+return;
+r96LogoFor = pid;
+let h = R101_LOGO_HUE[pid];
+if (h == null)
+h = r101Hue(getPlanetAtmosphere(pid));
+const sweep = pid === "mars" || pid === "helios" || pid === "titan" ? 28 : 90;
+const H = k => ((h + k) % 360 + 360) % 360;
+const hsl = (k, s, l, a) => "hsla(" + Math.round(H(k)) + "," + s + "%," + l + "%," + (a == null ? 1 : a) + ")";
+const set = (k, v) => el.style.setProperty(k, v);
+set("--lg1", hsl(0, 100, 86));
+set("--lg2", hsl(0, 100, 64));
+set("--lg3", hsl(sweep * .5, 90, 66));
+set("--lg4", hsl(sweep, 95, 68));
+set("--ld0", hsl(sweep * .5, 70, 16));
+set("--ld1", hsl(sweep * .5, 70, 22));
+set("--ld2", hsl(sweep * .5, 72, 19));
+set("--ld3", hsl(sweep * .5, 74, 16));
+set("--ld4", hsl(sweep * .5, 76, 12));
+set("--lgl", hsl(sweep * .5, 95, 66, .85));
+set("--lgm", hsl(0, 100, 62, .6));
+set("--lgo", hsl(sweep, 95, 66, .35));
+el.style.setProperty("text-shadow", "0 0 24px " + hsl(0, 100, 62, .55) + ",0 0 60px " + hsl(sweep * .5, 100, 58, .3), "important");
+const v = k => el.style.getPropertyValue(k);
+["d-face", "d-depth", "d-glow"].forEach(cl => {
+const o = el.querySelector("." + cl);
+if (o) {
+const n = o.cloneNode(true);
+n.removeAttribute("style");
+o.replaceWith(n);
+}
+});
+const face = el.querySelector(".d-face"), depth = el.querySelector(".d-depth"), glow = el.querySelector(".d-glow");
+if (face) {
+face.style.setProperty("background-image", "linear-gradient(105deg,rgba(255,255,255,0) 40%,rgba(255,255,255,.95) 50%,rgba(255,255,255,0) 60%)," +
+"linear-gradient(180deg,#ffffff 0%," + v("--lg1") + " 28%," + v("--lg2") + " 52%," + v("--lg3") + " 78%," + v("--lg4") + " 100%)", "important");
+face.style.setProperty("background-size", "300% 100%,100% 100%", "important");
+face.style.setProperty("background-repeat", "no-repeat", "important");
+face.style.setProperty("animation", "r96Sheen 6.5s ease-in-out 2.5s infinite");
+face.style.setProperty("-webkit-text-stroke", "1.4px " + hsl(0, 100, 92, .9), "important");
+face.style.setProperty("text-shadow", "none", "important");
+}
+if (depth) {
+depth.style.setProperty("color", v("--ld0"), "important");
+depth.style.setProperty("text-shadow", "0 1px 0 " + v("--ld1") + ",0 2px 0 " + v("--ld1") + ",0 3px 0 " + v("--ld2") + ",0 4px 0 " + v("--ld2") + ",0 5px 0 " + v("--ld3") + ",0 6px 0 " + v("--ld3") + ",0 7px 0 " + v("--ld4") +
+",0 9px 6px rgba(0,0,0,.55),0 0 18px " + v("--lgl") + ",0 0 42px " + v("--lgm") + ",0 0 80px " + v("--lgo"), "important");
+}
+if (glow)
+glow.style.setProperty("-webkit-text-stroke", "6px " + v("--lgm"), "important");
+const sheen = el.querySelector(".d-sheen");
+if (sheen)
+sheen.remove();
+}
+catch (error) { }
+}
+r96LogoFor = null;
+var r101Drag = { out: 0, hov: null };
+function r101DragTravel() {
+const g = world.drag;
+if (!g || !g.active || g.blade || !g.desc || g.desc.k === "pet" || r57PauseDraw) {
+r101Drag.out = 0;
+r101Drag.hov = null;
+return;
+}
+const now = performance.now();
+if (roomState && roomState.viewOnly && !roamingActive) {
+if (typeof r75 !== "undefined" && r75.pen && roomState.id !== "pet-pen")
+return;
+let uv = null;
+try {
+uv = r95FloorUV(g.x, g.y);
+}
+catch (error) { }
+const H = (document.getElementById("planetFocusCanvas") || {}).clientHeight || 800;
+const off = !uv || uv.u < -.12 || uv.u > 1.12 || uv.v < -.2 || uv.v > 1.18 || g.y > H - 70;
+if (!off) {
+r101Drag.out = 0;
+return;
+}
+if (!r101Drag.out)
+r101Drag.out = now;
+if (now - r101Drag.out > 380) {
+r101Drag.out = 0;
+leaveRoomView();
+try {
+r72.exit = null;
+}
+catch (error) { }
+world.drag = g;
+r101Drag.hov = null;
+}
+return;
+}
+if (roomState || roamingActive)
+return;
+let best = null, bd = 1e9;
+try {
+const P = r98P;
+if (P) {
+Object.keys(world.structureLatLon || {}).forEach(id => {
+if (!planetTapOpensRoom(id))
+return;
+const ll = world.structureLatLon[id];
+const pr = projectSphere(ll.lat, ll.lon, P.viewLat, P.viewLon, P.cx, P.cy, P.R);
+if (!pr.visible)
+return;
+const rr = Math.max(r53K * 34, P.width * .09) * r53Persp(pr);
+const d = Math.hypot(g.x - pr.x, g.y - (pr.y - rr * .5));
+if (d < rr && d < bd) {
+bd = d;
+best = { kind: "structure", id, x: pr.x, y: pr.y - rr * .5, r: rr };
+}
+});
+}
+const fc = document.getElementById("planetFocusCanvas");
+const a = fc && fc._shipHitArea;
+if (a && world.shownShipId && Math.hypot(g.x - a.x, g.y - a.y) < a.r && Math.hypot(g.x - a.x, g.y - a.y) < bd)
+best = { kind: "ship", id: world.shownShipId, x: a.x, y: a.y, r: a.r };
+}
+catch (error) { }
+if (!best) {
+r101Drag.hov = null;
+return;
+}
+const h = r101Drag.hov;
+if (!h || h.kind !== best.kind || h.id !== best.id) {
+r101Drag.hov = Object.assign(best, { t0: now });
+return;
+}
+Object.assign(h, { x: best.x, y: best.y, r: best.r });
+if (now - h.t0 > 650) {
+r101Drag.hov = null;
+try {
+sound("click");
+}
+catch (error) { }
+enterRoomView(h.kind, h.id);
+world.drag = g;
+}
+}
+function worldPointerMove(event) {
+const r = worldPointerMove__r101.apply(this, arguments);
+try {
+r101DragTravel();
+}
+catch (error) { }
+return r;
+}
+function worldDrawOverlay(c, W, H) {
+try {
+const h = r101Drag.hov;
+if (h && world.drag && world.drag.active && !roomState) {
+const k = Math.min(1, (performance.now() - h.t0) / 650);
+c.save();
+c.strokeStyle = "rgba(125,255,176,.95)";
+c.shadowColor = "#7dffb0";
+c.shadowBlur = 14;
+c.lineWidth = 3;
+c.beginPath();
+c.arc(h.x, h.y, Math.max(26, h.r * .8), -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
+c.stroke();
+c.restore();
+}
+}
+catch (error) { }
+return worldDrawOverlay__r101.apply(this, arguments);
+}
+setInterval(() => {
+try {
+r101DragTravel();
+}
+catch (error) { }
+}, 120);
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
@@ -98960,7 +99518,7 @@ const skill = clamp(aiModel.skillEstimate, 0, 1);
 return clamp(28 -
 skill * 14, 14, 28);
 }
-function computeInvulnerabilityDuration() {
+function computeInvulnerabilityDuration__r100() {
 const skill = clamp(aiModel.skillEstimate, 0, 1);
 let tapUrgency = .5;
 if (rhythmState.tempoSeconds !==
