@@ -432,8 +432,373 @@ function removePlayerFromRoom(player){
 
 }
 
+/* ---- LEADERBOARDS: most points, highest level, largest station ----
+ *
+ * Plain HTTP on this same server, so nobody has to be in a room:
+ *
+ *   GET  /leaderboard?id=<player id>  -> the three boards
+ *   POST /leaderboard                 -> record a player's bests, then the same
+ *
+ * A row belongs to whoever holds its private key (only a hash is stored).
+ * Values only ever go up. Rows are saved to a file beside the rooms file, but
+ * a free host wipes its disk on every restart — so each reply also carries a
+ * copy of the top rows, signed by the server. A client hands its copy back
+ * with its next post, and rows with a valid signature are merged in again.
+ * Set LEADERBOARD_SECRET on the host to a long random string so that nobody
+ * who can read this file can sign rows of their own.
+ */
+const LB_BOARDS=['points','level','station'];
+
+const LB_LIMITS={points:1e12,level:999,station:5000};
+
+const LB_MAX_ROWS=5000;
+
+const LB_BODY_BYTES=128*1024;
+
+const LB_SECRET=
+    process.env.LEADERBOARD_SECRET ||
+    'destroid-leaderboard-v1';
+
+const leaderboard=new Map();
+
+const lbHits=new Map();
+
+function lbHash(text){
+
+    return crypto.createHash('sha256')
+        .update(String(text)).digest('hex').slice(0,32);
+
+}
+
+function lbSign(row){
+
+    return crypto.createHmac('sha256',LB_SECRET)
+        .update(JSON.stringify([
+            row.id,row.hash,row.name,
+            row.points,row.level,row.station,row.at
+        ])).digest('hex').slice(0,32);
+
+}
+
+function lbNumber(value,board){
+
+    const n=Math.floor(Number(value));
+
+    return Number.isFinite(n) && n>0
+        ?Math.min(n,LB_LIMITS[board])
+        :0;
+
+}
+
+function lbName(name){
+
+    return String(name || '')
+        .replace(/[\u0000-\u001f\u007f<>]/g,' ')
+        .replace(/\s+/g,' ')
+        .trim().slice(0,18);
+
+}
+
+function lbMerge(row){
+
+    const old=leaderboard.get(row.id);
+
+    if(!old){
+
+        leaderboard.set(row.id,row);
+
+        return;
+
+    }
+
+    if(old.hash!==row.hash)
+        return;
+
+    LB_BOARDS.forEach(b=>{ old[b]=Math.max(old[b],row[b]); });
+
+    if(row.at>=old.at){
+
+        old.name=row.name;
+
+        old.at=row.at;
+
+    }
+
+}
+
+function lbTrim(){
+
+    if(leaderboard.size<=LB_MAX_ROWS)
+        return;
+
+    const keep=new Set();
+
+    LB_BOARDS.forEach(
+        b=>lbSorted(b).slice(0,500).forEach(r=>keep.add(r.id))
+    );
+
+    [...leaderboard.values()]
+        .sort((a,b)=>a.at-b.at)
+        .forEach(r=>{
+
+            if(leaderboard.size>LB_MAX_ROWS*.9 && !keep.has(r.id))
+                leaderboard.delete(r.id);
+
+        });
+
+}
+
+function lbSorted(board){
+
+    return [...leaderboard.values()]
+        .filter(r=>r[board]>0)
+        .sort((a,b)=>b[board]-a[board] || a.at-b.at);
+
+}
+
+function lbReply(id){
+
+    const boards={},you={},copy=new Map();
+
+    LB_BOARDS.forEach(b=>{
+
+        const all=lbSorted(b);
+
+        boards[b]=all.slice(0,50).map(
+            (r,i)=>({rank:i+1,name:r.name,value:r[b],me:r.id===id})
+        );
+
+        const at=all.findIndex(r=>r.id===id);
+
+        if(at>=0)
+            you[b]={rank:at+1,value:all[at][b]};
+
+        all.slice(0,50).forEach(r=>copy.set(r.id,r));
+
+    });
+
+    return{
+        boards,
+        you,
+        total:leaderboard.size,
+        copy:[...copy.values()].map(
+            r=>Object.assign({},r,{sig:lbSign(r)})
+        )
+    };
+
+}
+
+function lbRestore(rows){
+
+    (Array.isArray(rows)?rows:[]).slice(0,200).forEach(r=>{
+
+        if(!r || typeof r!=='object')
+            return;
+
+        const row={
+            id:String(r.id || ''),
+            hash:String(r.hash || ''),
+            name:String(r.name || ''),
+            points:Number(r.points) || 0,
+            level:Number(r.level) || 0,
+            station:Number(r.station) || 0,
+            at:Number(r.at) || 0
+        };
+
+        const sig=Buffer.from(String(r.sig || ''));
+
+        const want=Buffer.from(lbSign(row));
+
+        if(
+            sig.length===want.length &&
+            crypto.timingSafeEqual(sig,want)
+        )
+            lbMerge(row);
+
+    });
+
+}
+
+function lbPost(body){
+
+    if(!body || typeof body!=='object')
+        return 400;
+
+    lbRestore(body.restore);
+
+    const id=String(body.id || '');
+
+    const key=String(body.key || '');
+
+    const name=lbName(body.name);
+
+    if(
+        !/^[0-9a-f]{16}$/.test(id) ||
+        !/^[0-9a-f]{32}$/.test(key) ||
+        !name
+    )
+        return 400;
+
+    const hash=lbHash(key);
+
+    const old=leaderboard.get(id);
+
+    if(old && old.hash!==hash)
+        return 403;
+
+    lbMerge({
+        id,hash,name,
+        points:lbNumber(body.points,'points'),
+        level:lbNumber(body.level,'level'),
+        station:lbNumber(body.station,'station'),
+        at:Date.now()
+    });
+
+    lbTrim();
+
+    schedulePersist();
+
+    return 200;
+
+}
+
+/* at most 30 posts a minute from one address */
+function lbTooMany(req){
+
+    const ip=
+        String(req.headers['x-forwarded-for'] || '')
+            .split(',')[0].trim() ||
+        req.socket.remoteAddress || '?';
+
+    const now=Date.now();
+
+    if(lbHits.size>5000)
+        lbHits.clear();
+
+    const h=lbHits.get(ip);
+
+    if(!h || now-h.t>60000){
+
+        lbHits.set(ip,{t:now,n:1});
+
+        return false;
+
+    }
+
+    return ++h.n>30;
+
+}
+
+function lbHandle(req,res){
+
+    const head={
+        'Content-Type':'application/json',
+        'Cache-Control':'no-store',
+        'Access-Control-Allow-Origin':'*',
+        'Access-Control-Allow-Methods':'GET,POST,OPTIONS',
+        'Access-Control-Allow-Headers':'Content-Type'
+    };
+
+    const done=(code,data)=>{
+
+        if(res.writableEnded)
+            return;
+
+        res.writeHead(code,head);
+
+        res.end(data===undefined?'':JSON.stringify(data));
+
+    };
+
+    if(req.method==='OPTIONS')
+        return done(204);
+
+    if(req.method==='GET'){
+
+        const id=
+            new URL(req.url,'http://x').searchParams.get('id') || '';
+
+        return done(200,lbReply(id));
+
+    }
+
+    if(req.method!=='POST')
+        return done(405,{error:'method'});
+
+    if(lbTooMany(req))
+        return done(429,{error:'slow down'});
+
+    const parts=[];
+
+    let size=0;
+
+    req.on('data',chunk=>{
+
+        size+=chunk.length;
+
+        if(size>LB_BODY_BYTES){
+
+            done(413,{error:'too big'});
+
+            req.destroy();
+
+            return;
+
+        }
+
+        parts.push(chunk);
+
+    });
+
+    req.on('error',()=>{});
+
+    req.on('end',()=>{
+
+        let body;
+
+        try{
+
+            body=JSON.parse(Buffer.concat(parts).toString('utf8'));
+
+        }catch(error){
+
+            return done(400,{error:'json'});
+
+        }
+
+        const code=lbPost(body);
+
+        done(
+            code,
+            code===200
+                ?lbReply(String(body.id))
+                :{error:code===403?'not your row':'bad request'}
+        );
+
+    });
+
+}
+
 const server=http.createServer(
     (req,res)=>{
+
+        if(String(req.url || '').split('?')[0]==='/leaderboard'){
+
+            try{
+
+                lbHandle(req,res);
+
+            }catch(error){
+
+                console.error('Leaderboard:',error.message);
+
+                try{ res.writeHead(500); res.end(); }catch(e){}
+
+            }
+
+            return;
+
+        }
 
         res.writeHead(
             200,
@@ -448,349 +813,6 @@ const server=http.createServer(
 
     }
 );
-
-
-/* =====================================================================
-   THE NEXUS — one shared orbital space for everyone who plays.
-
-   It lives beside the rooms rather than inside them: a client opens a
-   separate connection for it and is placed into a "shard" (an instance
-   of the Nexus). Shards are split by station rank, so players meet
-   others bringing stations of a similar size. Placement:
-
-     1. a shard where someone from your own room already is (friends
-        stay together, right up to the hard cap);
-     2. otherwise the busiest shard of your rank that's still under its
-        split point (two-thirds full) — so arrivals pile into a lively
-        shard instead of an empty one;
-     3. no shard of your rank has anyone in it: the busiest shard one
-        rank up (tougher company, better rewards) that's under its
-        split point;
-     4. every shard of your rank is past its split point: start a fresh
-        one — the next arrivals will find it, long before the old one
-        is actually full.
-
-   A shard also closes itself to newcomers through its host's "slots"
-   report: the game's own rules (how many unclaimed stations are left,
-   how many modules are already in play) decide how many more can join.
-   The first member is the shard's host: it runs the shared simulation
-   and everyone else follows it; if it leaves, the longest-standing
-   member takes over. Nothing is stored — a shard lives while someone is
-   in it.
-===================================================================== */
-
-const nexusShards=new Map();
-
-let nexusSeq=1;
-
-const NEXUS_STALE_MS=45*1000;
-
-function nexusHardCap(rank){
-
-    return rank===0?9:12;
-
-}
-
-function nexusSoftCap(rank){
-
-    return Math.max(2,Math.ceil(nexusHardCap(rank)*2/3));
-
-}
-
-function nexusOpen(shard){
-
-    return shard.members.size<nexusHardCap(shard.rank) && shard.slots>0;
-
-}
-
-function nexusPick(rank,roomCode){
-
-    const all=[...nexusShards.values()];
-
-    const near=all.filter(s => (s.rank===rank || s.rank===rank+1) && nexusOpen(s));
-
-    if(roomCode){
-
-        const friends=near.filter(s => [...s.members.values()].some(m => m.roomCode===roomCode));
-
-        if(friends.length)
-            return friends.sort((a,b) => (a.rank-b.rank) || (b.members.size-a.members.size))[0];
-
-    }
-
-    const mine=all.filter(s => s.rank===rank && s.members.size>0);
-
-    const below=mine.filter(s => nexusOpen(s) && s.members.size<nexusSoftCap(s.rank)).sort((a,b) => b.members.size-a.members.size);
-
-    if(below.length)
-        return below[0];
-
-    const up=all.filter(s => s.rank===rank+1 && s.members.size>0 && nexusOpen(s) && s.members.size<nexusSoftCap(s.rank)).sort((a,b) => b.members.size-a.members.size);
-
-    if(up.length)
-        return up[0];
-
-    const shard={id:"nx"+(nexusSeq++),rank,members:new Map(),hostId:null,slots:99,createdAt:Date.now()};
-
-    nexusShards.set(shard.id,shard);
-
-    return shard;
-
-}
-
-function nexusSend(ws,message){
-
-    if(ws && ws.readyState===WebSocket.OPEN){
-
-        try{ws.send(JSON.stringify(message));}catch(error){}
-
-    }
-
-}
-
-function nexusBroadcast(shard,message,exceptId){
-
-    const text=JSON.stringify(message);
-
-    shard.members.forEach(m=>{
-
-        if(m.id!==exceptId && m.ws && m.ws.readyState===WebSocket.OPEN){
-
-            try{m.ws.send(text);}catch(error){}
-
-        }
-
-    });
-
-}
-
-function nexusRoster(shard){
-
-    return [...shard.members.values()].map(m => ({id:m.id,name:m.name,colour:m.colour,roomCode:m.roomCode || null}));
-
-}
-
-function nexusLeave(conn){
-
-    const nx=conn.nx;
-
-    if(!nx)
-        return;
-
-    conn.nx=null;
-
-    const shard=nexusShards.get(nx.shardId);
-
-    if(!shard)
-        return;
-
-    shard.members.delete(nx.id);
-
-    if(!shard.members.size){
-
-        nexusShards.delete(shard.id);
-
-        return;
-
-    }
-
-    nexusBroadcast(shard,{type:"nxPeer",id:nx.id,left:true});
-
-    if(shard.hostId===nx.id){
-
-        /* the longest-standing member still flying takes over the simulation */
-        const all=[...shard.members.values()].sort((a,b) => a.joinedAt-b.joinedAt);
-
-        const next=all.find(m => !m.away) || all[0];
-
-        shard.hostId=next.id;
-
-        nexusBroadcast(shard,{type:"nxHost",hostId:shard.hostId});
-
-    }
-
-}
-
-function nexusStats(){
-
-    let players=0;
-
-    const ranks={};
-
-    nexusShards.forEach(s=>{
-
-        players+=s.members.size;
-
-        ranks[s.rank]=(ranks[s.rank] || 0)+s.members.size;
-
-    });
-
-    return{type:"nxStats",players,shards:nexusShards.size,ranks};
-
-}
-
-/* true when the message was a Nexus one (handled here, whatever the outcome) */
-function handleNexus(conn,ws,message){
-
-    const t=message.type;
-
-    if(t==="nxStats"){
-
-        nexusSend(ws,nexusStats());
-
-        return true;
-
-    }
-
-    if(t==="nxJoin"){
-
-        nexusLeave(conn);
-
-        const rank=Math.max(0,Math.min(12,Math.floor(Number(message.rank) || 0)));
-
-        const roomCode=message.roomCode?String(message.roomCode).slice(0,12).toUpperCase():null;
-
-        const shard=nexusPick(rank,roomCode);
-
-        const id=conn.player.id;
-
-        shard.members.set(id,{
-            id,ws,conn,
-            name:sanitizeName(message.name),
-            colour:sanitizeColour(message.colour),
-            roomCode,
-            joinedAt:Date.now(),
-            lastSeen:Date.now()
-        });
-
-        if(!shard.hostId || !shard.members.has(shard.hostId))
-            shard.hostId=id;
-
-        conn.nx={shardId:shard.id,id};
-
-        nexusSend(ws,{type:"nxJoined",shard:shard.id,id,rank:shard.rank,hostId:shard.hostId,members:nexusRoster(shard)});
-
-        const me=shard.members.get(id);
-
-        nexusBroadcast(shard,{type:"nxPeer",id,name:me.name,colour:me.colour,roomCode},id);
-
-        return true;
-
-    }
-
-    if(!t.startsWith("nx"))
-        return false;
-
-    const nx=conn.nx;
-
-    const shard=nx && nexusShards.get(nx.shardId);
-
-    if(!shard)
-        return true;
-
-    const me=shard.members.get(nx.id);
-
-    if(me)
-        me.lastSeen=Date.now();
-
-    if(t==="nxLeave"){
-
-        nexusLeave(conn);
-
-        return true;
-
-    }
-
-    if(t==="nxPing"){
-
-        nexusSend(ws,{type:"nxPong"});
-
-        return true;
-
-    }
-
-    /* a member who's landed on a station (out of the flight) can't run the rocks:
-       it hands hosting to someone still flying, if there is anyone */
-    if(t==="nxAway"){
-
-        if(me)
-            me.away=!!message.away;
-
-        if(me && me.away && shard.hostId===nx.id){
-
-            const next=[...shard.members.values()].filter(m => m.id!==nx.id && !m.away).sort((a,b) => a.joinedAt-b.joinedAt)[0];
-
-            if(next){
-
-                shard.hostId=next.id;
-
-                nexusBroadcast(shard,{type:"nxHost",hostId:shard.hostId});
-
-            }
-
-        }
-
-        return true;
-
-    }
-
-    if(t==="nxMeta"){
-
-        if(shard.hostId===nx.id)
-            shard.slots=Math.max(0,Math.floor(Number(message.slots) || 0));
-
-        return true;
-
-    }
-
-    if(t==="nxMsg"){
-
-        const out={type:"nxMsg",from:nx.id,d:message.d || {}};
-
-        if(message.to){
-
-            const target=shard.members.get(String(message.to));
-
-            if(target)
-                nexusSend(target.ws,out);
-
-        }else{
-
-            nexusBroadcast(shard,out,nx.id);
-
-        }
-
-        return true;
-
-    }
-
-    return true;
-
-}
-
-setInterval(()=>{
-
-    const now=Date.now();
-
-    nexusShards.forEach(shard=>{
-
-        shard.members.forEach(m=>{
-
-            if(now-m.lastSeen>NEXUS_STALE_MS){
-
-                try{m.ws.terminate();}catch(error){}
-
-                if(m.conn)
-                    nexusLeave(m.conn);
-
-            }
-
-        });
-
-    });
-
-},15*1000);
-
 
 const wss=new WebSocket.Server({
     server,
@@ -858,9 +880,6 @@ wss.on(
 
                 conn.player.lastSeen=Date.now();
 
-                if(handleNexus(conn,ws,message))
-                    return;
-
                 if(message.type==='resume'){
 
                     resumePlayer(conn,ws,message);
@@ -925,18 +944,12 @@ wss.on(
 
         ws.on(
             'close',
-            ()=>{
-                nexusLeave(conn);
-                markPlayerOffline(conn.player,ws);
-            }
+            ()=>markPlayerOffline(conn.player,ws)
         );
 
         ws.on(
             'error',
-            ()=>{
-                nexusLeave(conn);
-                markPlayerOffline(conn.player,ws);
-            }
+            ()=>markPlayerOffline(conn.player,ws)
         );
 
     }
@@ -2174,6 +2187,15 @@ function persistNow(){
 
         fs.renameSync(tmp,persistFile);
 
+        const boardFile=lbFile();
+
+        fs.writeFileSync(
+            boardFile+'.tmp',
+            JSON.stringify([...leaderboard.values()])
+        );
+
+        fs.renameSync(boardFile+'.tmp',boardFile);
+
     }catch(error){
 
         console.error(
@@ -2185,9 +2207,41 @@ function persistNow(){
 
 }
 
+function lbFile(){
+
+    return persistFile.replace(/(\.json)?$/,'-leaderboard.json');
+
+}
+
+function lbLoad(){
+
+    try{
+
+        const file=lbFile();
+
+        if(!fs.existsSync(file))
+            return;
+
+        JSON.parse(fs.readFileSync(file,'utf8')).forEach(r=>{
+
+            if(r && r.id && r.hash)
+                leaderboard.set(r.id,r);
+
+        });
+
+    }catch(error){
+
+        console.error('Could not load the leaderboard:',error.message);
+
+    }
+
+}
+
 function enablePersistence(file){
 
     persistFile=file;
+
+    lbLoad();
 
     try{
 
@@ -2320,4 +2374,4 @@ if(require.main===module){
 
 }
 
-module.exports={server,wss,rooms,enablePersistence,persistNow};
+module.exports={server,wss,rooms,leaderboard,enablePersistence,persistNow};
