@@ -5113,6 +5113,16 @@ opacity:0;transform:scale(0);animation:kgsGlint .75s ease-out forwards;}
 
 <script>
 "use strict";
+window.addEventListener("pointerdown", e => {
+if (e.isTrusted)
+r110Down = { el: e.target, sig: r110Sig(e.target) };
+}, true);
+window.addEventListener("click", e => {
+if (e.isTrusted && e.detail > 0 && r110Stray(r110Down, e.target)) {
+e.stopImmediatePropagation();
+e.preventDefault();
+}
+}, true);
 window.addEventListener("error", event => {
 try {
 const box = document.createElement("div");
@@ -83296,8 +83306,8 @@ r109.ax += (w.ax - r109.ax) * s;
 r109.ay += (w.ay - r109.ay) * s;
 r109.at = now;
 q = { z: r109.z, ax: r109.ax, ay: r109.ay, e: w.e };
-const hz = 1 + (r109.z - 1) * (r109.z > 1 ? .35 : .8);
-q.gate = { gx: L.gx + (r109.ax - L.ax) * .25, gy: w.e > 0 ? L.gy + (H * .2 - L.gy) * w.e : L.gy + (r109.ay - L.ay) * .22 - (r109.z > 1 ? L.rx * (r109.z - 1) * .4 : 0), rx: L.rx * hz };
+const hz = 1 + (r109.z - 1) * (r109.z > 1 ? .8 : .6);
+q.gate = { gx: L.gx + (r109.ax - L.ax) * .8, gy: w.e > 0 ? L.gy + (H * .2 - L.gy) * w.e : L.ay + (r109.ay - L.ay) * .8 + (L.gy - L.ay) * (1 + Math.max(0, r109.z - 1) * .8), rx: L.rx * hz };
 }
 r109.gate = q.gate;
 r109.e = q.e || 0;
@@ -83312,124 +83322,307 @@ r75.pen = null;
 r74Room(c, W, H, time);
 }
 var r109H = { cv: null, key: "" };
-const R109_P = [1, 1.17, 1.38, 1.66, 2.02, 2.5, 3.2, 4.3, 6, 9];
-function r109At(g, x, y, p) {
-return [g.gx + x * g.rx * p, g.gy + y * g.rx * p];
+const R110_M = .0262, R110_OUT = .58, R110_SA = Math.sin(R73_PITCH), R110_CA = Math.cos(R73_PITCH);
+const R110_ROW = 13;
+function r110Mix(a, b, f) {
+const p = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)), A = p(a), B = p(b);
+return "rgb(" + A.map((v, i) => Math.round(v + (B[i] - v) * f)).join(",") + ")";
 }
-function r109Quad(c, a, col, line) {
-c.beginPath();
-a.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]));
-c.closePath();
-if (col) {
+function r110Lite(col, k) {
+return r110Mix(col, k > 0 ? "#ffffff" : "#040718", Math.abs(k));
+}
+function r110Pen(c, ox, oy, u, foot) {
+const X = x => ox + x * u, Y = (y, z) => oy + foot + y * u * R110_SA - z * u * R110_CA;
+const q = { X, Y, u,
+rect(x0, x1, ya, yb, col) {
 c.fillStyle = col;
+c.fillRect(X(x0), ya, (x1 - x0) * u, yb - ya);
+},
+top(x0, x1, y0, y1, z, col) {
+q.rect(x0, x1, Y(y0, z), Y(y1, z), col);
+},
+front(x0, x1, y, z0, z1, col) {
+q.rect(x0, x1, Y(y, z1), Y(y, z0), col);
+},
+box(x0, x1, y0, y1, z0, z1, col) {
+q.top(x0, x1, y0, y1, z1, r110Lite(col, .2));
+q.front(x0, x1, y1, z0, z1, r110Lite(col, -.24));
+c.fillStyle = "rgba(255,255,255,.3)";
+c.fillRect(X(x0), Y(y1, z1) - .35, (x1 - x0) * u, .7);
+},
+shade(x0, x1, y0, y1) {
+c.fillStyle = "rgba(3,6,28,.4)";
+c.beginPath();
+c.roundRect(X(x0) - u * .25, Y(y0, 0), (x1 - x0 + .9) * u, Y(y1, 0) - Y(y0, 0) + u * .45, u * .4);
 c.fill();
+},
+cyl(x, y, r, z0, z1, col) {
+const rx = r * u, ry = rx * R110_SA, g = c.createLinearGradient(X(x) - rx, 0, X(x) + rx, 0);
+g.addColorStop(0, r110Lite(col, -.35));
+g.addColorStop(.35, r110Lite(col, .22));
+g.addColorStop(1, r110Lite(col, -.45));
+c.fillStyle = g;
+c.beginPath();
+c.ellipse(X(x), Y(y, z0), rx, ry, 0, 0, Math.PI);
+c.lineTo(X(x) - rx, Y(y, z1));
+c.lineTo(X(x) + rx, Y(y, z1));
+c.closePath();
+c.fill();
+c.fillStyle = r110Lite(col, .3);
+c.beginPath();
+c.ellipse(X(x), Y(y, z1), rx, ry, 0, 0, Math.PI * 2);
+c.fill();
+},
+glow(x0, x1, y, z0, z1, col) {
+c.save();
+c.shadowColor = col;
+c.shadowBlur = u * 1.5;
+q.front(x0, x1, y, z0, z1, col);
+c.restore();
+} };
+return q;
 }
-if (line) {
-c.strokeStyle = line;
+const R110_BELTS = [9.6, 26.4, 43.2, 60], R110_CELLS = [15.4, 32.2, 49], R110_WALKS = [20.9, 37.7, 54.5];
+function r110Kind(col, row, s) {
+return Math.floor(r33Hash(col * 37 + row * 11 + (s > 0 ? 5 : 71)) * 8) % 8;
+}
+function r110Hoods(col, s, deep) {
+const out = [];
+for (let y = 9 + (col * 5 + (s > 0 ? 0 : 7)) % 13; y < deep; y += 26)
+out.push(y);
+return out;
+}
+function r110Machine(c, q, k, x, y, seed) {
+const h = n => r33Hash(seed * 13 + n);
+q.shade(x - 3, x + 3, y - 2.6, y + 2.8);
+if (k === 0) {
+q.box(x - 3, x + 3, y - 2.4, y + 2.6, 0, .9, "#3b4684");
+[-1, 1].forEach(s => q.box(x + s * 2.2 - .5, x + s * 2.2 + .5, y - 1, y + .6, .9, 5.6, "#7382cf"));
+q.box(x - 3, x + 3, y - 1.5, y + 1.1, 5.6, 7.4, "#e09a35");
+q.box(x - 1.3, x + 1.3, y - .8, y + .7, 3.2, 5.6, "#aab6ec");
+q.glow(x - 1.5, x + 1.5, y + 1.5, .95, 1.35, "#ffb347");
+}
+else if (k === 1) {
+q.cyl(x - 1.6, y - .6, 1.35, 0, 6.2, "#5b8fd8");
+q.cyl(x + 1.5, y - .2, 1.35, 0, 4.8, "#8672e0");
+q.box(x - 2.6, x + 2.6, y + 1.5, y + 2.3, .5, .9, "#b4c0f0");
+q.glow(x - 2, x - 1.2, y + .7, 1.4, 4.6, "#6ff5ff");
+q.glow(x + 1.1, x + 1.9, y + 1.1, 1.2, 3.3, "#d3a4ff");
+}
+else if (k === 2) {
+q.box(x - 3, x + 3, y - 2.4, y + 2.4, 0, 4.4, "#5865b4");
+q.box(x - 2.6, x - 1.2, y - 1.8, y - .4, 4.4, 5.4, "#434f96");
+q.glow(x - 2.3, x + .9, y + 2.4, 1.5, 3.5, h(1) > .5 ? "#58e6ff" : "#ff9ddf");
+q.front(x - .8, x - .6, y + 2.42, 1.5, 3.5, "#27306a");
+q.front(x + 1.4, x + 2.5, y + 2.42, .5, 3.6, "#36407c");
+q.front(x + 1.7, x + 2.2, y + 2.44, 2.9, 3.2, "#8dffb5");
+}
+else if (k === 3) {
+for (let z = 0; z < 3; z++) {
+q.box(x - 3, x + 3, y - 1, y + .8, z * 1.9 + .1, z * 1.9 + .35, "#6c7bc6");
+for (let i = 0; i < 4; i++)
+if (h(z * 5 + i) > .2)
+q.box(x - 2.7 + i * 1.45, x - 1.55 + i * 1.45, y - .7, y + .5, z * 1.9 + .35, z * 1.9 + 1.05 + h(z + i * 3) * .5, ["#d98f3a", "#4fa7c9", "#8b75dd", "#93a2dc"][Math.floor(h(i + z * 7) * 4) % 4]);
+}
+[-3, 0, 2.8].forEach(e => q.front(x + e, x + e + .22, y + .85, 0, 6, "#a2b0ea"));
+}
+else if (k === 4) {
+q.box(x - 3.2, x + 3.2, y - 1, y + 1.2, 0, .5, "#3b4684");
+q.box(x - 3.2, x + 3.2, y - 1.4, y - .7, .5, 3.4, "#4e5aa6");
+for (let i = 0; i < 4; i++) {
+const xx = x - 2.4 + i * 1.6;
+q.glow(xx - .6, xx + .6, y - .66, .8, 2.9, "#3fd3ee");
+const im = r109Bot(i % 2 ? "nexus-pilot" : "nexus-builder"), z = q.u * 1.75;
+c.drawImage(im, q.X(xx) - z / 2, q.Y(y + .2, .5) - z * .86, z, z);
+}
+}
+else if (k === 5) {
+q.box(x - 2.8, x + 2.8, y - 2.2, y + 2.2, 0, 4, "#6a5796");
+q.cyl(x + 1.4, y - 1, .7, 4, 8.2, "#57639f");
+q.glow(x - 1.8, x + .8, y + 2.2, .6, 2.3, "#ff8a3a");
+q.glow(x - 1.2, x + .2, y + 2.24, .7, 1.7, "#ffe08a");
+for (let i = 0; i < 4; i++)
+q.front(x + 1.3, x + 2.4, y + 2.24, 1 + i * .6, 1.3 + i * .6, "#352a5c");
+}
+else if (k === 6) {
+q.cyl(x, y + .3, 2.5, 0, .55, "#434e90");
+c.fillStyle = "#efe6ff";
+c.strokeStyle = "#8f6cff";
+c.lineWidth = Math.max(.8, q.u * .14);
+c.beginPath();
+c.moveTo(q.X(x), q.Y(y, 4.6));
+c.lineTo(q.X(x + 1.7), q.Y(y + .7, .9));
+c.lineTo(q.X(x - 1.7), q.Y(y + .7, .9));
+c.closePath();
+c.fill();
 c.stroke();
+c.fillStyle = "#38e0f5";
+c.beginPath();
+c.arc(q.X(x), q.Y(y + .4, 1.9), q.u * .42, 0, Math.PI * 2);
+c.fill();
+[-1, 1].forEach(s => q.cyl(x + s * 2.9, y - .3, .6, 0, .9, "#5a69bc"));
+}
+else {
+for (let i = 0; i < 6; i++) {
+const xx = x - 2.7 + (i % 3) * 1.9, yy = y - 1.6 + Math.floor(i / 3) * 2.2, z = .9 + h(i) * .5;
+q.box(xx, xx + 1.5, yy, yy + 1.4, 0, z, ["#b98249", "#4c78b8", "#7f69cf"][Math.floor(h(i + 9) * 3) % 3]);
+if (h(i + 20) > .55)
+q.box(xx + .2, xx + 1.3, yy + .1, yy + 1.2, z, z + .9, "#8f9fdd");
+}
+q.cyl(x + 2.5, y + 1.6, .55, 0, 1.7, "#3fb9d6");
 }
 }
-const R109_HW = 1.36, R109_UP = -1.42, R109_DN = 1.5;
-function r109HallBack(rx, dpr, W) {
-const k = Math.min(dpr, 2), wide = Math.max(rx * 5.6, W * .95), up = rx * 3.8, dn = rx * 15, key = Math.round(rx) + "@" + k + "@" + W;
+function r109HallBack(L, dpr) {
+const k = Math.min(dpr, 2), W = L.W, H = L.H, key = [Math.round(L.U), W, H, k].join("@");
 if (r109H.key === key)
 return r109H;
-const cv = document.createElement("canvas");
-cv.width = Math.min(2600, Math.ceil(wide * 2 * k));
-const K = cv.width / (wide * 2);
-cv.height = Math.min(3000, Math.ceil((up + dn) * K));
+const u = L.U * R110_M, foot = L.rx * 1.32, wide = W / 2 / R110_OUT + 10, up = Math.max(L.gy, H * .24) / R110_OUT + 20, dn = (H - Math.min(L.gy, H * .2)) / R110_OUT + 20;
+const cv = r109H.cv || document.createElement("canvas"), K = Math.min(k, 3200 / (up + dn), 2600 / (wide * 2));
+cv.width = Math.ceil(wide * 2 * K);
+cv.height = Math.ceil((up + dn) * K);
 const c = cv.getContext("2d");
 c.setTransform(K, 0, 0, K, wide * K, up * K);
-const g = { gx: 0, gy: 0, rx }, P = R109_P, A = (x, y, p) => r109At(g, x, y, p), HWx = R109_HW, U = R109_UP, D = R109_DN;
-c.fillStyle = "#070a1f";
-c.fillRect(-wide, -up, wide * 2, up + dn);
-const mix = (a, b, f) => "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(",") + ")";
-r109Quad(c, [A(-HWx, U, 1), A(HWx, U, 1), A(HWx, D, 1), A(-HWx, D, 1)], "#39438c");
-for (let i = 0; i < P.length - 1; i++) {
-const p = P[i], q = P[i + 1], f = i / (P.length - 2), odd = i % 2;
-r109Quad(c, [A(-HWx, U, p), A(HWx, U, p), A(HWx, U, q), A(-HWx, U, q)], mix(odd ? [46, 54, 118] : [38, 46, 104], [14, 17, 46], f));
-r109Quad(c, [A(-HWx, D, p), A(HWx, D, p), A(HWx, D, q), A(-HWx, D, q)], mix(odd ? [62, 72, 148] : [52, 62, 132], [16, 20, 54], f));
+const q = r110Pen(c, 0, 0, u, foot), xm = wide / u, deep = (dn - foot) / (u * R110_SA) + 4, high = (up + foot) / (u * R110_CA) + 2;
+let g = c.createLinearGradient(0, -up, 0, foot);
+g.addColorStop(0, "#161d4c");
+g.addColorStop(1, "#4a57a8");
+c.fillStyle = g;
+c.fillRect(-wide, -up, wide * 2, up + foot);
+for (let i = -Math.ceil(xm / 6); i <= xm / 6; i++)
+for (let z = 0; z < high / 4.4; z++) {
+const r = r33Hash(i * 19 + z * 7 + 400);
+q.front(i * 6 + .12, i * 6 + 5.88, 0, z * 4.4 + .12, z * 4.4 + 4.28, r > .5 ? "rgba(255,255,255," + ((r - .5) * .12).toFixed(3) + ")" : "rgba(5,8,40," + ((.5 - r) * .4).toFixed(3) + ")");
+if (r > .36 && r < .62 && z > 1) {
+q.front(i * 6 + .5, i * 6 + 5.5, 0, z * 4.4 + .6, z * 4.4 + 3.9, "#28326c");
+for (let j = 0; j < 3; j++) {
+q.front(i * 6 + .8 + j * 1.55, i * 6 + 2.1 + j * 1.55, 0, z * 4.4 + .95, z * 4.4 + 3.5, r < .45 ? "#5f4fb4" : "#2c7fa6");
+const im = r109Bot((i + j + z) % 2 ? "nexus-pilot" : "nexus-builder"), d = u * 2;
+c.drawImage(im, q.X(i * 6 + 1.45 + j * 1.55) - d / 2, q.Y(0, z * 4.4 + 1.05) - d * .86, d, d);
+}
+q.front(i * 6 + .5, i * 6 + 5.5, 0, z * 4.4 + .6, z * 4.4 + .85, "#a9b8f2");
+}
+else if (r > .9 && z > 1) {
+c.save();
+c.shadowColor = "#ffd98a";
+c.shadowBlur = u * .8;
+for (let j = 0; j < 3; j++)
+q.front(i * 6 + .8 + j * 1.6, i * 6 + 2 + j * 1.6, 0, z * 4.4 + 1.3, z * 4.4 + 2.9, r33Hash(i * 3 + z + j * 50) > .3 ? (r > .85 ? "#8fefff" : "#ffe0a0") : "#28326c");
+c.restore();
+}
+else if (r < .2)
+for (let j = 0; j < 5; j++)
+q.front(i * 6 + 1, i * 6 + 5, 0, z * 4.4 + 1 + j * .55, z * 4.4 + 1.25 + j * .55, "rgba(6,10,40,.5)");
+}
+for (let i = -Math.ceil(xm / 12); i <= xm / 12; i++)
+q.box(i * 12 - .5, i * 12 + .5, 0, .8, 0, high, "#6473c2");
+[[9.6, "#8a6cff", .34], [10.6, "#e09a35", .24], [11.3, "#5a69bc", .24]].forEach(e => {
+q.front(-xm, xm, .9, e[0] - e[2], e[0] + e[2], r110Lite(e[1], -.15));
+q.front(-xm, xm, .9, e[0] + e[2] * .2, e[0] + e[2] * .7, r110Lite(e[1], .35));
+});
+q.box(-xm, xm, 0, 1.7, 5, 5.3, "#7f8fdc");
+for (let i = -xm; i < xm; i += 1.6)
+q.front(i, i + .14, 1.7, 5.3, 6.5, "#a9b8f2");
+q.front(-xm, xm, 1.7, 6.4, 6.6, "#c4d0ff");
+g = c.createLinearGradient(0, foot, 0, dn);
+g.addColorStop(0, "#4653a0");
+g.addColorStop(.45, "#303a7c");
+g.addColorStop(1, "#1c2355");
+c.fillStyle = g;
+c.fillRect(-wide, foot, wide * 2, dn - foot);
+for (let x = -Math.ceil(xm / 4); x <= xm / 4; x++)
+for (let y = 0; y < deep / 4; y++) {
+const r = r33Hash(x * 23 + y * 41);
+q.top(x * 4 + .06, x * 4 + 3.94, y * 4 + .08, y * 4 + 3.92, 0, r > .5 ? "rgba(255,255,255," + ((r - .5) * .09).toFixed(3) + ")" : "rgba(4,8,40," + ((.5 - r) * .26).toFixed(3) + ")");
+}
+q.top(-6, 6, 0, deep, 0, "rgba(8,12,46,.5)");
 [-1, 1].forEach(s => {
-const X = HWx * s;
-r109Quad(c, [A(X, U, p), A(X, U, q), A(X, D, q), A(X, D, p)], mix(odd ? [66, 76, 156] : [56, 66, 142], [18, 22, 62], f));
-const pa = p + (q - p) * .14, qa = p + (q - p) * .86;
-const col = odd ? [120, 92, 230] : [60, 168, 220];
-const gr = c.createLinearGradient(A(X, -.75, pa)[0], 0, A(X, -.75, qa)[0], 0);
-gr.addColorStop(0, mix(col, [10, 14, 40], .35 + f * .3));
-gr.addColorStop(1, mix(col, [10, 14, 40], .72 + f * .2));
-c.lineWidth = 1.6 + i * .5;
-r109Quad(c, [A(X, -.78, pa), A(X, -.78, qa), A(X, .62, qa), A(X, .62, pa)], gr, mix([170, 190, 255], [40, 50, 110], f));
-c.lineWidth = 1 + i * .3;
-for (let j = 1; j < 4; j++) {
-const pj = pa + (qa - pa) * j / 4;
-c.strokeStyle = "rgba(10,14,44,.4)";
-c.beginPath();
-c.moveTo(...A(X, -.78, pj));
-c.lineTo(...A(X, .62, pj));
-c.stroke();
-}
-[[-1.18, "#8a6cff"], [-1.06, "#4d5fae"], [-.95, "#4d5fae"]].forEach(e => {
-c.strokeStyle = e[1];
-c.lineWidth = (e[0] < -1.1 ? 2.4 : 3.4) * (p + q) / 2.2;
-c.beginPath();
-c.moveTo(...A(X * .985, e[0], p));
-c.lineTo(...A(X * .985, e[0], q));
-c.stroke();
+for (let y = 0; y < deep; y += 1.6)
+q.top(s > 0 ? 6 : -6.7, s > 0 ? 6.7 : -6, y, y + .8, 0, "#ffce4a");
+c.save();
+c.shadowColor = "#5ff3ff";
+c.shadowBlur = u;
+q.top(s * 5.2 - .14, s * 5.2 + .14, 0, deep, 0, "#5ff3ff");
+c.restore();
 });
-const n = 5;
-for (let j = 0; j < n; j++) {
-const p0 = p + (q - p) * j / n, p1 = p + (q - p) * (j + .5) / n;
-r109Quad(c, [A(X, 1.3, p0), A(X, 1.3, p1), A(X, 1.42, p1), A(X, 1.42, p0)], mix([255, 206, 74], [40, 36, 40], .2 + f * .7));
+R110_WALKS.forEach(x => [-1, 1].forEach(s => {
+q.top(s * x - 1.7, s * x + 1.7, 3, deep, 0, "rgba(120,150,255,.13)");
+[-1.7, 1.6].forEach(e => q.top(s * x + e, s * x + e + .1, 3, deep, 0, "rgba(190,210,255,.55)"));
+}));
+const list = [];
+[-1, 1].forEach(s => {
+R110_BELTS.forEach((x, i) => {
+if (x - 4 > xm)
+return;
+list.push({ y: -1, draw: () => {
+q.shade(s * x - 1.4, s * x + 1.4, 3, deep);
+q.box(s * x - 1.4, s * x + 1.4, 3, deep, 0, .8, "#5563b2");
+q.top(s * x - 1.05, s * x + 1.05, 3, deep, .8, "#1a2152");
+for (let y = 3; y < deep; y += 1.1)
+q.top(s * x - 1.05, s * x + 1.05, y, y + .12, .8, "rgba(150,170,250,.4)");
+} });
+r110Hoods(i, s, deep).forEach((y, j) => list.push({ y: y + 3, draw: () => {
+q.box(s * x - 2.1, s * x + 2.1, y, y + 3, 0, 3.3, j % 2 ? "#7a68cc" : "#d78f38");
+q.box(s * x - 1.2, s * x + 1.2, y + .7, y + 2, 3.3, 3.9, "#a9b8f2");
+q.front(s * x - 1.25, s * x + 1.25, y + 3.01, .8, 2.5, "#0b1034");
+q.glow(s * x - 1.7, s * x + 1.7, y + 3.02, 2.75, 3, "#8dffb5");
+} }));
+});
+R110_CELLS.forEach((x, i) => {
+if (x - 4 > xm)
+return;
+for (let r = 0; r * R110_ROW + 7 < deep; r++) {
+const y = r * R110_ROW + 8, k = r110Kind(i, r, s);
+list.push({ y: y + 2.6, draw: () => r110Machine(c, q, k, s * x, y, i * 50 + r * 7 + (s > 0 ? 1 : 2)) });
+const j = r33Hash(r * 17 + i * 5 + s);
+list.push({ y: y + 7, draw: () => {
+q.shade(s * x - 2.2, s * x + 1.6, y + 5.2, y + 6.6);
+q.box(s * x - 2.2, s * x - .6, y + 5.2, y + 6.6, 0, 1 + j * .6, "#4c78b8");
+q.box(s * x - .2, s * x + 1.4, y + 5.4, y + 6.6, 0, .8 + j, "#b98249");
+} });
 }
 });
-c.lineWidth = 2.4 + i * 1.5;
-c.strokeStyle = mix([150, 166, 240], [34, 40, 92], f);
-c.beginPath();
-[[-HWx, D], [-HWx, U * .86], [-HWx * .88, U], [HWx * .88, U], [HWx, U * .86], [HWx, D]].forEach((e, j) => {
-const z = A(e[0], e[1], p);
-j ? c.lineTo(z[0], z[1]) : c.moveTo(z[0], z[1]);
+for (let y = 6; y < deep; y += 9.5)
+list.push({ y: y + 1, draw: () => {
+q.box(s * 7.6 - .2, s * 7.6 + .2, y, y + .4, 0, 2.3, "#8fa0f0");
+q.glow(s * 7.6 - .4, s * 7.6 + .4, y + .42, 2.3, 2.8, "#eafcff");
+} });
 });
-c.stroke();
-[-.62, .62].forEach(x => r109Quad(c, [A(x - .05, U, p), A(x + .05, U, p), A(x + .05, U, q), A(x - .05, U, q)], mix([128, 142, 220], [30, 36, 84], f)));
-const pa = p + (q - p) * .22, qa = p + (q - p) * .78;
-c.shadowColor = "#bfe6ff";
-c.shadowBlur = 10;
-r109Quad(c, [A(-.34, U, pa), A(.34, U, pa), A(.34, U, qa), A(-.34, U, qa)], mix([226, 244, 255], [70, 90, 170], f * .9));
-c.shadowBlur = 0;
-[-.5, .5].forEach(x => r109Quad(c, [A(x - .03, D, p), A(x + .03, D, p), A(x + .03, D, q), A(x - .03, D, q)], mix([95, 243, 255], [24, 60, 110], f)));
-c.lineWidth = 1.2;
-c.strokeStyle = "rgba(170,188,255," + (.28 - .2 * f) + ")";
-c.beginPath();
-c.moveTo(...A(-HWx, D, p));
-c.lineTo(...A(HWx, D, p));
-c.stroke();
-}
-const lg = c.createRadialGradient(0, 0, rx * .8, 0, 0, rx * 3.2);
-lg.addColorStop(0, "rgba(120,200,255,.34)");
-lg.addColorStop(1, "rgba(120,200,255,0)");
-c.fillStyle = lg;
+list.sort((a, b) => a.y - b.y).forEach(e => e.draw());
+g = c.createRadialGradient(0, L.rx * .5, L.rx * .8, 0, L.rx * .5, L.rx * 3.6);
+g.addColorStop(0, "rgba(130,205,255,.34)");
+g.addColorStop(1, "rgba(130,205,255,0)");
+c.fillStyle = g;
 c.fillRect(-wide, -up, wide * 2, up + dn);
-Object.assign(r109H, { cv, key, rx, wide, up, dn });
+c.fillStyle = "rgba(14,20,66,.2)";
+c.fillRect(-wide, -up, wide * 2, up + dn);
+Object.assign(r109H, { cv, key, K, wide, up, dn, u, foot, xm, deep, rx: L.rx });
 return r109H;
 }
-function r109Bot(kind) {
-const key = "b" + kind;
+function r109Bot(kind, half) {
+const key = "b" + kind + (half ? "h" : "");
 if (r109H[key])
 return r109H[key];
-const cv = document.createElement("canvas");
-cv.width = cv.height = 150;
-const q = cv.getContext("2d");
-q.translate(75, 80);
+const big = document.createElement("canvas"), cv = document.createElement("canvas"), S = 56;
+big.width = big.height = S * 4;
+const q = big.getContext("2d");
+q.translate(S * 2, S * 2.1);
 try {
-drawSpacePet(q, R38_NEXUS, 0, 0, 96, 100, 1, kind, false, null, 1);
+drawSpacePet(q, R38_NEXUS, 0, 0, S * 2.9, 100, 1, kind, false, null, 1);
 }
 catch (error) { }
+cv.width = cv.height = S;
+const c = cv.getContext("2d");
+c.imageSmoothingQuality = "high";
+if (half)
+c.drawImage(big, 0, S * 2.25, S * 4, S * 1.75, 0, S * .5625, S, S * .4375);
+else
+c.drawImage(big, 0, 0, S, S);
 return (r109H[key] = cv);
 }
 function r109Limb(c, x0, y0, x1, y1, w, col) {
 c.lineCap = "round";
 c.strokeStyle = "#12183c";
-c.lineWidth = w + Math.max(1.5, w * .3);
+c.lineWidth = w * 1.5;
 c.beginPath();
 c.moveTo(x0, y0);
 c.lineTo(x1, y1);
@@ -83437,108 +83630,141 @@ c.stroke();
 c.strokeStyle = col;
 c.lineWidth = w;
 c.stroke();
-c.strokeStyle = "rgba(255,255,255,.35)";
-c.lineWidth = w * .22;
-c.beginPath();
-c.moveTo(x0 - w * .18, y0);
-c.lineTo(x1 - w * .18, y1);
-c.stroke();
 }
-function r109Hall(c, W, H, g, t, dpr) {
-const base = r109Lay(W, H).rx, h = r109HallBack(base, dpr, W), k = g.rx / h.rx;
-c.fillStyle = "#070a1f";
+function r109Hall(c, W, H, g, t, dpr, cover) {
+const L = r109Lay(W, H), h = r109HallBack(L, dpr), k = g.rx / h.rx, u = h.u * k, q = r110Pen(c, g.gx, g.gy, u, h.foot * k);
+c.fillStyle = "#161d4c";
 c.fillRect(0, 0, W, H);
 c.drawImage(h.cv, g.gx - h.wide * k, g.gy - h.up * k, h.wide * 2 * k, (h.up + h.dn) * k);
-const on = p => p[0] > -60 && p[0] < W + 60 && p[1] > -60 && p[1] < H + 60;
-for (let i = 0; i < 5; i++) {
-const f = 1 - ((t * .22 + i / 5) % 1), p = 1 + Math.pow(f, 2) * 2.4;
-[-.5, .5].forEach(x => {
-const q = r109At(g, x, R109_DN, p);
-c.fillStyle = "#eaffff";
-c.globalAlpha = .9;
+const see = (x, y, m) => x > -m && x < W + m && y > -m && y < H + m && !(cover && x > cover[0] + m && x < cover[2] - m && y > cover[1] + m && y < cover[3] - m);
+for (let i = 0; i < 22; i++) {
+const y = ((22 - i) * 6 - (t * 9) % 6), X = q.X(0), Y = q.Y(y, 0);
+if (y < h.deep && see(X, Y, u * 4)) {
+c.strokeStyle = "rgba(190,250,255," + (.35 + .5 * Math.max(0, Math.sin(t * 3 + i * .7))) + ")";
+c.lineWidth = u * .28;
 c.beginPath();
-c.ellipse(q[0], q[1], 2.6 * p, 1 * p, 0, 0, Math.PI * 2);
-c.fill();
-});
-}
-c.globalAlpha = 1;
-const list = [];
-[-1, 1].forEach(s => {
-for (let i = 0; i < 7; i++) {
-const f = ((i + t * .05 * (s > 0 ? 1 : 1)) % 7) / 7, p = 1.04 + Math.pow(f, 1.7) * 3.2;
-list.push({ p, s, i, kind: (i + (s > 0 ? 1 : 0)) % 2, done: f > .42, bot: true });
-}
-[1.1, 1.52, 2.2, 3.4].forEach((p, i) => list.push({ p, s, i, arm: true }));
-});
-list.sort((a, b) => a.p - b.p).forEach(e => {
-const u = g.rx * e.p;
-if (e.bot) {
-const q = r109At(g, e.s * 1.12, .78, e.p);
-if (!on(q))
-return;
-const z = u * .42;
-c.fillStyle = "#141a44";
-c.beginPath();
-c.ellipse(q[0], q[1] + z * .36, z * .46, z * .13, 0, 0, Math.PI * 2);
-c.fill();
-c.strokeStyle = e.done ? "#7dffb0" : "#ffd76b";
-c.lineWidth = Math.max(1, u * .018);
+c.moveTo(X - u * 1.5, Y + u * .8);
+c.lineTo(X, Y);
+c.lineTo(X + u * 1.5, Y + u * .8);
 c.stroke();
-const im = r109Bot(e.kind ? "nexus-pilot" : "nexus-builder");
-if (e.done)
-c.drawImage(im, q[0] - z * .78, q[1] - z * .72, z * 1.56, z * 1.56);
-else {
-c.drawImage(im, 0, 84, 150, 66, q[0] - z * .78, q[1] - z * .72 + z * 1.56 * .56, z * 1.56, z * 1.56 * .44);
 }
-return;
 }
-const a = r109At(g, e.s * .98, -1.2, e.p);
-if (!on([a[0], a[1] + u * .8]))
+const S = u * 2.05, bot = (im, x, y, z, flip) => {
+const X = q.X(x), Y = q.Y(y, z);
+if (!see(X, Y - S * .4, S))
 return;
-const m = t * 1.4 + e.i * 1.7 + e.s, j = [a[0] + e.s * u * (.1 + .05 * Math.sin(m)), a[1] + u * .72], z = [a[0] - e.s * u * (.02 + .14 * Math.sin(m * .7)), a[1] + u * (1.28 + .1 * Math.sin(m * 1.3))];
-c.fillStyle = "#6a7ad0";
-c.strokeStyle = "#12183c";
-c.lineWidth = Math.max(1, u * .02);
-c.beginPath();
-c.roundRect(a[0] - u * .11, a[1] - u * .1, u * .22, u * .16, u * .03);
-c.fill();
-c.stroke();
-r109Limb(c, a[0], a[1], j[0], j[1], u * .085, "#ffb03a");
-r109Limb(c, j[0], j[1], z[0], z[1], u * .062, "#ffd07a");
-[[a[0], a[1] + u * .05, .06], [j[0], j[1], .065], [z[0], z[1], .045]].forEach(r => {
-c.fillStyle = "#dfe6ff";
-c.strokeStyle = "#12183c";
-c.lineWidth = Math.max(1, u * .022);
-c.beginPath();
-c.arc(r[0], r[1], u * r[2], 0, Math.PI * 2);
-c.fill();
-c.stroke();
-});
-[-1, 1].forEach(w => r109Limb(c, z[0], z[1], z[0] + w * u * .05, z[1] + u * .1, u * .022, "#dfe6ff"));
-if (Math.sin(m * 1.3) > .5) {
+if (flip) {
 c.save();
-c.strokeStyle = "#fff3b0";
-c.shadowColor = "#ffd76b";
-c.shadowBlur = 10;
-c.lineWidth = Math.max(1, u * .014);
-for (let i = 0; i < 5; i++) {
-const r = Math.random() * 6.28, l = u * (.05 + Math.random() * .1);
-c.beginPath();
-c.moveTo(z[0], z[1] + u * .12);
-c.lineTo(z[0] + Math.cos(r) * l, z[1] + u * .12 + Math.sin(r) * l);
-c.stroke();
-}
+c.translate(X, 0);
+c.scale(-1, 1);
+c.drawImage(im, -S / 2, Y - S * .86, S, S);
 c.restore();
 }
+else
+c.drawImage(im, X - S / 2, Y - S * .86, S, S);
+};
+const kind = n => n % 2 ? "nexus-pilot" : "nexus-builder";
+[-1, 1].forEach(s => {
+R110_BELTS.forEach((x, i) => {
+if (q.X(s * x) < -u * 3 || q.X(s * x) > W + u * 3)
+return;
+const hoods = r110Hoods(i, s, h.deep), items = hoods.map(y => ({ y: y + 3, hood: y })), gap = 3.4, off = (t * 1.1) % (gap * 2);
+for (let n = 0; n * gap < h.deep + gap * 2; n++) {
+const y = n * gap + off - gap * 2;
+if (y > 3)
+items.push({ y, n });
+}
+items.sort((a, b) => a.y - b.y).forEach(e => {
+if (e.hood == null) {
+const past = hoods.filter(y => y + 1.5 < e.y).length;
+bot(r109Bot(kind(e.n + i), past % 2 === (hoods.length % 2) ? true : false), s * x, e.y, .8);
+return;
+}
+const X0 = s * x - 2.1, x0 = q.X(X0), y0 = q.Y(e.hood, 3.95), w = 4.2 * u, hh = q.Y(e.hood + 3, 0) - y0, m = h.K;
+if (see(x0 + w / 2, y0 + hh / 2, u * 3))
+c.drawImage(h.cv, (X0 * h.u + h.wide) * m, (h.foot + e.hood * h.u * R110_SA - 3.95 * h.u * R110_CA + h.up) * m, 4.2 * h.u * m, (3 * h.u * R110_SA + 3.95 * h.u * R110_CA) * m, x0, y0, w, hh);
+});
+});
+R110_WALKS.forEach((x, i) => {
+if (q.X(s * x) < -u * 3 || q.X(s * x) > W + u * 3)
+return;
+for (let n = 0; n < 13; n++) {
+const way = n % 2 ? 1 : -1, v = .9 + r33Hash(n * 7 + i) * .9, D = h.deep - 6, y = 3 + (((n * D / 13 + way * t * v) % D) + D) % D;
+bot(r109Bot(kind(n + i)), s * x + way * .8, y, Math.abs(Math.sin(t * 5 + n)) * .12, n % 3 === 0);
+}
+});
+R110_CELLS.forEach((x, i) => {
+for (let r = 0; r * R110_ROW + 7 < h.deep; r++) {
+const y = r * R110_ROW + 8, m = t * 1.2 + r * 2.1 + i, X = q.X(s * x);
+if (!see(X, q.Y(y, 2), u * 5))
+continue;
+if (r110Kind(i, r, s) === 6)
+[-1, 1].forEach(e => r110Arm(c, q, s * x + e * 2.9, y - .3, .9, -e, m + e, 3.4, t));
+r110Arm(c, q, s * (x - 3.4), y + 6, 0, -s, m * .8, 2.8, t);
+}
+});
+});
+[[24, 52, .11, 0], [66, 96, .08, 2]].forEach(e => {
+const y = e[0] + (e[1] - e[0]) * (.5 + .5 * Math.sin(t * e[2] + e[3])), x = 17 * Math.sin(t * e[2] * 1.7 + e[3] * 2), z = 12;
+if (q.Y(y, z) > H + u * 4 || q.Y(y, 0) < 0)
+return;
+[-1, 1].forEach(s => q.box(s * 23.6 - .45, s * 23.6 + .45, y - .5, y + .5, 0, z, "#6473c2"));
+q.box(-24, 24, y - .6, y + .6, z, z + 1, "#e09a35");
+for (let i = -23; i < 24; i += 2.4)
+q.front(i, i + 1.1, y + .62, z + .15, z + .85, "#2a2f5c");
+q.box(x - 1.5, x + 1.5, y - .8, y + .9, z - .7, z + 1.3, "#aab6ec");
+c.strokeStyle = "#c4d0ff";
+c.lineWidth = Math.max(.7, u * .1);
+c.beginPath();
+c.moveTo(q.X(x - .9), q.Y(y, z - .7));
+c.lineTo(q.X(x), q.Y(y, 7.4));
+c.lineTo(q.X(x + .9), q.Y(y, z - .7));
+c.stroke();
+c.fillStyle = "#efe6ff";
+c.strokeStyle = "#8f6cff";
+c.lineWidth = u * .2;
+c.beginPath();
+c.moveTo(q.X(x), q.Y(y, 7.6));
+c.lineTo(q.X(x + 2.1), q.Y(y, 3.4));
+c.lineTo(q.X(x - 2.1), q.Y(y, 3.4));
+c.closePath();
+c.fill();
+c.stroke();
+c.fillStyle = "#38e0f5";
+c.beginPath();
+c.arc(q.X(x), q.Y(y, 4.9), u * .5, 0, Math.PI * 2);
+c.fill();
 });
 r108DrawGate(c, { gx: g.gx, gy: g.gy, rx: g.rx * .9, ry: g.rx * .9 }, t);
+}
+function r110Arm(c, q, x, y, z, way, m, reach, t) {
+const u = q.u, a = [q.X(x), q.Y(y, z + .4)], j = [q.X(x - way * (.2 + .35 * Math.sin(m))), q.Y(y, z + reach + .3 * Math.cos(m))];
+const e = [q.X(x + way * (1.5 + .6 * Math.sin(m * .7))), q.Y(y + .4, z + reach * .62 + .6 * Math.sin(m * 1.3))];
+r109Limb(c, a[0], a[1], j[0], j[1], u * .5, "#ffb03a");
+r109Limb(c, j[0], j[1], e[0], e[1], u * .36, "#ffd07a");
+c.fillStyle = "#eef2ff";
+c.beginPath();
+c.arc(j[0], j[1], u * .32, 0, Math.PI * 2);
+c.arc(e[0], e[1], u * .24, 0, Math.PI * 2);
+c.fill();
+if (Math.sin(m * 2.3) > .55 && Math.sin(t * 31 + m) > -.2) {
+c.fillStyle = "#fff3b0";
+c.beginPath();
+c.arc(e[0], e[1] + u * .3, u * (.3 + .35 * Math.random()), 0, Math.PI * 2);
+c.fill();
+c.fillStyle = "rgba(255,205,90,.25)";
+c.beginPath();
+c.arc(e[0], e[1] + u * .3, u * 1.5, 0, Math.PI * 2);
+c.fill();
+}
 }
 function r74Shell(c, W, H, st, time, Mwall, Mfloor) {
 if (!r109Bay())
 return r74Shell__r109.apply(this, arguments);
 r74.fade = 1;
-r109Hall(c, W, H, r109.gate, time, Math.min(2, r73.cam.B[0]));
 const F = roomGeo.F, b = r73.cam.body, ff = b.foot, zt = b.zf;
+const e0 = r74Real(r73.cam, [ff.x0, ff.y0, zt]), e1 = r74Real(r73.cam, [ff.x1, ff.y1, zt]);
+r109Hall(c, W, H, r109.gate, time, Math.min(2, r73.cam.B[0]), [e0[0], e0[1], e1[0], e1[1]]);
 const mid = r74Real(r73.cam, [0, ff.y1, 0]), U = r73.cam.U;
 c.save();
 const sg = c.createRadialGradient(mid[0], mid[1] + U * .05, U * .1, mid[0], mid[1] + U * .05, U * .7);
@@ -84188,8 +84414,8 @@ if (currentPlanetId !== R38_NEXUS)
 return drawPlanetBackground__r108.apply(this, arguments);
 updatePlanetApproach();
 const a = easeZoom(planetApproachProgress), d = planetDepartProgress, t = performance.now() / 1000, L = r109Lay(W, H), F = r109Air(L, W, H);
-const go = d * d * (3 - 2 * d), rush = d * d, g0 = { gx: W / 2, gy: H * .2, rx: L.rx * (1 + (F.z - 1) * .8) }, far = Math.hypot(W, H) / 2 / (g0.rx * .9);
-const gate = { gx: W / 2, gy: g0.gy + (H / 2 - g0.gy) * go - (1 - a) * H * .06, rx: g0.rx * (.55 + .45 * a) * (1 + (far * 1.5 - 1) * rush * rush) };
+const go = d * d * (3 - 2 * d), rush = d * d, g0 = { gx: W / 2, gy: H * .2, rx: L.rx * (1 + (F.z - 1) * .6) }, far = Math.hypot(W, H) / 2 / (g0.rx * .9);
+const gate = { gx: W / 2, gy: g0.gy + (H / 2 - g0.gy) * go - (1 - a) * H * .06, rx: g0.rx * (.8 + .2 * a) * (1 + (far * 1.5 - 1) * rush * rush) };
 const M = ctx.getTransform(), keep = { r: roomState, p: selectedStartPlanet, o: activePlanetOwnerId, h: world.hits.length, d: (world.drops || []).length, s: world.scene };
 ctx.save();
 ctx.setTransform(M.a, 0, 0, M.a, 0, 0);
@@ -84506,6 +84732,33 @@ return r;
 const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(r);
 return m ? "#" + [1, 2, 3].map(i => (+m[i]).toString(16).padStart(2, "0")).join("") : r;
 }
+var r110Down = null;
+const R110_BTN = "button,a,input,select,textarea,label,[data-action],[data-wb],[role=button]";
+function r110Sig(el) {
+const b = el && el.closest && el.closest(R110_BTN);
+return b ? b.tagName + "|" + [...b.attributes].filter(a => /^(data-(action|wb|pet|item|id|role|ship|struct|structure|food|tab|planet|i|k|n)|id)$/.test(a.name)).map(a => a.name + "=" + a.value).join(",") + "|" + (b.textContent || "").trim().slice(0, 40) : "";
+}
+function r110Stray(d, el) {
+if (!d || !el || el === d.el || !el.closest)
+return false;
+if (/^(INPUT|SELECT|TEXTAREA|OPTION)$/.test(el.tagName) || (d.el.closest && d.el.closest("label")))
+return false;
+const page = n => n === document.body || n === document.documentElement || n === document;
+if (d.el.isConnected && (el.contains(d.el) || (d.el.contains(el) && !page(d.el) && d.el.id !== "planetFocus")))
+return false;
+return !(d.sig && d.sig === r110Sig(el));
+}
+(function () {
+const st = document.createElement("style");
+const room = "calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 508px)";
+st.textContent = "#r97Pet .r97-stage{overflow-y:auto;overflow-x:hidden;scrollbar-width:none;}#r97Pet .r97-stage::-webkit-scrollbar{display:none;}" +
+"#r97Pet .r97-stage>*{flex-shrink:0;}" +
+"#r97Pet .r97-role{flex:none;width:236px;height:58px;touch-action:manipulation;}" +
+"#r97Pet .r97-ring{width:min(290px,74vw,max(150px," + room + "));height:min(290px,74vw,max(150px," + room + "));}" +
+"#r97Pet .r97-tray{margin-top:auto;}#r97Pet .r100-st{margin-bottom:8px;}" +
+"@media (max-width:480px){#r97Pet .r97-foods{gap:5px;}#r97Pet .r97-food{width:calc((100% - 30px)/7);height:auto;aspect-ratio:1;box-sizing:border-box;}}";
+document.head.appendChild(st);
+})();
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
