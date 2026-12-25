@@ -9078,14 +9078,14 @@ if (!hasStructure(planetId, "powerup-forge"))
 return "needs a Powerup Forge on this planet";
 if (pet.energy <= 0)
 return "is too hungry to work the forge";
-const missing = recipe.filter(id => id !== "emp" && getItemStock(planetId, id) < 1);
+const missing = recipe.filter(id => id !== "emp" && r114Lack(planetId, id));
 if (missing.length)
 return "needs " + missing.map(id => getItemInfo(id).name).join(" and ") + " in the vault";
 if (getTotalAvailableCoins(planetId) < forgeCost(planetId, recipe))
 return "needs " + forgeCost(planetId, recipe) + " coins";
 return null;
 }
-function forgeCost(planetId, recipe) {
+function forgeCost__r114(planetId, recipe) {
 return FORGE_COST + (recipe.includes("emp") && getItemStock(planetId, "emp") < 1 ? 2 : 0);
 }
 function forgePowerup(planetId, petId) {
@@ -31053,19 +31053,9 @@ w.lastSpawnAt = now;
 r38Broadcast(n > 1 ? n + " fresh modules launched from the cannon" : "A fresh module launched from the cannon", "#ffe9a8");
 }
 }
-let slots;
-if (rank === 0) {
-const claimants = new Set(sets.filter(s => s.claim).map(s => s.claim.pid));
-const without = players.filter(id => !claimants.has(id)).length;
-slots = Math.max(0, unclaimed.length - without);
-}
-else {
-slots = total < r38Target(rank) ? Math.max(0, 12 - players.length) : 0;
-}
-if (r38.net && r38.net.online && !r38.net.solo && slots !== w.slots) {
-w.slots = slots;
-r38NetRaw(r38.net, { type: "nxMeta", slots });
-}
+const r114Seats = r114Room(sets, unclaimed, total, rank);
+w.slots = Math.max(0, r114Seats - players.length);
+r114Meta(w.slots, r114Seats);
 sets.forEach(s => {
 if (!s.claim)
 return;
@@ -36487,7 +36477,7 @@ savePlanetProgress();
 showShipToast(info.icon + " " + info.name + " bought — it's on the shelf");
 return true;
 }
-function worldMove(from, to, d) {
+function worldMove__r114(from, to, d) {
 if (from && from.t === "r39shop") {
 const m = r39Mod(selectedStartPlanet);
 const tok = r39MatTok(d.r);
@@ -37449,7 +37439,7 @@ c.arc(a.X + dx * k, a.Y + dy * k, 2.6 * s, 0, Math.PI * 2);
 c.fill();
 c.restore();
 }
-function r41DrawSet(c, set, view, t, opts) {
+function r41DrawSet__r114(c, set, view, t, opts) {
 const w = r38.world;
 opts = opts || {};
 const P = r41Proj(view.cx, view.cy, view.s, view.tilt, view.yaw);
@@ -38165,7 +38155,7 @@ r41Board();
 }
 }
 }
-function r41DrawWalker(c, x, y, s) {
+function r41DrawWalker__r114(c, x, y, s) {
 const wk = r41.walk;
 if (!wk)
 return;
@@ -41178,7 +41168,7 @@ r44TowerSatTick();
 catch (error) { }
 return updateOrbital__r44(dt);
 }
-function r44HullDrops(set, view, inside) {
+function r44HullDrops__r114(set, view, inside) {
 if (inside || !r41.walk || r41.walk.mode !== "out")
 return;
 const P = r41Proj(view.cx, view.cy, view.s, view.tilt, view.yaw);
@@ -43655,7 +43645,7 @@ showShipToast(satTypeName(s.type) + " satellite loaded onto the tower");
 function r54FirstEmpty(m) {
 return (m.towers || []).findIndex(tw => tw && !tw.sat);
 }
-function r41Take(src, d) {
+function r41Take__r114(src, d) {
 if (src && src.t === "r54tower") {
 const at = r54Tower(src);
 if (!at || !at.tw.sat || r44SatKey(at.tw.sat) !== d.r)
@@ -46727,7 +46717,7 @@ return 1;
 const m = /^customShip_(\d+)$/.exec(styleKey || "");
 return m ? +m[1] : 0;
 }
-function getShipStyleShapes(styleId, ownerId, rawOverride) {
+function getShipStyleShapes__r114(styleId, ownerId, rawOverride) {
 const key = getShipStyleKey(styleId);
 if (key && !rawOverride && typeof ShapeObject !== "undefined") {
 let saved = null;
@@ -52918,7 +52908,7 @@ renderPlanetFocus();
 }
 catch (error) { }
 }
-function r64Win(G) {
+function r64Win__r114(G) {
 if (G.state !== "play")
 return;
 G.state = "win";
@@ -71909,7 +71899,7 @@ return n;
 function r95MaxWheels(pid) {
 return Math.min(2 + r95ForgeLevel(pid), r92BasePowerups().length, 7);
 }
-function r95ForgeCost(pid, parts) {
+function r95ForgeCost__r114(pid, parts) {
 const base = FORGE_COST * Math.pow(3, parts.length - 2);
 return base + (parts.includes("emp") && getItemStock(pid, "emp") < 1 ? 2 : 0);
 }
@@ -71956,7 +71946,7 @@ return "Each couplet needs its own pet — not enough pets here";
 const tired = smiths.find(p => (p.energy || 0) <= 0);
 if (tired)
 return petShortName(pid, tired) + " is too hungry to work the forge";
-const missing = parts.filter(id => id !== "emp" && getItemStock(pid, id) < 1);
+const missing = parts.filter(id => id !== "emp" && r114Lack(pid, id));
 if (missing.length)
 return "Needs " + missing.map(id => getItemInfo(id).name).join(", ") + " in the vault";
 if (getTotalAvailableCoins(pid) < r95ForgeCost(pid, parts))
@@ -72035,8 +72025,8 @@ ov.id = "r92Forge";
 ov.className = "r92-ov r95-n" + sel.length;
 const cell = id => {
 const n = getItemStock(planetId, id);
-const inStock = n > 0 || id === "emp";
-return '<div class="r92-cell' + (inStock ? " in" : "") + '" data-id="' + id + '"><div class="r92-ic">' + getItemIconHtml(id) + '</div><div class="r92-nm">' + getItemInfo(id).name + '</div><div class="r92-st">' + (id === "emp" && n < 1 ? "always" : n + " in vault") + '</div></div>';
+const buy = r114Price(planetId, id), inStock = n > 0 || id === "emp" || buy != null;
+return '<div class="r92-cell' + (inStock ? " in" : "") + '" data-id="' + id + '"><div class="r92-ic">' + getItemIconHtml(id) + '</div><div class="r92-nm">' + getItemInfo(id).name + '</div><div class="r92-st">' + (id === "emp" && n < 1 ? "always" : buy != null ? "buy " + buy + " " + COIN_ICON_HTML : n + " in vault") + '</div></div>';
 };
 const reel = k => '<div class="r95-wheel">' + (k >= 2 ? '<button class="r95-wbtn" data-del="' + k + '" aria-label="Remove this wheel">−</button>' : '<div class="r95-wspace"></div>') +
 '<div class="r92-reelwrap"><div class="r92-reel" data-reel="' + k + '"><div class="r92-pad"></div>' + list.map(cell).join("") + '<div class="r92-pad"></div></div><div class="r92-line"></div></div></div>';
@@ -72133,7 +72123,8 @@ const smith = here.find(p => !forgeBlocker(planetId, p)) || here[0];
 const block = smith ? forgeBlocker(planetId, smith) : (keys.length ? "none of the pets who know it live here" : "no pet knows this recipe");
 go.innerHTML = "Forge · " + forgeCost(planetId, [a, b]) + " " + COIN_ICON_HTML;
 go.disabled = !!block;
-why.textContent = block ? (smith ? petShortName(planetId, smith) + " " + block : block.charAt(0).toUpperCase() + block.slice(1)) : "";
+why.textContent = block ? (smith ? petShortName(planetId, smith) + " " + block : block.charAt(0).toUpperCase() + block.slice(1)) : r114Why(planetId, [a, b]);
+why.style.color = block ? "" : "#ffcf8a";
 go.onclick = () => {
 if (!smith || block)
 return;
@@ -72164,7 +72155,8 @@ outEl.innerHTML = forgedIconHtml(out) + '<div><div class="r92-oname">' + info.na
 const block = r95ForgeBlock(planetId, parts);
 go.innerHTML = "Forge · " + r95ForgeCost(planetId, parts) + " " + COIN_ICON_HTML;
 go.disabled = !!block;
-why.textContent = block || "";
+why.textContent = block || r114Why(planetId, parts);
+why.style.color = block ? "" : "#ffcf8a";
 go.onclick = () => {
 if (r95ForgeMany(planetId, parts))
 setTimeout(() => {
@@ -73322,6 +73314,8 @@ try {
 withPetBack(back, () => (r102Mv("c" + cp.id, moving), drawSpacePet)(c, cp.homePlanetId || planetId, p.x, p.y - size * .5, size, cp.energy, moving ? now / 1000 * ROAM_WALK_ANIM_BOOST * .6 + seed : seed, cp.species, false, cp.hat || "builder", facing));
 }
 catch (error) { }
+if (cp.carry)
+drawWorldItem(c, cp.carry, p.x, p.y - size * 1.28 + Math.sin(now / 260 + seed) * size * .03, Math.max(18, size * .62), {});
 if (!pause)
 world.hits.push({ x: p.x, y: p.y - size * .5, r: size * .55, z: 9, onTap: () => r96CargoPetBubble(planetId, ship, cp, p.x, p.y - size * 1.05, u, v) });
 } });
@@ -79187,7 +79181,7 @@ const o = C.base.slice();
 o[C.ax] += w * R.span[C.ax] * 1.15;
 return o;
 }
-function r104Tap(G) {
+function r104Tap__r114(G) {
 const R = G.r104, C = R.cur;
 if (!C || R.drop > .02)
 return;
@@ -81489,6 +81483,9 @@ return (world.structureLatLon || {})[st.id] || null;
 if (st.kind === "ruin")
 return exploreLayout(pid).ruins.find(r => r.id === st.id) || null;
 if (st.kind === "ship") {
+const s0 = worldShip(pid, st.id);
+if (s0 && s0.at)
+return { lat: s0.at.lat, lon: s0.at.lon };
 if ((world.shownShipId || world.padPrevId) === st.id)
 return { lat: SHIP_LAT, lon: 0 };
 const ships = getShips(pid) || [], i = ships.findIndex(s => s.id === st.id);
@@ -85540,6 +85537,1764 @@ st.textContent = ".r113{margin-top:8px;padding-top:8px;border-top:1px solid rgba
 ".r113-wait{display:flex;gap:9px;align-items:center;font-size:11px;line-height:1.35;color:#bcd2ee;}.r113-wait i{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid rgba(95,243,255,.25);border-top-color:#5ff3ff;animation:r113Spin .9s linear infinite;}.r113-wait.bad i{animation:none;border-color:#ff9d9d;}@keyframes r113Spin{to{transform:rotate(360deg)}}";
 document.head.appendChild(st);
 })();
+function r114Room(sets, unclaimed, total, rank) {
+const size = rank >= 3 ? Math.pow(3, rank - 2) : 1;
+return unclaimed.length + Math.max(0, Math.ceil((r38Target(rank) - total) / size));
+}
+var r114Sent = {};
+function r114Meta(slots, room) {
+const net = r38.net;
+if (!net || !net.online || net.solo)
+return;
+const key = net.shard + "|" + slots + "|" + room, now = Date.now();
+if (r114Sent.key === key && r114Sent.net === net && now - r114Sent.at < 6000)
+return;
+r114Sent = { key, net, at: now };
+r38NetRaw(net, { type: "nxMeta", slots, room });
+}
+function shiftOrbitalWorldObjects(dx, dy) {
+const r = shiftOrbitalWorldObjects__r114.apply(this, arguments);
+try {
+const mv = o => {
+if (o) {
+o.x += dx;
+o.y += dy;
+}
+};
+r22Fields.forEach(mv);
+shockwaves.forEach(mv);
+explosions.forEach(mv);
+particles.forEach(mv);
+beamEffects.forEach(b => {
+b.x1 += dx;
+b.x2 += dx;
+b.y1 += dy;
+b.y2 += dy;
+});
+}
+catch (error) { }
+return r;
+}
+function r114Walker(from) {
+const pet = typeof r41 !== "undefined" && r41.walk && r41On() ? r41Pet() : null;
+return pet && from && from.t === "pet" && from.p === pet.id ? pet : null;
+}
+function r114HullAt(ptr) {
+const v = r41.view, set = r41Set();
+if (!v || !ptr || !set)
+return null;
+let best = null;
+set.mods.forEach(mid => {
+const m = r38.world.mods[mid], p = set.pos[mid], R = r38ModR(m) * .93, st = Math.sin(v.tilt), ct = Math.cos(v.tilt);
+const P = r41Proj(v.cx, v.cy, v.s, v.tilt, v.yaw), q = P(p.x - v.ox, p.y - v.oy, 0);
+let a = (ptr.x - q.X) / v.s, b = (ptr.y - q.Y) / v.s, d = Math.hypot(a, b);
+if (d > R * 1.12)
+return;
+if (d > R * .9) {
+a *= R * .9 / d;
+b *= R * .9 / d;
+}
+const n = Math.sqrt(Math.max(0, R * R - a * a - b * b)), ry = b * ct + n * st, z = -b * st + n * ct, cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
+if (!best || q.D > best.D)
+best = { mid, D: q.D, x: a * cy - ry * sy, y: a * sy + ry * cy, z };
+});
+return best;
+}
+function r114HullList(m) {
+const rec = r39Rec(m);
+return rec.hull || (rec.hull = []);
+}
+function r114PutDown(src, d) {
+const wk = r41.walk, set = r41Set();
+if (!wk || !set)
+return;
+if (wk.mode === "in") {
+const mid = wk.mid, m = r38.world.mods[mid], p = set.pos[mid];
+let f = null;
+try {
+f = r41ScreenToDeck(r41.lastPtr, m, mid);
+}
+catch (error) { }
+r41Move(src, { t: "r41floor", mid, x: f ? f.x : wk.x - p.x, y: f ? f.y : wk.y - p.y }, d);
+return;
+}
+const h = r114HullAt(r41.lastPtr);
+if (!h) {
+showShipToast("Drop it on the station");
+return;
+}
+if (!r41Take(src, { k: d.k, r: d.r, n: 1 }))
+return;
+const m = r38.world.mods[h.mid];
+r114HullList(m).push({ x: +h.x.toFixed(1), y: +h.y.toFixed(1), z: +h.z.toFixed(1), d: { k: d.k, r: d.r, n: 1 } });
+r38ModChanged(m);
+sound("click");
+savePlanetProgress();
+}
+function r41Take(src, d) {
+if (src && src.t === "pet") {
+const pet = r114Walker(src);
+if (pet)
+src = { t: "r41pet" };
+}
+if (src && src.t === "r114hull") {
+const m = r38.world.mods[src.mid], L = m && r114HullList(m);
+if (!L || !L[src.i])
+return false;
+L.splice(src.i, 1);
+r38ModChanged(m);
+return true;
+}
+return r41Take__r114(src, d);
+}
+function worldMove(from, to, d) {
+try {
+if (from && to && r41On() && r41.walk) {
+const pet = r41Pet(), mine = !!r114Walker(from);
+if (pet && to.t === "pet" && to.p === pet.id && /^r41|^r54|^r114/.test(from.t))
+return r41Move(from, { t: "r41pet" }, d);
+if (to.t === "ground" && (mine || /^r41|^r114/.test(from.t)))
+return r114PutDown(mine ? { t: "r41pet" } : from, d);
+}
+}
+catch (error) {
+console.error(error);
+}
+return worldMove__r114.apply(this, arguments);
+}
+function r41DrawWalker(c, x, y, s) {
+const n = world.hits.length, r = r41DrawWalker__r114.apply(this, arguments);
+const pet = r41Pet();
+if (pet)
+for (let i = world.hits.length - 1; i >= n; i--) {
+const h = world.hits[i];
+if (h.src && h.src.t === "pet" && h.src.p === pet.id)
+world.hits.splice(i, 1);
+else if (h.src && h.src.t === "r41pet") {
+h.r = Math.max(h.r, 20);
+h.z = 30;
+h.y -= 4;
+}
+}
+return r;
+}
+function r44HullDrops(set, view, inside) {
+if (!inside) {
+const P = r41Proj(view.cx, view.cy, view.s, view.tilt, view.yaw), c = canvasForHull();
+set.mods.forEach(mid => {
+const m = r38.world.mods[mid], p = set.pos[mid], L = (m.rec && m.rec.hull) || [];
+L.forEach((f, i) => {
+const q = P(p.x + f.x - view.ox, p.y + f.y - view.oy, f.z), mid0 = P(p.x - view.ox, p.y - view.oy, 0);
+if (q.D < mid0.D - r38ModR(m) * .25)
+return;
+const size = Math.max(22, 13 * view.s), src = { t: "r114hull", mid, i };
+const g = world.drag, held = g && g.active && g.src && g.src.t === "r114hull" && g.src.mid === mid && g.src.i === i;
+if (c) {
+c.save();
+c.fillStyle = "rgba(0,0,0,.3)";
+c.beginPath();
+c.ellipse(q.X, q.Y + size * .08, size * .42, size * .15, 0, 0, Math.PI * 2);
+c.fill();
+c.restore();
+drawWorldItem(c, f.d, q.X, q.Y - size * .38, size, { dim: held });
+}
+const info = worldItemInfo(f.d) || {};
+world.hits.push({ x: q.X, y: q.Y - size * .38, r: Math.max(18, size * .7), z: 12, draggable: !!r41.walk, src, desc: f.d, onTap: () => worldShowBubble({ x: q.X, y: q.Y - size, iconHtml: info.iconHtml || "", title: info.name || "Left on the hull",
+text: "Left on the hull.", buttons: [{ label: "Pick it up", primary: true, disabled: !r41.walk || !!(r41Pet() && r41Pet().carry), action: () => r41Move(src, { t: "r41pet" }, f.d) },
+{ label: "Send to the vault", action: () => {
+r41Move(src, { t: "r41vault", pid: r39Pid(mid) }, f.d);
+showShipToast("Stored in this module's vault");
+} }] }) });
+});
+});
+if (r41.walk && r41.walk.mode === "out")
+set.mods.forEach(mid => {
+const m = r38.world.mods[mid], p = set.pos[mid], q = P(p.x - view.ox, p.y - view.oy, r38ModR(m) * .3);
+world.drops.push({ x: q.X, y: q.Y, r: r38ModR(m) * .8 * view.s, kind: "hull", accept: (d, src) => src && (src.t === "r41pet" || src.t === "r114hull") && d.k !== "coin" && d.k !== "pet" && !(src.t === "r41pet" && (r44IsTowerTok(d) || d.k === "sat")), drop: (d, src) => r114PutDown(src, d) });
+});
+}
+return r44HullDrops__r114.apply(this, arguments);
+}
+function worldItemName(d) {
+const i = worldItemInfo(d);
+return i && i.name || "Item";
+}
+function canvasForHull() {
+const cv = r114Hull.cv;
+return cv || null;
+}
+var r114Hull = { cv: null };
+function r41DrawSet(c) {
+r114Hull.cv = c;
+return r41DrawSet__r114.apply(this, arguments);
+}
+setInterval(() => {
+try {
+if (!r41On())
+return;
+const set = r41Set();
+let n = 0;
+set.mods.forEach(mid => {
+const m = r38.world.mods[mid], rec = r39Rec(m), live = (planetSave.groundItems || {})[r39Pid(mid)];
+[rec.groundItems, live].forEach(L => {
+if (!Array.isArray(L))
+return;
+for (let i = L.length - 1; i >= 0; i--) {
+const g = L[i];
+if (!g || !g.at || g.at.t !== "planet" || g.k === "pet")
+continue;
+L.splice(i, 1);
+const a = n * 2.4, R = r38ModR(m) * .3;
+for (let k = 0; k < Math.min(12, g.n || 1); k++, n++)
+r41VaultAdd(r39Pid(mid), { k: g.k, r: g.r }, 1);
+}
+});
+if (n)
+r38ModChanged(m);
+});
+if (n) {
+savePlanetProgress();
+showShipToast(n > 1 ? n + " lost items turned up in this station's vault" : "A lost item turned up in this station's vault");
+}
+}
+catch (error) { }
+}, 2500);
+(function () {
+const wake = () => {
+try {
+if (!audioContext)
+audioContext = new (window.AudioContext || window.webkitAudioContext)();
+if (audioContext.state !== "running" && audioContext.state !== "closed")
+audioContext.resume().catch(() => { });
+}
+catch (error) { }
+};
+["touchend", "pointerup", "click", "keydown"].forEach(t => window.addEventListener(t, wake, true));
+})();
+function r114Tone(f, at, d, g, type) {
+const a = audioContext;
+if (!a)
+return;
+const o = a.createOscillator(), v = a.createGain(), t = a.currentTime + at;
+o.type = type || "triangle";
+o.frequency.setValueAtTime(f, t);
+v.gain.setValueAtTime(.0001, t);
+v.gain.exponentialRampToValueAtTime(g, t + .008);
+v.gain.exponentialRampToValueAtTime(.0001, t + d);
+o.connect(v);
+v.connect(a.destination);
+o.start(t);
+o.stop(t + d + .03);
+}
+function r104Tap(G) {
+const n = G.r104.off.length, live = G.lives, combo = G.r104.combo || 0, r = r104Tap__r114.apply(this, arguments);
+try {
+const R = G.r104, sc = [0, 2, 4, 7, 9];
+if (R.off.length > n) {
+const k = R.off.length - 1, f = 262 * Math.pow(2, (sc[k % 5] + 12 * Math.floor(k / 5)) / 12);
+r114Tone(92, 0, .16, .16, "sine");
+r114Tone(f, .01, .42, .1);
+if ((R.combo || 0) > combo) {
+r114Tone(f * 1.5, .07, .4, .075);
+r114Tone(f * 2, .14, .55, .065);
+}
+}
+else if (G.lives < live) {
+r114Tone(196, 0, .22, .1, "sawtooth");
+r114Tone(130, .1, .34, .1, "sawtooth");
+}
+}
+catch (error) { }
+return r;
+}
+function r64Win(G) {
+const was = G.state, r = r64Win__r114.apply(this, arguments);
+try {
+if (was === "play" && G.state === "win")
+[523, 659, 784, 1047].forEach((f, i) => r114Tone(f, .1 + i * .09, .6, .09));
+}
+catch (error) { }
+return r;
+}
+setInterval(() => {
+try {
+if (!running || gameOver || worldState !== "planet" || currentPlanetId !== R38_NEXUS || flyingShipOwnerId)
+return;
+const s = localPlanetSave || planetSave;
+if (!s || (s.visitedPlanets || {})[R38_NEXUS])
+return;
+withMySave(() => {
+if (!planetSave.visitedPlanets)
+planetSave.visitedPlanets = {};
+planetSave.visitedPlanets[R38_NEXUS] = true;
+savePlanetProgress();
+});
+showShipToast("The Nexus is on your star map now");
+sound("arrival");
+}
+catch (error) { }
+}, 400);
+function r114Price(pid, id) {
+if (!id || id === "emp" || getItemStock(pid, id) > 0)
+return null;
+try {
+if (r30Ruined(pid, "shop"))
+return null;
+}
+catch (error) { }
+const local = getShopSaleItemForPlanet(pid);
+if (local && local.id === id)
+return local.cost;
+return isForeignItemUnlockedAt(pid, id) && SHOP_ITEMS[id] ? SHOP_ITEMS[id].cost : null;
+}
+function r114Extra(pid, parts) {
+return parts.reduce((n, id) => n + (r114Price(pid, id) || 0), 0);
+}
+function forgeCost(pid, parts) {
+return forgeCost__r114(pid, parts) + r114Extra(pid, parts);
+}
+function r95ForgeCost(pid, parts) {
+return r95ForgeCost__r114(pid, parts) + r114Extra(pid, parts);
+}
+function r114Lack(pid, id) {
+return getItemStock(pid, id) < 1 && r114Price(pid, id) == null;
+}
+function r114Why(pid, parts) {
+const L = parts.filter(id => r114Price(pid, id) != null);
+return L.length ? "Includes " + L.map(id => getItemInfo(id).name + " from the shop (" + r114Price(pid, id) + ")").join(" and ") : "";
+}
+const R114_CX = 200, R114_CLEAR = "rgba(0,0,0,0)", R114_MAX = 90;
+const R114_PARTS = (function () {
+const M = r58Mir, E = r58Ell;
+const star = (n, a, b) => Array.from({ length: n * 2 }, (_, i) => {
+const t = -Math.PI / 2 + i * Math.PI / n, r = i % 2 ? b : a;
+return [+(Math.cos(t) * r).toFixed(1), +(Math.sin(t) * r).toFixed(1)];
+});
+const rect = (w, h) => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+const cv = (half, n) => M(r114Curve(half, false, n || 5));
+return [
+{ tab: "Hulls", list: [
+{ n: "Rocket", p: cv([[0, -72], [11, -48], [19, -14], [19, 26], [14, 58], [0, 64]]) },
+{ n: "Needle", p: cv([[0, -84], [6, -50], [12, 0], [12, 44], [7, 70], [0, 74]]) },
+{ n: "Capsule", p: cv([[0, -58], [14, -52], [21, -34], [22, 0], [21, 34], [14, 52], [0, 58]]) },
+{ n: "Shuttle", p: M([[0, -66], [8, -58], [14, -34], [16, 10], [25, 44], [25, 56], [0, 62]]) },
+{ n: "Arrow", p: M([[0, -70], [16, -22], [44, 44], [30, 52], [14, 40], [0, 48]]) },
+{ n: "Saucer", p: E(0, 0, 58, 20, 30) },
+{ n: "Drop", p: cv([[0, -66], [9, -34], [24, 8], [24, 34], [12, 54], [0, 58]]) },
+{ n: "Tank", p: M([[0, -46], [18, -46], [26, -36], [26, 36], [18, 46], [0, 46]]) },
+{ n: "Beetle", p: cv([[0, -46], [20, -40], [33, -12], [35, 18], [24, 42], [0, 50]]) },
+{ n: "Claw", p: M([[0, -18], [12, -24], [22, -56], [30, -60], [36, -20], [30, 24], [14, 46], [0, 48]]) }
+] },
+{ tab: "Wings", list: [
+{ n: "Swept", w: 34, p: [[-22, -26], [-4, -14], [32, 22], [34, 34], [2, 22], [-22, 24]] },
+{ n: "Delta", w: 32, p: [[-20, -32], [30, 26], [30, 34], [-20, 28]] },
+{ n: "Forward", w: 32, p: [[-20, -2], [26, -34], [34, -34], [14, 18], [-20, 24]] },
+{ n: "Manta", w: 36, p: r114Curve([[-24, -26], [0, -18], [24, 2], [40, 34], [18, 22], [-2, 18], [-24, 26]], true, 4) },
+{ n: "Blade", w: 36, p: [[-24, -8], [36, -20], [44, -14], [30, 2], [-24, 12]] },
+{ n: "Stub", w: 26, p: [[-12, -18], [10, -8], [14, 14], [-12, 18]] },
+{ n: "Fin", w: 18, y: 44, p: [[-9, -20], [10, 8], [12, 22], [-9, 14]] },
+{ n: "Bat", w: 38, p: [[-26, -20], [8, -26], [42, -6], [34, 8], [22, 2], [14, 20], [2, 8], [-8, 24], [-26, 14]] },
+{ n: "Feather", w: 34, p: r114Curve([[-22, -10], [8, -22], [36, -24], [28, -6], [10, 10], [-22, 14]], true, 4) },
+{ n: "Leg", w: 26, y: 46, p: [[-14, -18], [-6, -18], [12, 12], [18, 12], [18, 18], [4, 18]] }
+] },
+{ tab: "Cockpits", list: [
+{ n: "Canopy", a: 1, p: cv([[0, -20], [7, -12], [10, 2], [7, 14], [0, 18]]) },
+{ n: "Pet window", t: "window", s: .62 },
+{ n: "Dome", a: 1, p: [[-20, 8]].concat(E(0, 8, 20, 22, 14, Math.PI, Math.PI * 2)).concat([[20, 12], [-20, 12]]) },
+{ n: "Visor", a: 1, p: M([[0, -6], [14, -4], [20, 2], [13, 7], [0, 5]]) },
+{ n: "Bubble", a: 1, t: "circle", s: .5 },
+{ n: "Slit", a: 1, p: r58Cap(0, -16, 16, 3) },
+{ n: "Eye", a: 1, p: E(0, 0, 13, 7, 20) },
+{ n: "Shine", f: "rgba(255,255,255,.55)", o: R114_CLEAR, p: r114Curve([[-4, -10], [1, -12], [-1, 0], [-3, 9], [-6, 2]], true, 4) }
+] },
+{ tab: "Engines", list: [
+{ n: "Flame", t: "thruster", s: .6, y: 62 },
+{ n: "Nozzle", y: 56, p: M([[0, -9], [8, -9], [13, 9], [0, 9]]) },
+{ n: "Pod", w: 30, y: 20, p: r58Cap(0, -24, 24, 8) },
+{ n: "Jet", w: 30, y: 20, p: M([[0, -28], [6, -22], [9, -8], [9, 18], [6, 28], [0, 28]]) },
+{ n: "Intake", w: 20, p: M([[0, -10], [9, -10], [6, 10], [0, 10]]) },
+{ n: "Turbine", w: 30, y: 10, p: E(0, 0, 15, 15, 24), h: E(0, 0, 8, 8, 18) },
+{ n: "Bell", y: 56, p: cv([[0, -10], [5, -9], [8, -1], [15, 10], [0, 10]], 3) },
+{ n: "Tank", w: 24, y: 22, p: E(0, 0, 7, 16, 20) }
+] },
+{ tab: "Details", list: [
+{ n: "Stripe", a: 1, p: rect(5, 56) },
+{ n: "Band", a: 1, p: rect(34, 5) },
+{ n: "Light", a: 1, t: "circle", s: .13 },
+{ n: "Chevron", a: 1, p: M([[0, -8], [16, 6], [16, 12], [0, -1]]) },
+{ n: "Vents", a: 1, p: [[-8, -9], [8, -9], [8, -6], [-5, -6], [-5, -2], [8, -2], [8, 1], [-5, 1], [-5, 5], [8, 5], [8, 8], [-8, 8]] },
+{ n: "Cannon", w: 24, y: -10, p: M([[0, -22], [2.5, -22], [2.5, -4], [6, 0], [6, 16], [0, 16]]) },
+{ n: "Antenna", a: 1, p: M([[0, -26], [3, -22], [1, -18], [1, 14], [0, 14]]) },
+{ n: "Ring", a: 1, p: E(0, 0, 14, 14, 26), h: E(0, 0, 10.5, 10.5, 22) },
+{ n: "Star", a: 1, p: star(5, 13, 5.4) },
+{ n: "Bolt", a: 1, p: [[3, -15], [-8, 3], [-1, 3], [-4, 15], [8, -4], [1, -4]] },
+{ n: "Heart", a: 1, p: cv([[0, -5], [5, -11], [12, -8], [11, 0], [0, 12]], 4) },
+{ n: "Flash", a: 1, w: 14, p: [[-3, -26], [3, -10], [3, 26], [-3, 14]] },
+{ n: "Panel", p: M([[0, -12], [8, -12], [11, -8], [11, 8], [8, 12], [0, 12]]) },
+{ n: "Spike", w: 20, p: M([[0, -18], [5, 12], [0, 9]]) }
+] },
+{ tab: "Shapes", list: [
+{ n: "Circle", t: "circle", s: .9 }, { n: "Oval", p: E(0, 0, 16, 26, 26) }, { n: "Square", p: rect(38, 38) }, { n: "Bar", p: rect(46, 14) },
+{ n: "Triangle", p: [[0, -24], [24, 20], [-24, 20]] }, { n: "Wedge", p: [[-18, -20], [18, 20], [-18, 20]] }, { n: "Trapeze", p: M([[0, -14], [14, -14], [24, 14], [0, 14]]) },
+{ n: "Diamond", p: [[0, -26], [20, 0], [0, 26], [-20, 0]] }, { n: "Pentagon", p: E(0, 0, 24, 24, 5, -Math.PI / 2, Math.PI * 1.5) }, { n: "Hexagon", p: E(0, 0, 24, 24, 6) }, { n: "Octagon", p: E(0, 0, 24, 24, 8, Math.PI / 8, Math.PI * 2 + Math.PI / 8) },
+{ n: "Crescent", p: r114Curve([[0, -26], [18, -12], [22, 8], [10, 24], [12, 4], [4, -14]], true, 4) }, { n: "Burst", p: star(8, 26, 15) }, { n: "Gear", p: star(10, 24, 19) }
+] }
+];
+})();
+function r114Curve(pts, closed, n) {
+n = n || 6;
+const L = pts.length, out = [];
+if (L < 3)
+return pts.map(p => p.slice());
+const at = i => closed ? pts[(i % L + L) % L] : pts[Math.max(0, Math.min(L - 1, i))];
+for (let i = 0; i < (closed ? L : L - 1); i++) {
+const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
+for (let k = 0; k < n; k++) {
+const t = k / n, t2 = t * t, t3 = t2 * t;
+const f = j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3);
+out.push([+f(0).toFixed(1), +f(1).toFixed(1)]);
+}
+}
+if (!closed)
+out.push(pts[L - 1].slice());
+return out;
+}
+const R114_COLS = ["#ffffff", "#c9d4ea", "#7f8fb0", "#3a4668", "#161c30", "#0a0d18", "#ff4d6d", "#ff7a45", "#ff9f43", "#ffd23f", "#c8f04a", "#5fe08a", "#2fffc8", "#5ce4ff", "#4da3ff", "#4a5cff", "#8a6cff", "#c98bff", "#ff5ec4", "#ff9fcf", "#6b2438", "#6a3a12", "#1e4a34", "#163a5c", "#3a2168"];
+const R114_I = (function () {
+const s = (d, x) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
+return {
+x: s('<path d="M6 6l12 12M18 6L6 18"/>'), undo: s('<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -5)"/>'), redo: s('<path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12" transform="translate(0 -5)"/>'),
+mir: s('<path d="M12 3v18" stroke-dasharray="2.5 3"/><path d="M8.5 7L3 17h5.5z"/><path d="M15.5 7L21 17h-5.5z" fill="currentColor" fill-opacity=".35"/>'),
+dup: s('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M5 15V6a1.5 1.5 0 0 1 1.5-1.5H15"/>'), flip: s('<path d="M12 4v16"/><path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/>'),
+up: s('<path d="M12 4l8 4.5-8 4.5-8-4.5z" fill="currentColor" fill-opacity=".45"/><path d="M4 14l8 4.5 8-4.5"/>'), dn: s('<path d="M4 9.5L12 5l8 4.5"/><path d="M12 11l8 4.5-8 4.5-8-4.5z" fill="currentColor" fill-opacity=".45"/>'),
+pts: s('<path d="M6 17L9 7l9 3-3 9z"/><circle cx="6" cy="17" r="1.8" fill="currentColor"/><circle cx="9" cy="7" r="1.8" fill="currentColor"/><circle cx="18" cy="10" r="1.8" fill="currentColor"/><circle cx="15" cy="19" r="1.8" fill="currentColor"/>'),
+del: s('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'), pen: s('<path d="M4 20l1-4L16 5l3 3L8 19z"/>'), ok: s('<path d="M5 12.5l4.5 4.5L19 7.5"/>')
+};
+})();
+function r114Pts(s) {
+const k = s.scale || 1;
+if (s.type === "custom" && s.points)
+return s.points.map(p => [p[0] * k, p[1] * k]);
+const f = { circle: () => r58Ell(0, 0, 25, 25, 28), window: () => r58Ell(0, 0, 22, 22, 24), square: () => [[-25, -25], [25, -25], [25, 25], [-25, 25]], triangle: () => [[0, -30], [30, 30], [-30, 30]],
+rectangle: () => [[-25, -15], [25, -15], [25, 15], [-25, 15]], hexagon: () => r58Ell(0, 0, 25, 25, 6, -Math.PI / 2, Math.PI * 1.5), pentagon: () => r58Ell(0, 0, 25, 25, 5, -Math.PI / 2, Math.PI * 1.5),
+diamond: () => [[0, -35], [35, 0], [0, 35], [-35, 0]], "emp-cube": () => [[-15, -15], [15, -15], [15, 15], [-15, 15]], thruster: () => [[-9, -5], [9, -5], [8, 20], [0, 44], [-8, 20]] }[s.type];
+return (f ? f() : r58Ell(0, 0, 25, 25, 16)).map(p => [p[0] * k, p[1] * k]);
+}
+function r114Rot(p, deg) {
+const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+return [p[0] * c - p[1] * s, p[0] * s + p[1] * c];
+}
+function r114World(s) {
+return r114Pts(s).map(p => {
+const q = r114Rot(p, s.rotation || 0);
+return [q[0] + s.x, q[1] + s.y];
+});
+}
+function r114Box(pts) {
+let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+pts.forEach(p => {
+x0 = Math.min(x0, p[0]);
+x1 = Math.max(x1, p[0]);
+y0 = Math.min(y0, p[1]);
+y1 = Math.max(y1, p[1]);
+});
+return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+}
+function r114In(pts, x, y) {
+let on = false;
+for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+const a = pts[i], b = pts[j];
+if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0])
+on = !on;
+}
+return on;
+}
+function r114Edge(pts, x, y) {
+let d = 1e9;
+for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+const a = pts[j], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1];
+const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y));
+}
+return d;
+}
+function r114Norm(s) {
+const o = { type: s.type, x: +s.x || 0, y: +s.y || 0, color: s.color || "#161c30", scale: +s.scale || 1, rotation: +s.rotation || 0, points: s.points ? s.points.map(p => [+p[0] || 0, +p[1] || 0]) : null,
+outlineColor: s.outlineColor || "#64beff", holePoints: s.holePoints ? s.holePoints.map(p => [+p[0] || 0, +p[1] || 0]) : null };
+if (s.cp)
+o.cp = s.cp.map(p => p.slice());
+if (s.cv)
+o.cv = 1;
+if (o.type === "custom" && o.points && o.points.length) {
+const b = r114Box(o.points);
+if (Math.hypot(b.x, b.y) > .4) {
+const q = r114Rot([b.x * o.scale, b.y * o.scale], o.rotation);
+o.x += q[0];
+o.y += q[1];
+["points", "holePoints", "cp"].forEach(k => {
+if (o[k])
+o[k] = o[k].map(p => [p[0] - b.x, p[1] - b.y]);
+});
+}
+}
+return o;
+}
+function r114Copy(s) {
+return JSON.parse(JSON.stringify(s));
+}
+function r114Mirror(s) {
+const o = r114Copy(s);
+o.x = 2 * R114_CX - s.x;
+o.rotation = ((-(s.rotation || 0)) % 360 + 360) % 360;
+["points", "holePoints", "cp"].forEach(k => {
+if (o[k])
+o[k] = o[k].map(p => [-p[0], p[1]]).reverse();
+});
+return o;
+}
+function r114Same(a, b, tol) {
+const A = r114World(a), B = r114World(b);
+if (Math.abs(a.x - b.x) > tol * 2 && Math.abs(r114Box(A).x - r114Box(B).x) > tol)
+return false;
+return A.every(p => r114Edge(B, p[0], p[1]) <= tol) && B.every(p => r114Edge(A, p[0], p[1]) <= tol);
+}
+function r114Self(s) {
+return Math.abs(s.x - R114_CX) < 30 && r114Same(s, r114Mirror(s), .8);
+}
+function r114All(shapes, sym) {
+if (!sym)
+return shapes.slice();
+const out = [];
+shapes.forEach(s => {
+if (!r114Self(s)) {
+const t = r114Mirror(s);
+t.tw = 1;
+out.push(t);
+}
+out.push(s);
+});
+return out;
+}
+function r114Pair(list) {
+const left = list.map(r114Copy), out = [];
+while (left.length) {
+const s = left.shift();
+delete s.tw;
+if (r114Self(s)) {
+out.push(s);
+continue;
+}
+const m = r114Mirror(s), i = left.findIndex(o => o.color === s.color && o.outlineColor === s.outlineColor && r114Same(o, m, 3.2));
+if (i >= 0)
+left.splice(i, 1);
+else if ((b => Math.abs(b.x - R114_CX) < (Math.max(b.w, b.h) < 14 ? 11 : 4))(r114Box(r114World(s)))) {
+s.x += R114_CX - r114Box(r114World(s)).x;
+}
+out.push(s.x < R114_CX - 1 ? r114Mirror(s) : s);
+}
+return out;
+}
+function r114Corners(s) {
+if (s.cp)
+return s.cp;
+let P = (s.type === "custom" && s.points ? s.points : r114Pts(Object.assign({}, s, { scale: 1 }))).map(p => p.slice());
+if (P.length <= 12)
+return P;
+const cut = (pts, e) => {
+if (pts.length < 3)
+return pts;
+const a = pts[0], b = pts[pts.length - 1];
+let m = 0, k = 0;
+for (let i = 1; i < pts.length - 1; i++) {
+const d = r114Edge([a, b], pts[i][0], pts[i][1]);
+if (d > m) {
+m = d;
+k = i;
+}
+}
+return m <= e ? [a, b] : cut(pts.slice(0, k + 1), e).slice(0, -1).concat(cut(pts.slice(k), e));
+};
+let e = .8, Q = P;
+if (P.every(p => r114Edge(P.map(q => [-q[0], q[1]]), p[0], p[1]) < .7)) {
+const n = P.length, a = P.findIndex((p, i) => p[0] >= -.3 && P[(i + n - 1) % n][0] < -.3);
+const half = P.map((p, i) => P[(a + i) % n]).filter(p => p[0] >= -.3).map(p => [Math.abs(p[0]) < .6 ? 0 : p[0], p[1]]);
+do {
+const h = cut(half, e);
+Q = h.concat(h.filter(p => p[0] > .6).map(p => [-p[0], p[1]]).reverse());
+e *= 1.35;
+} while (Q.length > 14);
+return Q;
+}
+do {
+const h = Math.floor(P.length / 2);
+Q = cut(P.slice(0, h + 1), e).slice(0, -1).concat(cut(P.slice(h).concat([P[0]]), e).slice(0, -1));
+e *= 1.35;
+} while (Q.length > 14);
+return Q;
+}
+function r114Across(s, i, tol) {
+const p = r114Rot([s.cp[i][0] * s.scale, s.cp[i][1] * s.scale], s.rotation), mx = 2 * R114_CX - (p[0] + s.x);
+let best = -1, d = tol || 1.6;
+s.cp.forEach((c, j) => {
+const q = r114Rot([c[0] * s.scale, c[1] * s.scale], s.rotation), e = Math.hypot(q[0] + s.x - mx, q[1] - p[1]);
+if (e < d) {
+d = e;
+best = j;
+}
+});
+return best;
+}
+function r114Grip(s) {
+if (!s.cp && s.type === "custom" && s.points.length > 16)
+s.cv = 1;
+s.cp = r114Corners(s).map(q => q.slice());
+s.type = "custom";
+}
+function r114Shape(o) {
+const s = new ShapeObject(o.type, o.x, o.y, o.color, o.scale, o.rotation, o.points, o.outlineColor, o.holePoints);
+s.id = .37;
+return s;
+}
+const r114Baked = new Map();
+function r114Bake(list) {
+const out = [];
+let run = [];
+const flush = () => {
+if (run.length < 4) {
+out.push(...run);
+run = [];
+return;
+}
+const g = run, B = r114Box([].concat(...g.map(r114World)));
+run = [];
+const x0 = B.x0 - 16, y0 = B.y0 - 16, w = B.w + 32, h = B.h + 32, k = Math.min(3, 1100 / Math.max(w, h));
+let cv = null;
+const b = r114Shape({ type: "custom", x: 200, y: 140, color: g[0].color, scale: 1, rotation: 0, points: [[B.x0 - 200, B.y0 - 140], [B.x1 - 200, B.y0 - 140], [B.x1 - 200, B.y1 - 140], [B.x0 - 200, B.y1 - 140]], outlineColor: g[0].outlineColor });
+b.draw = function (c) {
+if (!cv) {
+cv = document.createElement("canvas");
+cv.width = Math.ceil(w * k);
+cv.height = Math.ceil(h * k);
+const q = cv.getContext("2d");
+q.scale(k, k);
+q.translate(-x0, -y0);
+g.forEach(s => s.draw(q));
+}
+c.drawImage(cv, x0, y0, w, h);
+};
+out.push(b);
+};
+list.forEach(s => {
+if (s.type === "thruster" || s.type === "window") {
+flush();
+out.push(s);
+}
+else
+run.push(s);
+});
+flush();
+return out;
+}
+function getShipStyleShapes(styleId, ownerId, rawOverride) {
+const list = getShipStyleShapes__r114.apply(this, arguments);
+try {
+if (!list || list.length < 15 || typeof ShapeObject === "undefined")
+return list;
+let raw = rawOverride;
+if (!raw)
+raw = resolveShipStyleRaw(styleId, ownerId);
+if (!raw)
+return list;
+let b = r114Baked.get(raw);
+if (!b) {
+if (r114Baked.size > 11)
+r114Baked.delete(r114Baked.keys().next().value);
+r114Baked.set(raw, b = r114Bake(list));
+}
+return b;
+}
+catch (error) {
+return list;
+}
+}
+var r114D = null;
+(function () {
+const st = document.createElement("style");
+st.textContent = ".r114{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:radial-gradient(circle at 50% 28%,#182246,#070a16 72%);color:#eafcff;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;" +
+"padding:max(8px,env(safe-area-inset-top)) max(0px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left));}" +
+".r114 button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent;}.r114 svg{width:22px;height:22px;display:block;}" +
+".r114-top{display:flex;align-items:center;gap:8px;padding:2px 12px 8px;}.r114-top b{flex:1;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
+".r114-top button{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.07);}.r114-top button[disabled]{opacity:.28;}" +
+".r114-top .sv{width:auto;padding:0 18px;font-weight:800;font-size:15px;color:#06231a;background:linear-gradient(180deg,#a8ffd0,#4fe09a);}" +
+".r114-main{flex:1;min-height:0;display:flex;flex-direction:column;}.r114-cv{flex:1;min-height:120px;position:relative;touch-action:none;}.r114-cv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;}" +
+".r114-tip{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:12.5px;color:rgba(214,232,255,.72);pointer-events:none;padding:0 14px;}" +
+".r114 .r114-mir{position:absolute;right:12px;top:8px;display:flex!important;align-items:center;gap:7px;height:40px;padding:0 13px 0 10px!important;border-radius:20px;background:rgba(12,18,42,.85)!important;border:1.5px solid rgba(140,170,230,.4)!important;font-size:13px;font-weight:700;color:#a9bbdc;}" +
+".r114 .r114-mir.on{color:#04262b;background:#5ff3ff!important;border-color:#dffcff!important;}" +
+".r114-z{position:absolute;left:12px;top:82px;transition:opacity .15s;display:flex;flex-direction:column;gap:6px;}.r114-z.off{opacity:0;pointer-events:none;}.r114-z button{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(12,18,42,.85);border:1px solid rgba(140,170,230,.3);font-size:20px;font-weight:700;color:#cfe0ff;}" +
+".r114-act{display:flex;gap:6px;padding:8px 10px 6px;}.r114-act button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;border-radius:13px;background:rgba(255,255,255,.06);font-size:11px;font-weight:600;color:#cfe0ff;}" +
+".r114-act button[disabled]{opacity:.26;}.r114-act button.on{background:#ffd76b;color:#33240a;}.r114-act button.del:not([disabled]){color:#ff9aa8;}" +
+".r114-tabs{display:flex;gap:4px;padding:2px 10px 6px;}.r114-tabs button{flex:1;text-align:center;padding:9px 0;border-radius:12px;font-size:14px;font-weight:700;color:#93a6c9;}.r114-tabs button.on{background:rgba(95,243,255,.14);color:#bff8ff;}" +
+".r114-pan{height:192px;overflow:hidden;position:relative;}.r114-sub{display:flex;gap:6px;overflow-x:auto;padding:2px 12px 8px;scrollbar-width:none;}.r114-sub::-webkit-scrollbar,.r114-sc::-webkit-scrollbar{display:none;}" +
+".r114-sub button{flex:none;padding:7px 13px;border-radius:999px;font-size:13px;font-weight:700;color:#a9bbdc;background:rgba(255,255,255,.05);}.r114-sub button.on{color:#07222a;background:#8ff4ff;}" +
+".r114-sc{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,64px);grid-auto-columns:66px;gap:6px;overflow-x:auto;padding:0 12px 6px;scrollbar-width:none;}" +
+".r114-sc button{height:64px;border-radius:14px;background:rgba(255,255,255,.05);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;color:#a9bbdc;overflow:hidden;}.r114-sc button:active{background:rgba(95,243,255,.22);}" +
+".r114-sc img{width:42px;height:42px;display:block;}.r114-sc .dr{background:rgba(255,215,107,.13);color:#ffd76b;}.r114-sc .dr svg{width:28px;height:28px;margin:7px;}" +
+".r114-sc.big{grid-template-rows:1fr;grid-auto-columns:104px;}.r114-sc.big button{height:132px;font-size:12px;}.r114-sc.big img{width:96px;height:96px;}" +
+".r114-row{display:flex;gap:8px;align-items:center;padding:0 12px 9px;}.r114-seg{display:flex;flex:1;background:rgba(255,255,255,.06);border-radius:12px;padding:3px;}.r114-seg button{flex:1;text-align:center;padding:8px 0;border-radius:10px;font-size:13px;font-weight:700;color:#a9bbdc;}.r114-seg button.on{background:#eafcff;color:#0b1430;}" +
+".r114 .r114-same{padding:10px 12px!important;border-radius:12px;font-size:12.5px;font-weight:700;color:#a9bbdc;background:rgba(255,255,255,.06)!important;}.r114 .r114-same.on{background:#ffd76b!important;color:#33240a;}" +
+".r114-pal{display:grid;grid-template-columns:repeat(9,1fr);gap:6px 7px;padding:2px 12px;}.r114 .r114-pal>*{aspect-ratio:1;max-height:31px;width:100%;border-radius:10px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.18);position:relative;overflow:hidden;}" +
+".r114 .r114-pal .on{box-shadow:0 0 0 2.5px #fff,inset 0 0 0 1.5px rgba(0,0,0,.4);}.r114-pal .no{background:linear-gradient(135deg,transparent 46%,#ff5d7a 47%,#ff5d7a 53%,transparent 54%)!important;}" +
+".r114-pal label{background:conic-gradient(#ff4d6d,#ffd23f,#5fe08a,#5ce4ff,#8a6cff,#ff5ec4,#ff4d6d);}.r114-pal input{position:absolute;inset:-6px;width:150%;height:150%;opacity:0;}" +
+".r114-adj{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:2px 12px;}.r114-st{display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.05);border-radius:14px;padding:6px 4px;font-size:12px;font-weight:700;color:#a9bbdc;gap:5px;}" +
+".r114-st div{display:flex;gap:5px;}.r114-st button{width:37px;height:38px;border-radius:11px;background:rgba(255,255,255,.1);display:grid;place-items:center;font-size:19px;font-weight:700;color:#eafcff;}.r114-st button:active{background:#5ff3ff;color:#04262b;}" +
+".r114-pad{grid-column:span 4;display:flex;gap:7px;justify-content:center;align-items:center;font-size:12px;font-weight:700;color:#a9bbdc;}.r114-pad button{flex:1;height:42px;border-radius:12px;background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:18px;color:#eafcff;}.r114-pad button:active{background:#5ff3ff;color:#04262b;}" +
+".r114-none{padding:34px 30px;text-align:center;font-size:14px;color:#93a6c9;line-height:1.45;}" +
+".r114-ask{position:absolute;inset:0;z-index:3;background:rgba(4,6,14,.72);display:grid;place-items:center;}.r114-ask>div{width:min(320px,86vw);background:#141c3a;border-radius:22px;padding:22px 18px 16px;text-align:center;}.r114-ask b{font-size:18px;}.r114-ask p{margin:7px 0 16px;font-size:14px;color:#b9c9e8;}" +
+".r114-ask button{display:block;width:100%;text-align:center;padding:13px 0;border-radius:14px;font-weight:800;font-size:15px;margin-top:8px;background:rgba(255,255,255,.09);}.r114-ask .y{color:#06231a;background:linear-gradient(180deg,#a8ffd0,#4fe09a);}" +
+".r114-draw{position:absolute;left:12px;right:12px;bottom:10px;display:flex;gap:8px;justify-content:center;}.r114-draw button{height:44px;padding:0 16px;border-radius:14px;font-weight:800;font-size:14px;background:rgba(12,18,42,.92);border:1.5px solid rgba(140,170,230,.4);display:grid;place-items:center;}.r114-draw .y{background:#ffd76b;color:#33240a;border-color:#fff1c4;}.r114-draw .on{background:#5ff3ff;color:#04262b;}.r114-draw button[disabled]{opacity:.35;}" +
+"@media (orientation:landscape) and (max-height:560px){.r114-main{flex-direction:row;}.r114-side{width:min(400px,48vw);display:flex;flex-direction:column;}.r114-pan{flex:1;overflow-y:auto;height:auto;}.r114-top{padding-bottom:4px;}}";
+document.head.appendChild(st);
+})();
+function r114Say(t) {
+try {
+sound(t || "click");
+}
+catch (error) { }
+}
+function r114Thumb(shapes, size, pad) {
+const cv = document.createElement("canvas");
+cv.width = cv.height = size * 2;
+const c = cv.getContext("2d"), b = r114Box([].concat(...shapes.map(r114World)));
+const k = Math.min(size * 2 * (pad || .78) / Math.max(b.w, b.h, 12), 6);
+c.translate(size, size);
+c.scale(k, k);
+c.translate(-b.x, -b.y);
+shapes.forEach(s => r114Shape(s).draw(c, true));
+return cv.toDataURL();
+}
+function r114PartShape(P, D) {
+const fill = P.f || (P.a ? D.glow : D.fill), line = P.o || (P.a ? "#ffffff" : D.glow);
+const s = { type: P.t || "custom", x: R114_CX + (P.w || 0), y: 140 + (P.y || 0), color: fill, scale: P.s || 1, rotation: 0, points: P.p ? P.p.map(q => q.slice()) : null, outlineColor: line, holePoints: P.h ? P.h.map(q => q.slice()) : null };
+if (P.a && fill.toLowerCase() === "#ffffff")
+s.outlineColor = "#5ce4ff";
+if (s.type === "thruster") {
+s.color = "#ff8a3d";
+s.outlineColor = "#ffe680";
+}
+return r114Norm(s);
+}
+function r114Open(key, title) {
+if (r114D)
+r114D.el.remove();
+const n = r58StyleN(key) || 1;
+let saved = null, list = null;
+try {
+saved = localStorage.getItem(key);
+list = saved && JSON.parse(saved);
+}
+catch (error) { }
+if (!Array.isArray(list) || !list.length)
+list = n === 1 ? DEFAULT_SHIP_STYLE_SHAPES : r58StyleShapes("custom" + n) || DEFAULT_SHIP_STYLE_SHAPES;
+let sym = list.some(s => s.tw);
+list = list.filter(s => !s.tw).map(r114Norm);
+if (!sym) {
+const p = r114Pair(list);
+if (r114All(p, true).length === list.length && p.length <= list.length) {
+sym = true;
+list = p;
+}
+}
+const el = document.createElement("div");
+el.className = "r114";
+el.innerHTML = '<div class="r114-top"><button data-a="close" aria-label="Close">' + R114_I.x + '</button><b></b><button data-a="undo" aria-label="Undo">' + R114_I.undo + '</button><button data-a="redo" aria-label="Redo">' + R114_I.redo + '</button><button class="sv" data-a="save">Save</button></div>' +
+'<div class="r114-main"><div class="r114-cv"><canvas></canvas><div class="r114-tip"></div><button class="r114-mir" data-a="mir">' + R114_I.mir + '<span></span></button><div class="r114-z"><button data-a="zin" aria-label="Zoom in">+</button><button data-a="zout" aria-label="Zoom out">−</button></div></div>' +
+'<div class="r114-side"><div class="r114-act"></div><div class="r114-tabs"></div><div class="r114-pan"></div></div></div>';
+document.body.appendChild(el);
+const D = r114D = { el, key, n, sym, shapes: list, sel: -1, tab: "parts", sub: 0, past: [], next: [], z: 1, px: 0, py: 0, fill: "#161c30", glow: "#5ce4ff", paint: "color", ptrs: new Map(), dirty: true, mode: "", cv: el.querySelector("canvas"), box: el.querySelector(".r114-cv"), changed: false };
+const main = list.slice().filter(s => s.type === "custom").sort((a, b) => {
+const A = r114Box(r114World(a)), B = r114Box(r114World(b));
+return B.w * B.h - A.w * A.h;
+})[0];
+if (main) {
+D.fill = main.color;
+D.glow = /^#/.test(main.outlineColor) ? main.outlineColor : D.glow;
+}
+el.querySelector("b").textContent = title || (n === 1 ? "Your ship" : r58Name(n));
+el.addEventListener("pointerdown", e => e.stopPropagation());
+el.addEventListener("click", e => {
+e.stopPropagation();
+const b = e.target.closest("[data-a]");
+if (b && !b.disabled)
+r114Do(b.dataset.a, b);
+});
+let rep = 0;
+const stop = () => {
+clearInterval(rep);
+clearTimeout(rep);
+rep = 0;
+};
+el.addEventListener("pointerdown", e => {
+const b = e.target.closest("[data-r]");
+if (!b)
+return;
+e.preventDefault();
+r114Mark();
+r114Say();
+r114Step(b.dataset.r);
+stop();
+rep = setTimeout(() => {
+rep = setInterval(() => r114Step(b.dataset.r), 45);
+}, 320);
+});
+["pointerup", "pointercancel", "pointerleave"].forEach(t => el.addEventListener(t, stop));
+const cv = D.cv;
+cv.addEventListener("pointerdown", r114Down);
+cv.addEventListener("pointermove", r114Move);
+["pointerup", "pointercancel"].forEach(t => cv.addEventListener(t, r114Up));
+r114Fit();
+r114Ui();
+const loop = () => {
+if (r114D !== D)
+return;
+const now = performance.now(), live = D.shapes.some(s => s.type === "thruster");
+if (D.dirty || D.sel >= 0 && now - (D.at || 0) > 50 || live && now - (D.at || 0) > 70 || D.w !== D.box.clientWidth || D.h !== D.box.clientHeight) {
+D.at = now;
+D.dirty = false;
+try {
+r114Draw();
+}
+catch (error) {
+console.error(error);
+}
+}
+requestAnimationFrame(loop);
+};
+loop();
+}
+function r114Fit() {
+const D = r114D, b = D.shapes.length ? r114Box([].concat(...r114All(D.shapes, D.sym).map(r114World))) : { w: 100, h: 120, x: 200, y: 140 };
+D.z = 1;
+D.fitW = Math.max(200, b.w + 70);
+D.fitH = Math.max(190, b.h + 64);
+D.px = D.sym || Math.abs(b.x - 200) < 20 ? 200 : b.x;
+D.py = b.y;
+D.dirty = true;
+}
+function r114View() {
+const D = r114D, w = D.box.clientWidth, h = D.box.clientHeight;
+return { w, h, k: Math.min(w / D.fitW, h / D.fitH) * D.z, cx: w / 2, cy: h / 2 };
+}
+function r114To(p) {
+const V = r114View(), D = r114D;
+return [(p[0] - D.px) * V.k + V.cx, (p[1] - D.py) * V.k + V.cy];
+}
+function r114From(x, y) {
+const V = r114View(), D = r114D;
+return [(x - V.cx) / V.k + D.px, (y - V.cy) / V.k + D.py];
+}
+function r114Snap() {
+const D = r114D;
+return JSON.stringify([D.sym, D.shapes, D.sel]);
+}
+function r114Mark(s) {
+const D = r114D;
+s = s || r114Snap();
+if (D.past[D.past.length - 1] !== s)
+D.past.push(s);
+if (D.past.length > 80)
+D.past.shift();
+D.next.length = 0;
+D.changed = true;
+r114Top();
+}
+function r114Back(from, to) {
+const D = r114D;
+if (!from.length)
+return;
+to.push(r114Snap());
+const o = JSON.parse(from.pop());
+D.sym = o[0];
+D.shapes = o[1];
+D.sel = Math.min(o[2], D.shapes.length - 1);
+if (D.mode === "points")
+D.mode = "";
+r114Say();
+r114Ui();
+}
+function r114Top() {
+const D = r114D;
+D.el.querySelector('[data-a="undo"]').disabled = !D.past.length;
+D.el.querySelector('[data-a="redo"]').disabled = !D.next.length;
+}
+function r114Handles(s) {
+const b = r114Box(r114Pts(s)), V = r114View(), pad = 11 / V.k, far = 34 / V.k, min = 15 / V.k;
+const x1 = Math.max(b.x1, b.x + min) + pad, y1 = Math.max(b.y1, b.y + min) + pad, x0 = Math.min(b.x0, b.x - min) - pad, y0 = Math.min(b.y0, b.y - min) - pad;
+const T = p => {
+const q = r114Rot(p, s.rotation);
+return r114To([q[0] + s.x, q[1] + s.y]);
+};
+const free = s.type !== "thruster" && s.type !== "window";
+return { box: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(T), size: T([x1, y1]), turn: T([b.x, y0 - far + pad]), stem: T([b.x, y0]), wide: free ? T([x1, b.y]) : null, tall: free ? T([b.x, y1]) : null };
+}
+function r114Draw() {
+const D = r114D, w = D.box.clientWidth, h = D.box.clientHeight, dpr = Math.min(2.5, devicePixelRatio || 1), cv = D.cv, V = r114View();
+D.w = w;
+D.h = h;
+if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+cv.width = Math.round(w * dpr);
+cv.height = Math.round(h * dpr);
+}
+const c = cv.getContext("2d");
+c.setTransform(dpr, 0, 0, dpr, 0, 0);
+c.clearRect(0, 0, w, h);
+c.lineWidth = 1;
+const a = r114From(0, 0), b = r114From(w, h);
+for (let x = Math.ceil(a[0] / 20) * 20; x <= b[0]; x += 20) {
+const X = r114To([x, 0])[0];
+c.strokeStyle = x % 100 === 0 ? "rgba(120,160,255,.15)" : "rgba(120,160,255,.07)";
+c.beginPath();
+c.moveTo(X, 0);
+c.lineTo(X, h);
+c.stroke();
+}
+for (let y = Math.ceil(a[1] / 20) * 20; y <= b[1]; y += 20) {
+const Y = r114To([0, y])[1];
+c.strokeStyle = y % 100 === 0 ? "rgba(120,160,255,.15)" : "rgba(120,160,255,.07)";
+c.beginPath();
+c.moveTo(0, Y);
+c.lineTo(w, Y);
+c.stroke();
+}
+const mx = r114To([R114_CX, 0])[0];
+if (D.sym) {
+c.strokeStyle = D.snap ? "#ffd76b" : "rgba(95,243,255,.5)";
+c.lineWidth = D.snap ? 2 : 1.5;
+c.setLineDash([6, 6]);
+c.beginPath();
+c.moveTo(mx, 0);
+c.lineTo(mx, h);
+c.stroke();
+c.setLineDash([]);
+}
+const all = r114All(D.shapes, D.sym);
+c.save();
+c.translate(V.cx, V.cy);
+c.scale(V.k, V.k);
+c.translate(-D.px, -D.py);
+all.forEach(s => r114Shape(s).draw(c, true));
+c.restore();
+if (!D.mode) {
+c.save();
+c.fillStyle = "rgba(4,7,18,.62)";
+c.beginPath();
+c.roundRect(12, 8, 58, 66, 14);
+c.fill();
+c.beginPath();
+c.roundRect(12, 8, 58, 66, 14);
+c.clip();
+c.translate(41, 40);
+c.scale(.3, .3);
+c.translate(-200, -140);
+all.forEach(s => r114Shape(s).draw(c, true));
+c.restore();
+}
+let zoff = false;
+const s = D.shapes[D.sel];
+if (D.mode === "draw")
+r114DrawPen(c, mx);
+else if (s && D.mode === "points") {
+const P = r114Corners(s), W = P.map(p => r114PtTo(s, p));
+c.strokeStyle = "rgba(255,215,107,.9)";
+c.lineWidth = 1.5;
+c.beginPath();
+W.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
+c.closePath();
+c.stroke();
+W.forEach((p, i) => {
+const q = W[(i + 1) % W.length];
+c.fillStyle = "rgba(255,215,107,.38)";
+c.beginPath();
+c.arc((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 4.5, 0, 7);
+c.fill();
+});
+W.forEach((p, i) => {
+c.fillStyle = i === D.pt ? "#ff7a45" : "#ffd76b";
+c.strokeStyle = "#241a04";
+c.lineWidth = 2;
+c.beginPath();
+c.arc(p[0], p[1], 8, 0, 7);
+c.fill();
+c.stroke();
+});
+}
+else if (s) {
+const H = r114Handles(s);
+zoff = [H.size, H.turn, H.wide, H.tall].some(q => q && q[0] < 78 && q[1] > 58 && q[1] < 190);
+c.strokeStyle = "rgba(255,255,255,.85)";
+c.lineWidth = 1.4;
+c.setLineDash([5, 4]);
+c.beginPath();
+H.box.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
+c.closePath();
+c.stroke();
+c.setLineDash([]);
+c.beginPath();
+c.moveTo(H.stem[0], H.stem[1]);
+c.lineTo(H.turn[0], H.turn[1]);
+c.stroke();
+const knob = (p, ic, rot) => {
+if (!p)
+return;
+c.save();
+c.translate(p[0], p[1]);
+c.fillStyle = "#ffffff";
+c.shadowColor = "rgba(0,0,0,.6)";
+c.shadowBlur = 6;
+c.beginPath();
+c.arc(0, 0, 11, 0, 7);
+c.fill();
+c.shadowBlur = 0;
+c.strokeStyle = "#14204a";
+c.fillStyle = "#14204a";
+c.lineWidth = 1.8;
+c.lineCap = "round";
+if (ic === "turn") {
+c.beginPath();
+c.arc(0, 0, 4.6, -.4, 4.2);
+c.stroke();
+c.beginPath();
+c.moveTo(7.6, -3.6);
+c.lineTo(3.6, .4);
+c.lineTo(1.9, -4.6);
+c.fill();
+}
+else {
+c.rotate(rot * Math.PI / 180);
+c.beginPath();
+c.moveTo(-5, 0);
+c.lineTo(5, 0);
+c.moveTo(-2.6, -2.6);
+c.lineTo(-5.4, 0);
+c.lineTo(-2.6, 2.6);
+c.moveTo(2.6, -2.6);
+c.lineTo(5.4, 0);
+c.lineTo(2.6, 2.6);
+c.stroke();
+}
+c.restore();
+};
+knob(H.wide, "s", s.rotation);
+knob(H.tall, "s", s.rotation + 90);
+knob(H.size, "s", s.rotation + 45);
+knob(H.turn, "turn");
+}
+D.el.querySelector(".r114-z").classList.toggle("off", zoff);
+}
+function r114PtTo(s, p) {
+const q = r114Rot([p[0] * s.scale, p[1] * s.scale], s.rotation);
+return r114To([q[0] + s.x, q[1] + s.y]);
+}
+function r114DrawPen(c, mx) {
+const D = r114D, P = D.pen.map(p => r114To(p));
+if (!P.length)
+return;
+const path = (pts, shut) => {
+c.beginPath();
+pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
+if (shut)
+c.closePath();
+};
+const raw = D.penCv && D.pen.length > 2 ? r114Curve(D.pen, r114PenJoin(D.pen) == null, 6) : D.pen, Q = raw.map(p => r114To(p));
+c.fillStyle = "rgba(95,243,255,.13)";
+c.strokeStyle = D.glow;
+c.lineWidth = 2;
+path(Q, false);
+c.fill();
+c.stroke();
+if (D.sym) {
+c.globalAlpha = .5;
+path(Q.map(p => [2 * mx - p[0], p[1]]), false);
+c.fill();
+c.stroke();
+c.globalAlpha = 1;
+}
+P.forEach((p, i) => {
+c.fillStyle = i === 0 && P.length > 2 ? "#7dffb0" : "#ffd76b";
+c.strokeStyle = "#0b1430";
+c.lineWidth = 2;
+c.beginPath();
+c.arc(p[0], p[1], i === 0 && P.length > 2 ? 10 : 7, 0, 7);
+c.fill();
+c.stroke();
+});
+}
+function r114PenJoin(P) {
+const on = p => Math.abs(p[0] - R114_CX) < .01;
+return r114D.sym && P.length > 2 && on(P[0]) && on(P[P.length - 1]) ? 1 : null;
+}
+function r114PenDone() {
+const D = r114D;
+if (D.pen.length < 3)
+return;
+r114Mark();
+let cp = D.pen.map(p => p.slice());
+const join = r114PenJoin(cp);
+if (join != null)
+cp = cp.concat(cp.slice(1, -1).map(p => [2 * R114_CX - p[0], p[1]]).reverse());
+let pts = cp;
+if (D.penCv)
+pts = join != null ? (half => half.concat(half.slice(1, -1).map(p => [2 * R114_CX - p[0], p[1]]).reverse()))(r114Curve(D.pen, false, 6)) : r114Curve(cp, true, 6);
+const s = r114Norm({ type: "custom", x: 0, y: 0, color: D.fill, scale: 1, rotation: 0, points: pts, outlineColor: D.glow, cp: D.penCv && join != null ? null : cp, cv: D.penCv && join == null });
+D.shapes.push(s);
+D.sel = D.shapes.length - 1;
+D.mode = "";
+r114Say("combo");
+r114Ui();
+}
+function r114XY(e) {
+const r = r114D.cv.getBoundingClientRect();
+return [e.clientX - r.left, e.clientY - r.top];
+}
+function r114Down(e) {
+const D = r114D, p = r114XY(e);
+e.preventDefault();
+try {
+D.cv.setPointerCapture(e.pointerId);
+}
+catch (error) { }
+D.ptrs.set(e.pointerId, p);
+if (D.ptrs.size === 2) {
+const q = [...D.ptrs.values()], s = D.shapes[D.sel];
+if (D.g && D.g.k === "move" && !D.g.moved && D.g.was != null)
+D.sel = D.g.was;
+const t = D.mode ? null : D.shapes[D.sel];
+D.g = { k: "two", d: Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]), a: Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]), s: t && r114Copy(t), z: D.z, snap: r114Snap(), mid: [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], px: D.px, py: D.py };
+return;
+}
+if (D.ptrs.size > 2)
+return;
+const w = r114From(p[0], p[1]), near = (q, r) => q && Math.hypot(q[0] - p[0], q[1] - p[1]) < (r || 23);
+if (D.mode === "draw") {
+if (D.pen.length > 2 && near(r114To(D.pen[0]), 20)) {
+D.g = null;
+r114PenDone();
+return;
+}
+const i = D.pen.findIndex(q => near(r114To(q), 18));
+if (i >= 0)
+D.g = { k: "pen", i };
+else {
+D.pen.push(r114PenSnap(w));
+D.g = { k: "pen", i: D.pen.length - 1 };
+r114Say();
+}
+r114Ui(true);
+return;
+}
+const s = D.shapes[D.sel];
+if (s && D.mode === "points") {
+const P = r114Corners(s), W = P.map(q => r114PtTo(s, q));
+let i = W.findIndex(q => near(q, 20)), add = false;
+if (i < 0) {
+const j = W.findIndex((q, k) => near([(q[0] + W[(k + 1) % W.length][0]) / 2, (q[1] + W[(k + 1) % W.length][1]) / 2], 18));
+if (j >= 0) {
+i = j + 1;
+add = true;
+}
+}
+if (i >= 0) {
+r114Mark();
+const self = D.sym && r114Self(s);
+r114Grip(s);
+if (add) {
+const mid = [(P[i - 1][0] + P[i % P.length][0]) / 2, (P[i - 1][1] + P[i % P.length][1]) / 2];
+s.cp.splice(i, 0, mid);
+if (self && r114Across(s, i) < 0) {
+let at = 0, d = 1e9;
+s.cp.forEach((q, j) => {
+const e = r114Edge([q, s.cp[(j + 1) % s.cp.length]], -mid[0], mid[1]);
+if (e < d) {
+d = e;
+at = j;
+}
+});
+s.cp.splice(at + 1, 0, [-mid[0], mid[1]]);
+if (at + 1 <= i)
+i++;
+}
+}
+D.pt = i;
+D.g = { k: "pt", i, j: self ? r114Across(s, i) : -1 };
+r114Say();
+r114Ui(true);
+}
+else
+D.g = { k: "pan", p, px: D.px, py: D.py };
+return;
+}
+if (s) {
+const H = r114Handles(s), hit = ["turn", "size", "wide", "tall"].filter(k => near(H[k])).sort((a, b) => Math.hypot(H[a][0] - p[0], H[a][1] - p[1]) - Math.hypot(H[b][0] - p[0], H[b][1] - p[1]))[0];
+if (hit && !(r114In(r114World(s), w[0], w[1]) && Math.hypot(H[hit][0] - p[0], H[hit][1] - p[1]) > 13)) {
+D.g = { k: hit, p, w, s: r114Copy(s), snap: r114Snap() };
+return;
+}
+}
+const was = D.sel, i = r114Pick(w, p);
+if (i < 0) {
+D.g = { k: "pan", p, px: D.px, py: D.py, tap: true };
+return;
+}
+if (i !== D.sel) {
+D.sel = i;
+r114Say();
+r114Ui();
+}
+const t = D.shapes[D.sel];
+D.g = { k: "move", p, w, x: t.x, y: t.y, snap: r114Snap(), was, again: was === i };
+D.dirty = true;
+}
+function r114PenSnap(w) {
+const D = r114D, k = r114View().k, q = [Math.round(w[0] * 2) / 2, Math.round(w[1] * 2) / 2];
+if (D.sym && Math.abs(q[0] - R114_CX) * k < 13)
+q[0] = R114_CX;
+return q;
+}
+function r114Under(w) {
+const D = r114D, k = r114View().k, out = [];
+for (let i = D.shapes.length - 1; i >= 0; i--) {
+[D.shapes[i]].concat(D.sym && !r114Self(D.shapes[i]) ? [r114Mirror(D.shapes[i])] : []).some((s, tw) => {
+const P = r114World(s), b = r114Box(P), small = Math.max(b.w, b.h) * k < 30;
+const on = r114In(P, w[0], w[1]) || r114Edge(P, w[0], w[1]) * k < (small ? 15 : 6);
+if (on)
+out.push({ i, tw });
+return on;
+});
+}
+return out;
+}
+function r114Pick(w) {
+const D = r114D, L = r114Under(w);
+if (!L.length)
+return -1;
+const g = L.find(o => o.i === D.sel) || L[0];
+if (g.tw)
+D.shapes[g.i] = r114Mirror(D.shapes[g.i]);
+return g.i;
+}
+function r114Stretch(s, o, kx, ky) {
+if (o.type !== "custom") {
+s.type = "custom";
+s.points = r114Pts(Object.assign({}, o, { scale: 1 }));
+o = Object.assign({}, o, { points: s.points.map(p => p.slice()) });
+}
+["points", "holePoints", "cp"].forEach(k => {
+if (o[k])
+s[k] = o[k].map(p => [p[0] * kx, p[1] * ky]);
+});
+}
+function r114Move(e) {
+const D = r114D;
+if (!D.ptrs.has(e.pointerId))
+return;
+const p = r114XY(e), g = D.g;
+D.ptrs.set(e.pointerId, p);
+if (!g)
+return;
+const w = r114From(p[0], p[1]), V = r114View(), s = D.shapes[D.sel];
+D.dirty = true;
+if (g.k === "two") {
+if (D.ptrs.size < 2)
+return;
+const q = [...D.ptrs.values()], k = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) / Math.max(20, g.d), a = Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]) - g.a;
+if (g.s && s) {
+if (!g.on) {
+if (Math.abs(k - 1) < .05 && Math.abs(a) < .08)
+return;
+g.on = true;
+r114Mark(g.snap);
+}
+s.scale = Math.max(.05, Math.min(6, g.s.scale * k));
+s.rotation = r114Turn(g.s.rotation + a * 180 / Math.PI);
+}
+else {
+D.z = Math.max(.5, Math.min(6, g.z * k));
+const mid = [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], kk = r114View().k;
+D.px = g.px - (mid[0] - g.mid[0]) / kk;
+D.py = g.py - (mid[1] - g.mid[1]) / kk;
+}
+return;
+}
+if (g.k === "pan") {
+const dx = p[0] - g.p[0], dy = p[1] - g.p[1];
+if (Math.hypot(dx, dy) > 8)
+g.tap = false;
+if (!g.tap) {
+D.px = Math.max(40, Math.min(360, g.px - dx / V.k));
+D.py = Math.max(-20, Math.min(320, g.py - dy / V.k));
+}
+return;
+}
+if (g.k === "pen") {
+D.pen[g.i] = r114PenSnap(w);
+return;
+}
+if (!s)
+return;
+if (g.k === "pt") {
+let q = [w[0] - s.x, w[1] - s.y];
+if (D.sym && Math.abs(w[0] - R114_CX) * V.k < 8)
+q[0] = R114_CX - s.x;
+q = r114Rot(q, -s.rotation);
+s.cp[g.i] = [q[0] / s.scale, q[1] / s.scale];
+if (g.j === g.i || g.j >= 0) {
+const c = (R114_CX - s.x) / s.scale;
+if (g.j === g.i)
+s.cp[g.i][0] = c;
+else
+s.cp[g.j] = [2 * c - s.cp[g.i][0], s.cp[g.i][1]];
+}
+s.points = s.cv ? r114Curve(s.cp, true, 6) : s.cp.map(o => o.slice());
+return;
+}
+if (!g.moved) {
+if (Math.hypot(p[0] - g.p[0], p[1] - g.p[1]) < 6)
+return;
+g.moved = true;
+r114Mark(g.snap);
+}
+if (g.k === "move") {
+s.x = Math.max(20, Math.min(380, g.x + w[0] - g.w[0]));
+s.y = Math.max(-40, Math.min(330, g.y + w[1] - g.w[1]));
+const off = r114Box(r114World(s)).x - R114_CX;
+D.snap = Math.abs(off) * V.k < 9;
+if (D.snap) {
+s.x -= off;
+if (!g.sn)
+r57Buzz([6]);
+}
+g.sn = D.snap;
+return;
+}
+const L = r114Rot([w[0] - g.s.x, w[1] - g.s.y], -g.s.rotation), L0 = r114Rot([g.w[0] - g.s.x, g.w[1] - g.s.y], -g.s.rotation);
+const lim = k => Math.max(.08, Math.min(12, k));
+if (g.k === "size")
+s.scale = Math.max(.05, Math.min(6, g.s.scale * lim(Math.hypot(L[0], L[1]) / Math.max(2, Math.hypot(L0[0], L0[1])))));
+else if (g.k === "turn")
+s.rotation = r114Turn(g.s.rotation + (Math.atan2(w[1] - g.s.y, w[0] - g.s.x) - Math.atan2(g.w[1] - g.s.y, g.w[0] - g.s.x)) * 180 / Math.PI);
+else if (g.k === "wide")
+r114Stretch(s, g.s, lim(L[0] / Math.max(2, L0[0])), 1);
+else if (g.k === "tall")
+r114Stretch(s, g.s, 1, lim(L[1] / Math.max(2, L0[1])));
+}
+function r114Turn(a) {
+a = (a % 360 + 360) % 360;
+const n = Math.round(a / 15) * 15;
+return +(Math.abs(a - n) < 3 ? n % 360 : a).toFixed(1);
+}
+function r114Up(e) {
+const D = r114D, g = D.g;
+D.ptrs.delete(e.pointerId);
+D.dirty = true;
+D.snap = false;
+if (!g)
+return;
+if (g.k === "two") {
+if (!D.ptrs.size)
+D.g = null;
+return;
+}
+D.g = null;
+if (g.k === "pan" && g.tap && !D.mode) {
+if (D.sel >= 0) {
+D.sel = -1;
+r114Ui();
+}
+return;
+}
+if (g.k === "pt") {
+const s = D.shapes[D.sel], n = r114Norm(s);
+D.shapes[D.sel] = n;
+return;
+}
+if (g.k === "move" && !g.moved && g.again) {
+const L = r114Under(g.w).map(o => o.i), at = L.indexOf(D.sel);
+if (L.length > 1) {
+D.sel = L[(at + 1) % L.length];
+r114Say();
+}
+}
+r114Ui();
+}
+function r114Step(a) {
+const D = r114D, s = D.shapes[D.sel];
+if (!s)
+return;
+const nx = { l: -1, r: 1 }[a] || 0, ny = { u: -1, d: 1 }[a] || 0;
+s.x += nx;
+s.y += ny;
+if (a === "s+" || a === "s-")
+s.scale = Math.max(.05, Math.min(6, s.scale * (a === "s+" ? 1.03 : 1 / 1.03)));
+else if (a === "t+" || a === "t-")
+s.rotation = ((s.rotation + (a === "t+" ? 1 : -1)) % 360 + 360) % 360;
+else if (/^[wh][+-]$/.test(a) && s.type !== "thruster" && s.type !== "window") {
+const k = a[1] === "+" ? 1.03 : 1 / 1.03;
+r114Stretch(s, r114Copy(s), a[0] === "w" ? k : 1, a[0] === "h" ? k : 1);
+}
+D.dirty = true;
+}
+function r114Close() {
+const D = r114D;
+if (!D)
+return;
+r114D = null;
+D.el.remove();
+try {
+renderPlanetFocus();
+}
+catch (error) { }
+}
+function r114Save() {
+const D = r114D, r = v => Math.round(v * 100) / 100, P = a => a ? a.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]) : null;
+if (!D.shapes.length) {
+showShipToast("Add a part or two first");
+return;
+}
+const all = r114All(D.shapes, D.sym).map(s => {
+const o = { type: s.type, x: r(s.x), y: r(s.y), color: s.color, scale: +s.scale.toFixed(3), rotation: s.rotation, points: P(s.points), outlineColor: s.outlineColor, holePoints: P(s.holePoints) };
+if (s.tw)
+o.tw = 1;
+else if (s.cp) {
+o.cp = P(s.cp);
+if (s.cv)
+o.cv = 1;
+}
+return o;
+});
+localStorage.setItem(D.key, JSON.stringify(all));
+try {
+if (typeof mp !== "undefined" && mp.connected && typeof mpBroadcastOwnSave === "function")
+setTimeout(mpBroadcastOwnSave, 300);
+}
+catch (error) { }
+r114Say("arrival");
+showShipToast("Ship saved!");
+r114Close();
+}
+function r114Ask() {
+const D = r114D, a = document.createElement("div");
+a.className = "r114-ask";
+a.innerHTML = "<div><b>Save this ship?</b><p>You've made changes to it.</p><button class=\"y\" data-a=\"save\">Save</button><button data-a=\"quit\">Don't save</button><button data-a=\"stay\">Keep designing</button></div>";
+D.el.appendChild(a);
+}
+function r114Add(P) {
+const D = r114D;
+if (r114All(D.shapes, D.sym).length >= R114_MAX) {
+showShipToast("That's as many parts as a ship can carry");
+return;
+}
+r114Mark();
+const s = r114PartShape(P, D), b = r114Box(r114World(s)), body = D.shapes.filter(o => o.type !== "thruster").map(r114World).filter(q => {
+const o = r114Box(q);
+return o.x0 < R114_CX - 3 && o.x1 > R114_CX + 3;
+});
+if (body.length) {
+const B = r114Box([].concat(...body)), up = B.y - 140;
+if (P.w) {
+s.y += up;
+let edge = R114_CX;
+body.forEach(q => q.forEach((o, i) => {
+const n = q[(i + 1) % q.length];
+if ((o[1] - s.y) * (n[1] - s.y) <= 0 && o[1] !== n[1])
+edge = Math.max(edge, o[0] + (n[0] - o[0]) * (s.y - o[1]) / (n[1] - o[1]));
+}));
+s.x += edge - 4 - b.x0;
+}
+else if (R114_PARTS[D.sub].tab === "Engines")
+s.y += B.y1 - 3 - (P.t === "thruster" ? s.y : b.y0);
+}
+while (D.shapes.some(o => Math.hypot(o.x - s.x, o.y - s.y) < 3 && o.type === s.type))
+s.y += 9;
+D.shapes.push(s);
+D.sel = D.shapes.length - 1;
+r114Say("combo");
+r114Ui();
+}
+function r114Do(a, b) {
+const D = r114D, s = D.shapes[D.sel], i = D.sel;
+D.dirty = true;
+if (a === "close") {
+r114Say();
+return D.changed ? r114Ask() : r114Close();
+}
+if (a === "save")
+return r114Save();
+if (a === "quit") {
+r114Say();
+return r114Close();
+}
+if (a === "stay") {
+r114Say();
+D.el.querySelector(".r114-ask").remove();
+return;
+}
+if (a === "undo")
+return r114Back(D.past, D.next);
+if (a === "redo")
+return r114Back(D.next, D.past);
+if (a === "zin" || a === "zout") {
+r114Say();
+D.z = Math.max(.5, Math.min(6, D.z * (a === "zin" ? 1.35 : 1 / 1.35)));
+if (D.z <= 1.01) {
+r114Fit();
+}
+else if (s && a === "zin") {
+D.px = s.x;
+D.py = s.y;
+}
+return;
+}
+if (a === "tab" || a === "sub") {
+r114Say();
+D[a] = a === "sub" ? +b.dataset.v : b.dataset.v;
+return r114Ui();
+}
+if (a === "part")
+return r114Add(R114_PARTS[D.sub].list[+b.dataset.v]);
+if (a === "pen") {
+r114Say();
+D.mode = "draw";
+D.pen = [];
+D.sel = -1;
+return r114Ui();
+}
+if (a === "pencv") {
+r114Say();
+D.penCv = !D.penCv;
+return r114Ui();
+}
+if (a === "penback") {
+r114Say();
+D.pen.pop();
+return r114Ui();
+}
+if (a === "penx") {
+r114Say();
+D.mode = "";
+return r114Ui();
+}
+if (a === "penok")
+return r114PenDone();
+if (a === "mir") {
+r114Mark();
+if (D.sym) {
+D.shapes = r114All(D.shapes, true).map(o => {
+delete o.tw;
+return o;
+});
+D.sel = -1;
+}
+else {
+D.shapes = r114Pair(D.shapes);
+D.sel = -1;
+}
+D.sym = !D.sym;
+D.mode = D.mode === "points" ? "" : D.mode;
+r114Say(D.sym ? "combo" : "click");
+return r114Ui();
+}
+if (a === "from") {
+r114Mark();
+const L = b.dataset.v === "0" ? DEFAULT_SHIP_STYLE_SHAPES : r58StyleShapes("custom" + b.dataset.v);
+D.shapes = r114Pair(L.map(r114Norm));
+D.sym = true;
+D.sel = -1;
+r114Say("combo");
+r114Fit();
+return r114Ui();
+}
+if (a === "empty") {
+r114Mark();
+D.shapes = [];
+D.sel = -1;
+D.sym = true;
+D.tab = "parts";
+D.sub = 0;
+r114Say();
+r114Fit();
+return r114Ui();
+}
+if (a === "paint") {
+r114Say();
+D.paint = b.dataset.v;
+return r114Ui();
+}
+if (a === "same") {
+r114Say();
+D.same = !D.same;
+return r114Ui();
+}
+if (a === "col") {
+r114Say();
+r114Mark();
+r114Paint(b.dataset.v);
+return r114Ui();
+}
+if (!s)
+return;
+if (a === "pts") {
+r114Say();
+D.mode = D.mode === "points" ? "" : "points";
+D.pt = -1;
+return r114Ui();
+}
+if (a === "ptcv" || a === "ptdel") {
+r114Mark();
+const self = D.sym && r114Self(s);
+r114Grip(s);
+if (a === "ptcv")
+s.cv = s.cv ? 0 : 1;
+else if (D.pt >= 0 && s.cp.length > 4) {
+const j = self ? r114Across(s, D.pt) : -1;
+s.cp = s.cp.filter((q, k) => k !== D.pt && k !== j);
+D.pt = -1;
+}
+s.points = s.cv ? r114Curve(s.cp, true, 6) : s.cp.map(p => p.slice());
+r114Say();
+return r114Ui();
+}
+r114Mark();
+r114Say();
+if (a === "dup") {
+const o = r114Copy(s);
+o.y += 12;
+if (!r114Self(s))
+o.x += s.x >= R114_CX ? 8 : -8;
+D.shapes.splice(i + 1, 0, o);
+D.sel = i + 1;
+}
+else if (a === "flip") {
+const o = r114Mirror(s);
+o.x = s.x;
+D.shapes[i] = o;
+}
+else if (a === "up" && i < D.shapes.length - 1) {
+D.shapes.splice(i, 1);
+D.shapes.splice(D.sel = i + 1, 0, s);
+}
+else if (a === "dn" && i > 0) {
+D.shapes.splice(i, 1);
+D.shapes.splice(D.sel = i - 1, 0, s);
+}
+else if (a === "del") {
+D.shapes.splice(i, 1);
+D.sel = -1;
+D.mode = "";
+}
+r114Ui();
+}
+function r114Paint(col) {
+const D = r114D, s = D.shapes[D.sel], k = D.paint;
+if (!s) {
+D[k === "color" ? "fill" : "glow"] = col;
+return;
+}
+const was = s[k];
+(D.same ? D.shapes.filter(o => o[k] === was) : [s]).forEach(o => o[k] = col);
+if (/^#/.test(col) && s.type !== "thruster")
+D[k === "color" ? "fill" : "glow"] = col;
+D.dirty = true;
+}
+const r114Pics = {};
+function r114Ui(light) {
+const D = r114D, q = c => D.el.querySelector(c), s = D.shapes[D.sel];
+D.dirty = true;
+r114Top();
+const mir = q(".r114-mir");
+mir.classList.toggle("on", D.sym);
+mir.querySelector("span").textContent = D.sym ? "Mirror on" : "Mirror off";
+q(".r114-z").style.display = D.mode === "draw" ? "none" : "";
+q(".r114-tip").textContent = D.mode === "draw" ? "" : D.mode === "points" ? "Drag a corner · tap a faint dot to add one" : s ? "" : D.shapes.length ? "Tap a part to change it" : "Pick a hull below to start";
+let bar = q(".r114-draw");
+if (bar)
+bar.remove();
+if (D.mode === "draw" || D.mode === "points") {
+bar = document.createElement("div");
+bar.className = "r114-draw";
+bar.innerHTML = D.mode === "draw" ? '<button data-a="penx">Cancel</button><button data-a="penback"' + (D.pen.length ? "" : " disabled") + '>Undo point</button><button data-a="pencv" class="' + (D.penCv ? "on" : "") + '">Curvy</button><button class="y" data-a="penok"' + (D.pen.length > 2 ? "" : " disabled") + ">Done</button>" :
+'<button data-a="ptdel"' + (D.pt >= 0 ? "" : " disabled") + '>Remove point</button><button data-a="ptcv" class="' + (s && s.cv ? "on" : "") + '">Curvy</button><button class="y" data-a="pts">Done</button>';
+q(".r114-cv").appendChild(bar);
+q(".r114-tip").style.bottom = "64px";
+q(".r114-z").style.display = "none";
+if (D.mode === "draw" && !D.pen.length)
+q(".r114-tip").textContent = D.sym ? "Tap round an outline. Start and end on the middle line to draw half a hull." : "Tap round the outline of your shape";
+}
+else
+q(".r114-tip").style.bottom = "";
+const act = (a, ic, t, off, on) => '<button data-a="' + a + '" class="' + (a === "del" ? "del " : "") + (on ? "on" : "") + '"' + (off ? " disabled" : "") + ">" + R114_I[ic] + t + "</button>";
+q(".r114-act").innerHTML = act("dup", "dup", "Copy", !s) + act("flip", "flip", "Flip", !s) + act("dn", "dn", "Back", !s || D.sel === 0) + act("up", "up", "Front", !s || D.sel === D.shapes.length - 1) + act("pts", "pts", "Corners", !s || s.type === "thruster" || s.type === "window", D.mode === "points") + act("del", "del", "Delete", !s);
+if (light)
+return;
+q(".r114-tabs").innerHTML = [["parts", "Parts"], ["col", "Colour"], ["adj", "Adjust"], ["from", "Start from"]].map(t => '<button data-a="tab" data-v="' + t[0] + '" class="' + (D.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>").join("");
+const pan = q(".r114-pan"), sc = pan.querySelector(".r114-sc"), keep = sc && pan.dataset.k === D.tab + D.sub ? sc.scrollLeft : 0;
+pan.dataset.k = D.tab + D.sub;
+if (D.tab === "parts") {
+pan.innerHTML = '<div class="r114-sub">' + R114_PARTS.map((g, i) => '<button data-a="sub" data-v="' + i + '" class="' + (D.sub === i ? "on" : "") + '">' + g.tab + "</button>").join("") + '</div><div class="r114-sc"><button class="dr" data-a="pen">' + R114_I.pen + "Draw it</button>" +
+R114_PARTS[D.sub].list.map((P, i) => {
+const id = D.sub + ":" + i + D.fill + D.glow;
+return '<button data-a="part" data-v="' + i + '"><img alt="" src="' + (r114Pics[id] || (r114Pics[id] = r114Thumb([r114PartShape(P, D)], 42))) + '">' + P.n + "</button>";
+}).join("") + "</div>";
+const on = pan.querySelector(".r114-sub .on");
+if (on)
+on.parentNode.scrollLeft = on.offsetLeft - 110;
+}
+else if (D.tab === "col") {
+const k = D.paint, cur = String(s ? s[k] : k === "color" ? D.fill : D.glow).toLowerCase();
+const own = [...new Set([].concat(...D.shapes.map(o => [o.color, o.outlineColor])).filter(c => /^#[0-9a-f]{6}$/i.test(c)).map(c => c.toLowerCase()))].filter(c => !R114_COLS.includes(c)).slice(0, 9);
+const sw = c => '<button data-a="col" data-v="' + c + '" aria-label="' + c + '" class="' + (c === cur ? "on " : "") + (c === R114_CLEAR ? "no" : "") + '" style="background:' + c + '"></button>';
+pan.innerHTML = '<div class="r114-row"><div class="r114-seg"><button data-a="paint" data-v="color" class="' + (k === "color" ? "on" : "") + '">Fill</button><button data-a="paint" data-v="outlineColor" class="' + (k !== "color" ? "on" : "") + '">Glow</button></div>' +
+'<button class="r114-same ' + (D.same ? "on" : "") + '" data-a="same">Change all matching</button></div><div class="r114-pal"><label aria-label="Any colour"><input type="color" value="' + (/^#[0-9a-f]{6}$/i.test(cur) ? cur : "#5ce4ff") + '"></label>' + sw(R114_CLEAR) + own.map(sw).join("") + R114_COLS.map(sw).join("") + "</div>";
+const inp = pan.querySelector("input");
+let first = true;
+inp.addEventListener("input", () => {
+if (first)
+r114Mark();
+first = false;
+r114Paint(inp.value);
+});
+inp.addEventListener("change", () => r114D && r114Ui());
+pan.style.overflowY = "auto";
+}
+else if (D.tab === "adj")
+pan.innerHTML = s ? '<div class="r114-adj">' + [["s", "Size"], ["w", "Width"], ["h", "Height"], ["t", "Turn"]].map(t => '<div class="r114-st">' + t[1] + '<div><button data-r="' + t[0] + '-">−</button><button data-r="' + t[0] + '+">+</button></div></div>').join("") +
+'<div class="r114-pad"><button data-r="l">←</button><button data-r="u">↑</button><button data-r="d">↓</button><button data-r="r">→</button></div></div>' : '<div class="r114-none">Tap a part of the ship first, then fine-tune it here.</div>';
+else {
+const L = [0];
+for (let n = 2; n <= 13; n++)
+L.push(n);
+pan.innerHTML = '<div class="r114-sc big"><button class="dr" data-a="empty">' + R114_I.pen + "Blank</button>" + L.map(n => {
+const id = "s" + n;
+return '<button data-a="from" data-v="' + n + '"><img alt="" src="' + (r114Pics[id] || (r114Pics[id] = r114Thumb((n ? r58StyleShapes("custom" + n) : DEFAULT_SHIP_STYLE_SHAPES).map(r114Norm), 96, .8))) + '">' + (n ? r58Name(n) : "Classic") + "</button>";
+}).join("") + "</div>";
+}
+const now = pan.querySelector(".r114-sc");
+if (now)
+now.scrollLeft = keep;
+}
+setTimeout(function () {
+if (typeof shipCustomizer === "undefined")
+return;
+const open = shipCustomizer.open;
+shipCustomizer.open = function (key, title) {
+key = key || "customShip";
+if (String(key).indexOf("customShip") !== 0)
+return open.apply(this, arguments);
+try {
+initAudio();
+}
+catch (error) { }
+r114Open(key);
+};
+}, 0);
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
@@ -109276,7 +111031,7 @@ orbitalFadeTarget = 0;
 floatingText("ORBITAL SPACE", W / 2, H * .28, "#d79dff");
 updateHUD();
 }
-function shiftOrbitalWorldObjects(dx, dy) {
+function shiftOrbitalWorldObjects__r114(dx, dy) {
 for (const a of asteroids) {
 a.x += dx;
 a.y += dy;
