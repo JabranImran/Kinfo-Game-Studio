@@ -779,8 +779,72 @@ function lbHandle(req,res){
 
 }
 
+/* the game itself can be served from here too, as an offline-ready web
+   app: put game.html, sw.js, manifest.webmanifest and the icons beside
+   this file. Anything missing simply falls back to the status message. */
+const APP_FILES={
+    '/':['game.html','text/html; charset=utf-8'],
+    '/index.html':['game.html','text/html; charset=utf-8'],
+    '/game.html':['game.html','text/html; charset=utf-8'],
+    '/sw.js':['sw.js','text/javascript; charset=utf-8'],
+    '/manifest.webmanifest':['manifest.webmanifest','application/manifest+json'],
+    '/icon-180.png':['icon-180.png','image/png'],
+    '/icon-192.png':['icon-192.png','image/png'],
+    '/icon-512.png':['icon-512.png','image/png']
+};
+
+function serveAppFile(req,res){
+
+    if(req.method!=='GET' && req.method!=='HEAD')
+        return false;
+
+    const path=String(req.url || '/').split('?')[0];
+
+    const entry=APP_FILES[path];
+
+    if(!entry)
+        return false;
+
+    let body;
+
+    try{
+
+        body=fs.readFileSync(require('path').join(__dirname,entry[0]));
+
+    }catch(error){
+
+        return false;
+
+    }
+
+    res.writeHead(200,{
+        'Content-Type':entry[1],
+        'Cache-Control':entry[1].startsWith('image/')?'public, max-age=86400':'no-cache',
+        'Service-Worker-Allowed':'/'
+    });
+
+    res.end(req.method==='HEAD'?undefined:body);
+
+    return true;
+
+}
+
 const server=http.createServer(
     (req,res)=>{
+
+        if(String(req.url || '').split('?')[0]==='/nexus'){
+
+            res.writeHead(200,{
+                'Content-Type':'application/json',
+                'Access-Control-Allow-Origin':'*',
+                'Cache-Control':'no-store'
+            });
+
+            res.end(JSON.stringify(nexusStats()));
+
+            return;
+
+        }
 
         if(String(req.url || '').split('?')[0]==='/leaderboard'){
 
@@ -813,6 +877,402 @@ const server=http.createServer(
 
     }
 );
+
+
+/* =====================================================================
+   THE NEXUS — one shared orbital space for everyone who plays.
+
+   It lives beside the rooms rather than inside them: a client opens a
+   separate connection for it and is placed into a "shard" (an instance
+   of the Nexus). Everyone shares as few shards as possible, so players
+   actually meet. Placement:
+
+     1. the shard you were just in, if your connection dropped;
+     2. a shard where someone from your own room already is (friends
+        stay together, whatever the size of their stations);
+     3. the busiest shard of your rank with a seat left;
+     4. the busiest shard of the nearest other rank with a seat left:
+        company matters more than an even match;
+     5. only when every seat is taken: a fresh one.
+
+   A shard's host reports "slots" (how many more could find a module right
+   away). It breaks ties between shards, but never keeps anyone out.
+   The first member is the shard's host: it runs the shared simulation
+   and everyone else follows it; if it leaves, the longest-standing
+   member takes over. Nothing is stored — a shard lives while someone is
+   in it.
+===================================================================== */
+
+const nexusShards=new Map();
+
+let nexusSeq=1;
+
+const NEXUS_STALE_MS=25*1000;
+
+function nexusHardCap(rank){
+
+    return rank===0?9:12;
+
+}
+
+function nexusOpen(shard){
+
+    return shard.members.size<nexusHardCap(shard.rank);
+
+}
+
+function nexusPick(rank,roomCode,id,leaving){
+
+    const all=[...nexusShards.values()].filter(s => s!==leaving);
+
+    const back=all.find(s => s.members.has(id));
+
+    if(back)
+        return back;
+
+    const best=(a,b) =>
+        (Math.abs(a.rank-rank)-Math.abs(b.rank-rank)) ||
+        ((b.slots>0)-(a.slots>0)) ||
+        (b.members.size-a.members.size) ||
+        (a.createdAt-b.createdAt);
+
+    const open=all.filter(s => s.members.size>0 && nexusOpen(s)).sort(best);
+
+    if(roomCode){
+
+        const friends=open.find(s => [...s.members.values()].some(m => m.roomCode===roomCode));
+
+        if(friends)
+            return friends;
+
+    }
+
+    if(open.length)
+        return open[0];
+
+    if(leaving)
+        return leaving;
+
+    const shard={id:"nx"+(nexusSeq++),rank,members:new Map(),hostId:null,slots:99,createdAt:Date.now()};
+
+    nexusShards.set(shard.id,shard);
+
+    return shard;
+
+}
+
+function nexusSend(ws,message){
+
+    if(ws && ws.readyState===WebSocket.OPEN){
+
+        try{ws.send(JSON.stringify(message));}catch(error){}
+
+    }
+
+}
+
+function nexusBroadcast(shard,message,exceptId){
+
+    const text=JSON.stringify(message);
+
+    shard.members.forEach(m=>{
+
+        if(m.id!==exceptId && m.ws && m.ws.readyState===WebSocket.OPEN){
+
+            try{m.ws.send(text);}catch(error){}
+
+        }
+
+    });
+
+}
+
+function nexusRoster(shard){
+
+    return [...shard.members.values()].map(m => ({id:m.id,name:m.name,colour:m.colour,roomCode:m.roomCode || null}));
+
+}
+
+function nexusLeave(conn){
+
+    const nx=conn.nx;
+
+    if(!nx)
+        return;
+
+    conn.nx=null;
+
+    const shard=nexusShards.get(nx.shardId);
+
+    if(!shard)
+        return;
+
+    shard.members.delete(nx.id);
+
+    if(!shard.members.size){
+
+        nexusShards.delete(shard.id);
+
+        return;
+
+    }
+
+    nexusBroadcast(shard,{type:"nxPeer",id:nx.id,left:true});
+
+    if(shard.hostId===nx.id){
+
+        /* the longest-standing member still flying takes over the simulation */
+        const all=[...shard.members.values()].sort((a,b) => a.joinedAt-b.joinedAt);
+
+        const next=all.find(m => !m.away) || all[0];
+
+        shard.hostId=next.id;
+
+        nexusBroadcast(shard,{type:"nxHost",hostId:shard.hostId});
+
+    }
+
+}
+
+function nexusKey(key){
+
+    return crypto.createHash('sha256').update('nx:'+String(key || '').slice(0,80)).digest('hex').slice(0,24);
+
+}
+
+function nexusStats(){
+
+    let players=0;
+
+    const ranks={};
+
+    let full=0;
+
+    const rooms=[];
+
+    nexusShards.forEach(s=>{
+
+        if(!nexusOpen(s))
+            full++;
+
+        if(rooms.length<60)
+            rooms.push({id:s.id,rank:s.rank,n:s.members.size,cap:nexusHardCap(s.rank)});
+
+        players+=s.members.size;
+
+        ranks[s.rank]=(ranks[s.rank] || 0)+s.members.size;
+
+    });
+
+    return{type:"nxStats",v:2,players,shards:nexusShards.size,full,open:nexusShards.size-full,ranks,rooms};
+
+}
+
+/* true when the message was a Nexus one (handled here, whatever the outcome) */
+function handleNexus(conn,ws,message){
+
+    const t=message.type;
+
+    if(t==="nxStats"){
+
+        nexusSend(ws,nexusStats());
+
+        return true;
+
+    }
+
+    if(t==="nxJoin"){
+
+        const rank=Math.max(0,Math.min(12,Math.floor(Number(message.rank) || 0)));
+
+        const roomCode=message.roomCode?String(message.roomCode).slice(0,12).toUpperCase():null;
+
+        const was=conn.nx && nexusShards.get(conn.nx.shardId);
+
+        /* a player keeps one id for good, so their stations are still theirs after a dropped
+           connection. The key proves it's them; only its hash is kept */
+        const key=nexusKey(message.key);
+
+        let id=/^n[a-z0-9]{8,24}$/.test(String(message.pid || ''))?String(message.pid):conn.player.id;
+
+        nexusShards.forEach(s => {
+
+            const m=s.members.get(id);
+
+            if(m && m.conn!==conn && m.key!==key)
+                id=conn.player.id;
+
+        });
+
+        const shard=nexusPick(rank,roomCode,id,message.move && was && was.members.size===1?was:null);
+
+        if(conn.nx && (conn.nx.shardId!==shard.id || conn.nx.id!==id))
+            nexusLeave(conn);
+
+        /* the same player on an older connection (a phone that went to sleep): this one takes the seat */
+        let since=Date.now();
+
+        nexusShards.forEach(s => {
+
+            const m=s.members.get(id);
+
+            if(!m || m.conn===conn)
+                return;
+
+            if(s===shard){
+
+                since=m.joinedAt;
+
+                m.conn.nx=null;
+
+            }else
+                nexusLeave(m.conn);
+
+            try{m.ws.close();}catch(error){}
+
+        });
+
+        nexusShards.set(shard.id,shard);
+
+        shard.members.set(id,{
+            id,ws,conn,key,
+            name:sanitizeName(message.name),
+            colour:sanitizeColour(message.colour),
+            roomCode,
+            joinedAt:since,
+            lastSeen:Date.now()
+        });
+
+        if(!shard.hostId || !shard.members.has(shard.hostId))
+            shard.hostId=id;
+
+        conn.nx={shardId:shard.id,id};
+
+        nexusSend(ws,{type:"nxJoined",shard:shard.id,id,rank:shard.rank,hostId:shard.hostId,cap:nexusHardCap(shard.rank),members:nexusRoster(shard)});
+
+        nexusSend(ws,nexusStats());
+
+        const me=shard.members.get(id);
+
+        nexusBroadcast(shard,{type:"nxPeer",id,name:me.name,colour:me.colour,roomCode},id);
+
+        return true;
+
+    }
+
+    if(!t.startsWith("nx"))
+        return false;
+
+    const nx=conn.nx;
+
+    const shard=nx && nexusShards.get(nx.shardId);
+
+    if(!shard)
+        return true;
+
+    const me=shard.members.get(nx.id);
+
+    if(me)
+        me.lastSeen=Date.now();
+
+    if(t==="nxLeave"){
+
+        nexusLeave(conn);
+
+        return true;
+
+    }
+
+    if(t==="nxPing"){
+
+        nexusSend(ws,{type:"nxPong"});
+
+        return true;
+
+    }
+
+    /* a member who's landed on a station (out of the flight) can't run the rocks:
+       it hands hosting to someone still flying, if there is anyone */
+    if(t==="nxAway"){
+
+        if(me)
+            me.away=!!message.away;
+
+        if(me && me.away && shard.hostId===nx.id){
+
+            const next=[...shard.members.values()].filter(m => m.id!==nx.id && !m.away).sort((a,b) => a.joinedAt-b.joinedAt)[0];
+
+            if(next){
+
+                shard.hostId=next.id;
+
+                nexusBroadcast(shard,{type:"nxHost",hostId:shard.hostId});
+
+            }
+
+        }
+
+        return true;
+
+    }
+
+    if(t==="nxMeta"){
+
+        if(shard.hostId===nx.id)
+            shard.slots=Math.max(0,Math.floor(Number(message.slots) || 0));
+
+        return true;
+
+    }
+
+    if(t==="nxMsg"){
+
+        const out={type:"nxMsg",from:nx.id,d:message.d || {}};
+
+        if(message.to){
+
+            const target=shard.members.get(String(message.to));
+
+            if(target)
+                nexusSend(target.ws,out);
+
+        }else{
+
+            nexusBroadcast(shard,out,nx.id);
+
+        }
+
+        return true;
+
+    }
+
+    return true;
+
+}
+
+setInterval(()=>{
+
+    const now=Date.now();
+
+    nexusShards.forEach(shard=>{
+
+        shard.members.forEach(m=>{
+
+            if(now-m.lastSeen>NEXUS_STALE_MS){
+
+                try{m.ws.terminate();}catch(error){}
+
+                if(m.conn)
+                    nexusLeave(m.conn);
+
+            }
+
+        });
+
+    });
+
+},15*1000);
+
 
 const wss=new WebSocket.Server({
     server,
@@ -880,6 +1340,9 @@ wss.on(
 
                 conn.player.lastSeen=Date.now();
 
+                if(handleNexus(conn,ws,message))
+                    return;
+
                 if(message.type==='resume'){
 
                     resumePlayer(conn,ws,message);
@@ -944,12 +1407,18 @@ wss.on(
 
         ws.on(
             'close',
-            ()=>markPlayerOffline(conn.player,ws)
+            ()=>{
+                nexusLeave(conn);
+                markPlayerOffline(conn.player,ws);
+            }
         );
 
         ws.on(
             'error',
-            ()=>markPlayerOffline(conn.player,ws)
+            ()=>{
+                nexusLeave(conn);
+                markPlayerOffline(conn.player,ws);
+            }
         );
 
     }
