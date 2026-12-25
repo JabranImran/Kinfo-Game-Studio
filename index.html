@@ -30254,7 +30254,7 @@ return;
 }
 r38Send({ k: "op", op: d }, r38.net.hostId);
 }
-function r38NetOpen(rank) {
+function r38NetOpen__r113(rank) {
 r38NetClose();
 const net = { ws: null, id: null, hostId: null, peers: {}, online: false, solo: false, rank, shard: null, openedAt: r38Now(), lastSt: 0, sentAt: {} };
 r38.net = net;
@@ -30311,7 +30311,7 @@ r38NetSolo(net, was);
 net.ping = setInterval(() => r38NetRaw(net, { type: "nxPing" }), 10000);
 return net;
 }
-function r38NetClose() {
+function r38NetClose__r113() {
 const n = r38.net;
 if (!n)
 return;
@@ -30351,7 +30351,7 @@ r38HostInit();
 r38ApplyPendingBring();
 }
 }
-function r38NetMsg(net, m) {
+function r38NetMsg__r113(net, m) {
 if (m.type === "welcome") {
 net.id = m.id;
 return;
@@ -31032,10 +31032,10 @@ const w = r38.world;
 if (!w || w.kind !== "nexus")
 return;
 const sets = Object.values(w.sets);
-const total = sets.reduce((s, x) => s + r38SetSize(x), 0);
-const unclaimed = sets.filter(s => !s.claim);
 const players = r38Players();
 const rank = w.rank || 0;
+const total = sets.reduce((s, x) => s + (r38SetSize(x) > r38Target(rank) ? 0 : r38SetSize(x)), 0);
+const unclaimed = sets.filter(s => !s.claim);
 const now = r38Now();
 if (now - (w.lastSpawnAt || 0) > 1400) {
 if (rank === 0) {
@@ -35470,7 +35470,7 @@ document.body.appendChild(dock);
 dock.classList.toggle("on", !!r38.dockOffer && !!ride);
 r38Hud(r38HudText());
 }
-function r38ApplyState(ws) {
+function r38ApplyState__r113(ws) {
 const w = r38.world;
 if (!w || w.kind !== "nexus")
 return;
@@ -49609,7 +49609,7 @@ const pos = rows.findIndex(r => r.me) + 1;
 return { rows, pos };
 }
 var r62Drop = { el: null, kind: null, t: 0 };
-function r62ShowDrop(kind, anchor) {
+function r62ShowDrop__r113(kind, anchor) {
 let el = r62Drop.el;
 if (!el) {
 el = document.createElement("div");
@@ -49645,7 +49645,7 @@ if (r62Drop.el)
 r62Drop.el.classList.remove("on");
 r62Drop.kind = null;
 }
-function r62FillDrop() {
+function r62FillDrop__r113() {
 const el = r62Drop.el;
 if (!el || !r62Drop.kind)
 return;
@@ -85256,6 +85256,288 @@ st.textContent = "#r112Win{position:fixed;left:50%;top:calc(env(safe-area-inset-
 ".r112-left{font-size:11px;color:#9fb6d6;margin-bottom:6px;}.r112-line{font-size:12.5px;padding-top:4px;color:#d9e6ff;}.r112-line b{color:#ffe9a8;}" +
 ".r112-tap{margin-top:9px;font:800 10px system-ui;letter-spacing:.14em;color:#8f86b4;}" +
 "@media (max-height:480px){#r112Win{top:8px;width:min(560px,96vw);max-height:calc(100vh - 16px);overflow:auto;}.r112-top{width:150px;}}";
+document.head.appendChild(st);
+})();
+var r113 = { old: false, polled: 0, busy: false };
+function r113Id() {
+try {
+let d = JSON.parse(localStorage.getItem("destroid-nexus-id") || "null");
+if (!d || !/^n[a-z0-9]{8,24}$/.test(d.pid || "") || !d.key) {
+const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => (b % 36).toString(36)).join("");
+d = { pid: "n" + rnd(14), key: rnd(32) };
+localStorage.setItem("destroid-nexus-id", JSON.stringify(d));
+}
+return d;
+}
+catch (error) {
+return r113.tmp || (r113.tmp = { pid: "n" + Math.random().toString(36).slice(2, 12) + "0000", key: String(Math.random()) });
+}
+}
+function r113Http() {
+return typeof MULTIPLAYER_SERVER_URL === "string" && MULTIPLAYER_SERVER_URL ? MULTIPLAYER_SERVER_URL.replace(/^ws/, "http").replace(/\/+$/, "") + "/nexus" : "";
+}
+function r113Poll() {
+const url = r113Http(), now = Date.now();
+if (!url || r113.busy || now - r113.polled < 15000 || typeof fetch !== "function")
+return;
+r113.busy = true;
+r113.polled = now;
+fetch(url, { cache: "no-store" }).then(r => r.text()).then(t => {
+let d = null;
+try {
+d = JSON.parse(t);
+}
+catch (error) { }
+r113.old = !(d && d.type === "nxStats");
+if (!r113.old)
+r38.stats = d;
+}).catch(() => { }).then(() => {
+r113.busy = false;
+});
+}
+setInterval(() => {
+try {
+const map = document.getElementById("starMapView");
+if (!running && (selectedStartPlanet === R38_NEXUS || (map && !map.classList.contains("hidden") && r108Known())))
+r113Poll();
+}
+catch (error) { }
+}, 1500);
+function r38NetOpen(rank) {
+r38NetClose();
+const me = r113Id();
+const net = { ws: null, id: me.pid, hostId: null, peers: {}, online: false, solo: false, rank, shard: null, openedAt: r38Now(), lastSt: 0, sentAt: {}, tries: 0 };
+r38.net = net;
+r113.polled = 0;
+r113Poll();
+net.failTimer = setTimeout(() => {
+if (r38.net === net && !net.online)
+r38NetSolo(net, false);
+}, 3500);
+net.ping = setInterval(() => {
+if (net.online)
+r38NetRaw(net, { type: "nxPing" });
+}, 8000);
+r113Connect(net);
+return net;
+}
+function r113Connect(net) {
+if (r38.net !== net || net.closing)
+return;
+let ws = null;
+try {
+if (typeof MULTIPLAYER_SERVER_URL === "string" && MULTIPLAYER_SERVER_URL)
+ws = new WebSocket(MULTIPLAYER_SERVER_URL);
+}
+catch (error) { }
+if (!ws) {
+r38NetSolo(net, false);
+return;
+}
+net.ws = ws;
+const live = () => r38.net === net && net.ws === ws && !net.closing;
+ws.onopen = () => {
+if (!live()) {
+try {
+ws.close();
+}
+catch (error) { }
+return;
+}
+r113Join(net, false);
+net.quiet = setTimeout(() => {
+if (live() && !net.online)
+r113.old = true;
+}, 6000);
+};
+ws.onmessage = e => {
+if (!live())
+return;
+let m = null;
+try {
+m = JSON.parse(e.data);
+}
+catch (error) {
+return;
+}
+try {
+r38NetMsg(net, m);
+}
+catch (error) {
+console.error("Nexus message failed:", error);
+}
+};
+ws.onclose = () => {
+if (!live())
+return;
+clearTimeout(net.quiet);
+const was = net.online;
+net.online = false;
+if (was) {
+net.tries = 0;
+net.solo = false;
+r38NetSolo(net, true);
+}
+net.tries++;
+net.again = setTimeout(() => r113Connect(net), Math.min(12000, 1500 * net.tries));
+};
+}
+function r113Join(net, move) {
+const me = r113Id();
+r38NetRaw(net, { type: "nxJoin", pid: me.pid, key: me.key, name: r38MyName(), colour: r38MyColour(), rank: net.rank || 0, move: !!move, roomCode: (typeof mp !== "undefined" && mp.connected && mp.roomCode) || null });
+}
+document.addEventListener("visibilitychange", () => {
+const n = r38.net;
+if (document.visibilityState === "visible" && n && !n.online && !n.closing && n.again) {
+clearTimeout(n.again);
+n.again = 0;
+if (!n.ws || n.ws.readyState > 1)
+r113Connect(n);
+}
+});
+function r38NetClose() {
+const n = r38.net;
+if (n) {
+clearTimeout(n.again);
+clearTimeout(n.quiet);
+}
+return r38NetClose__r113.apply(this, arguments);
+}
+function r38NetMsg(net, m) {
+if (m.type === "welcome")
+return;
+if (m.type === "nxStats") {
+r38.stats = m;
+return;
+}
+if (m.type === "nxPeer" && !m.left && m.id === net.id)
+return;
+if (m.type !== "nxJoined")
+return r38NetMsg__r113.apply(this, arguments);
+clearTimeout(net.quiet);
+r113.old = false;
+const w = r38.world, late = net.solo || net.online, had = net.id;
+net.tries = 0;
+net.cap = m.cap || 12;
+if (late && w && w.kind === "nexus") {
+const host = m.hostId === m.id;
+net.solo = false;
+net.peers = {};
+if (m.id !== had)
+r113Rename(w, had, m.id);
+if (!host) {
+net.id = m.id;
+r55Nx.last = 0;
+r55NxTick();
+const ride = r38.ride && w.sets[r38.ride.setId];
+if (ride) {
+const pk = JSON.parse(JSON.stringify(r38Pack(ride, w)));
+r38.pendingBring = { pk, mid: r38.ride.mid, pad: r38.ride.pad || 0 };
+net.late = { set: ride.id, mid: r38.ride.mid, pad: r38.ride.pad || 0 };
+}
+asteroids.length = 0;
+r55Nx.enteredAt = Date.now();
+r55Nx.restored = false;
+}
+}
+const r = r38NetMsg__r113.apply(this, arguments);
+if (late)
+r38Dirty();
+if (r39.landed || (r39.landing && !(running && worldState === "orbital")))
+setTimeout(() => r38.net === net && r38NetRaw(net, { type: "nxAway", away: true }), 150);
+return r;
+}
+function r113Rename(w, a, b) {
+Object.values(w.sets).forEach(s => {
+if (s.claim && s.claim.pid === a)
+s.claim.pid = b;
+if (s.drv === a)
+s.drv = b;
+Object.keys(s.landed || {}).forEach(k => (s.landed[k] || []).forEach(e => {
+if (e && e.pid === a)
+e.pid = b;
+}));
+});
+}
+function r38ApplyState(ws) {
+const net = r38.net, L = net && net.late;
+if (L && ws && ws.sets) {
+if (!L.until)
+L.until = Date.now() + 5000;
+const s = ws.sets[L.set], me = r38MyId();
+if (Date.now() > L.until || !r38.ride || r38.ride.setId !== L.set)
+net.late = null;
+else if (s && s.claim && s.claim.pid === me && (s.mods || []).includes(L.mid)) {
+r38.pendingBring = null;
+s.landed = s.landed || {};
+const l = s.landed[L.mid] || (s.landed[L.mid] = []);
+if (!l.some(e => e && e.pid === me)) {
+l.push({ pid: me, name: r38MyName(), colour: r38MyColour(), pad: L.pad, raw: r59CurRaw() });
+r38Op({ k: "land", set: L.set, mid: L.mid, pad: L.pad, raw: r59CurRaw(), shipId: currentShipId });
+r38Op({ k: "drive", set: L.set });
+}
+s.drv = me;
+}
+else if (s && !(s.claim && s.claim.pid === me)) {
+r38.pendingBring = null;
+net.late = null;
+}
+}
+return r38ApplyState__r113.apply(this, arguments);
+}
+function r113RoomsHtml() {
+const net = r38.net, s = r38.stats, on = net && net.online;
+if (!on) {
+const t = r113.old ? "This game server hasn't been updated for the Nexus yet, so nobody can join you." : "Looking for other players. The server can take up to a minute to wake up.";
+return '<div class="r113"><div class="r62-h">Active rooms</div><div class="r113-wait' + (r113.old ? " bad" : "") + '"><i></i><span>' + t + '</span></div></div>';
+}
+if (!s || !Array.isArray(s.rooms))
+return '<div class="r113"><div class="r62-h">Active rooms</div><div class="r113-wait"><i></i><span>Counting rooms…</span></div></div>';
+const other = s.rooms.some(r => r.id !== net.shard && r.n > 0 && r.n < r.cap);
+return '<div class="r113"><div class="r62-h">Active rooms</div><div class="r113-3"><div><b>' + s.shards + '</b>active</div><div class="ok"><b>' + s.open + '</b>with space</div><div class="no"><b>' + s.full + '</b>full</div></div>' +
+'<div class="r113-rooms">' + s.rooms.slice(0, 18).map(r => '<span class="' + (r.id === net.shard ? "me " : "") + (r.n >= r.cap ? "full" : "") + '"><i style="height:' + Math.round(r.n / r.cap * 100) + '%"></i><em>' + r.n + "/" + r.cap + "</em></span>").join("") + '</div>' +
+(other ? '<button type="button" class="r113-go">Join another room</button>' : '<div class="r113-s">' + (s.shards > 1 ? "Every other room is full. New players will be sent to yours." : "Yours is the only room. Anyone who flies out will join you here.") + '</div>') + '</div>';
+}
+function r62FillDrop() {
+const r = r62FillDrop__r113.apply(this, arguments), el = r62Drop.el;
+try {
+if (el && r62Drop.kind === "score" && r62InNexus() && !r38Peers().length) {
+el.insertAdjacentHTML("beforeend", r113RoomsHtml());
+const b = el.querySelector(".r113-go");
+if (b)
+b.addEventListener("pointerdown", e => {
+e.stopPropagation();
+e.preventDefault();
+sound("click");
+r113Join(r38.net, true);
+});
+const now = Date.now();
+if (now - (r113.asked || 0) > 2500) {
+r113.asked = now;
+if (r38.net && r38.net.online)
+r38NetRaw(r38.net, { type: "nxStats" });
+}
+}
+}
+catch (error) { }
+return r;
+}
+function r62ShowDrop(kind) {
+const r = r62ShowDrop__r113.apply(this, arguments);
+if (kind === "score" && r62Drop.kind && !r38Peers().length) {
+clearTimeout(r62Drop.t);
+r62Drop.t = setTimeout(r62HideDrop, 14000);
+}
+return r;
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = ".r113{margin-top:8px;padding-top:8px;border-top:1px solid rgba(95,243,255,.25);}" +
+".r113-3{display:flex;gap:6px;}.r113-3 div{flex:1;text-align:center;padding:6px 2px;border-radius:10px;background:rgba(255,255,255,.05);font-size:10px;color:#9fb6d6;}.r113-3 b{display:block;font:900 18px system-ui,sans-serif;color:#eafcff;}.r113-3 .ok b{color:#7dffb0;}.r113-3 .no b{color:#ff9d9d;}" +
+".r113-rooms{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}.r113-rooms span{position:relative;width:29px;height:29px;border-radius:9px;overflow:hidden;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(125,255,176,.45);}.r113-rooms span.full{box-shadow:inset 0 0 0 1px rgba(255,157,157,.6);}.r113-rooms span.me{box-shadow:inset 0 0 0 2px #ffd76b;}" +
+".r113-rooms i{position:absolute;left:0;right:0;bottom:0;background:rgba(125,255,176,.3);}.r113-rooms .full i{background:rgba(255,120,120,.32);}.r113-rooms em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 9.5px system-ui,sans-serif;color:#eafcff;}" +
+".r113-s{margin-top:7px;font-size:11px;line-height:1.35;color:#9fb6d6;}.r113-go{width:100%;margin-top:8px;padding:9px;border:0;border-radius:999px;background:linear-gradient(90deg,#5ff3ff,#a9c8ff);color:#06122a;font:900 12px system-ui,sans-serif;}" +
+".r113-wait{display:flex;gap:9px;align-items:center;font-size:11px;line-height:1.35;color:#bcd2ee;}.r113-wait i{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid rgba(95,243,255,.25);border-top-color:#5ff3ff;animation:r113Spin .9s linear infinite;}.r113-wait.bad i{animation:none;border-color:#ff9d9d;}@keyframes r113Spin{to{transform:rotate(360deg)}}";
 document.head.appendChild(st);
 })();
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
