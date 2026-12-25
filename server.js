@@ -895,8 +895,11 @@ const server=http.createServer(
         company matters more than an even match;
      5. only when every seat is taken: a fresh one.
 
-   A shard's host reports "slots" (how many more could find a module right
-   away). It breaks ties between shards, but never keeps anyone out.
+   A shard's host reports "room": how many space modules are still there to
+   be claimed. That is the most players a newcomer may find or make there,
+   so a room closes as its modules run out and ends with one player left.
+   Anyone already inside stays, however full it is, and a player who drops
+   out comes back to their own room. ("slots" breaks ties between shards.)
    The first member is the shard's host: it runs the shared simulation
    and everyone else follows it; if it leaves, the longest-standing
    member takes over. Nothing is stored — a shard lives while someone is
@@ -909,19 +912,29 @@ let nexusSeq=1;
 
 const NEXUS_STALE_MS=25*1000;
 
+/* a player whose connection dropped can come back to their room for this long, even if it has since filled up */
+const NEXUS_SEAT_MS=3*60*1000;
+
 function nexusHardCap(rank){
 
     return rank===0?9:12;
 
 }
 
-function nexusOpen(shard){
+/* the most players a newcomer can bring this room up to */
+function nexusCap(shard){
 
-    return shard.members.size<nexusHardCap(shard.rank);
+    return Math.min(nexusHardCap(shard.rank),shard.room);
 
 }
 
-function nexusPick(rank,roomCode,id,leaving){
+function nexusOpen(shard){
+
+    return shard.members.size<nexusCap(shard);
+
+}
+
+function nexusPick(rank,roomCode,id,leaving,key,move){
 
     const all=[...nexusShards.values()].filter(s => s!==leaving);
 
@@ -929,6 +942,17 @@ function nexusPick(rank,roomCode,id,leaving){
 
     if(back)
         return back;
+
+    const held=!move && all.find(s => {
+
+        const seat=s.seats.get(id);
+
+        return seat && seat.key===key && Date.now()-seat.at<NEXUS_SEAT_MS;
+
+    });
+
+    if(held)
+        return held;
 
     const best=(a,b) =>
         (Math.abs(a.rank-rank)-Math.abs(b.rank-rank)) ||
@@ -953,7 +977,7 @@ function nexusPick(rank,roomCode,id,leaving){
     if(leaving)
         return leaving;
 
-    const shard={id:"nx"+(nexusSeq++),rank,members:new Map(),hostId:null,slots:99,createdAt:Date.now()};
+    const shard={id:"nx"+(nexusSeq++),rank,members:new Map(),seats:new Map(),hostId:null,slots:99,room:99,createdAt:Date.now()};
 
     nexusShards.set(shard.id,shard);
 
@@ -993,7 +1017,7 @@ function nexusRoster(shard){
 
 }
 
-function nexusLeave(conn){
+function nexusLeave(conn,dropped){
 
     const nx=conn.nx;
 
@@ -1006,6 +1030,9 @@ function nexusLeave(conn){
 
     if(!shard)
         return;
+
+    if(dropped && shard.members.has(nx.id))
+        shard.seats.set(nx.id,{key:shard.members.get(nx.id).key,at:Date.now()});
 
     shard.members.delete(nx.id);
 
@@ -1056,7 +1083,7 @@ function nexusStats(){
             full++;
 
         if(rooms.length<60)
-            rooms.push({id:s.id,rank:s.rank,n:s.members.size,cap:nexusHardCap(s.rank)});
+            rooms.push({id:s.id,rank:s.rank,n:s.members.size,cap:Math.max(s.members.size,nexusCap(s))});
 
         players+=s.members.size;
 
@@ -1104,7 +1131,7 @@ function handleNexus(conn,ws,message){
 
         });
 
-        const shard=nexusPick(rank,roomCode,id,message.move && was && was.members.size===1?was:null);
+        const shard=nexusPick(rank,roomCode,id,message.move && was && was.members.size===1?was:null,key,!!message.move);
 
         if(conn.nx && (conn.nx.shardId!==shard.id || conn.nx.id!==id))
             nexusLeave(conn);
@@ -1133,6 +1160,8 @@ function handleNexus(conn,ws,message){
         });
 
         nexusShards.set(shard.id,shard);
+
+        shard.seats.delete(id);
 
         shard.members.set(id,{
             id,ws,conn,key,
@@ -1218,8 +1247,15 @@ function handleNexus(conn,ws,message){
 
     if(t==="nxMeta"){
 
-        if(shard.hostId===nx.id)
+        if(shard.hostId===nx.id){
+
             shard.slots=Math.max(0,Math.floor(Number(message.slots) || 0));
+
+            /* older games don't send it: their rooms keep the fixed limit */
+            if(Number.isFinite(message.room))
+                shard.room=Math.max(0,Math.floor(message.room));
+
+        }
 
         return true;
 
@@ -1263,7 +1299,7 @@ setInterval(()=>{
                 try{m.ws.terminate();}catch(error){}
 
                 if(m.conn)
-                    nexusLeave(m.conn);
+                    nexusLeave(m.conn,true);
 
             }
 
@@ -1408,7 +1444,7 @@ wss.on(
         ws.on(
             'close',
             ()=>{
-                nexusLeave(conn);
+                nexusLeave(conn,true);
                 markPlayerOffline(conn.player,ws);
             }
         );
@@ -1416,7 +1452,7 @@ wss.on(
         ws.on(
             'error',
             ()=>{
-                nexusLeave(conn);
+                nexusLeave(conn,true);
                 markPlayerOffline(conn.player,ws);
             }
         );
