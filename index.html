@@ -5123,6 +5123,10 @@ e.stopImmediatePropagation();
 e.preventDefault();
 }
 }, true);
+window.addEventListener("pointerup", e => {
+if (window.r115Up)
+window.r115Up(e);
+}, true);
 window.addEventListener("error", event => {
 try {
 const box = document.createElement("div");
@@ -17562,7 +17566,7 @@ c.restore();
 c.restore();
 bgDrawPeers(c, now);
 }
-function drawStars() {
+function drawStars__r115() {
 const r = drawStars__orig();
 try {
 bgDraw(ctx);
@@ -29912,8 +29916,8 @@ const R38_BRIDGE = 34;
 const R38_CANNON_R = 200;
 const R38_HOLD_MS = 1100;
 const R38_LAUNCH_MS = 1000;
-const R38_CLAIM_MS = 60000;
-const R38_GARDEN_CLAIM_MS = 180000;
+const R38_CLAIM_MS = 15000;
+const R38_GARDEN_CLAIM_MS = 45000;
 const R38_PSEUDO = { id: R38_NEXUS, name: "The Nexus", tier: 3, requirement: 0, unlockRank: 0, icon: "🌀", x: 50, y: 96, asteroid: "earth" };
 const r38 = {
 nexus: false,
@@ -31012,7 +31016,7 @@ p.x += p.vx * dt;
 p.y += p.vy * dt;
 });
 }
-function r38SpawnModule(size) {
+function r38SpawnModule__r115(size) {
 const w = r38.world;
 const m = r38NewModule(size || 1);
 const a = Math.random() * Math.PI * 2;
@@ -31813,14 +31817,14 @@ r38Toast("STATIONS CAN'T LAND — LAUNCH YOUR SHIP OFF IT TO LAND", "#ffd8a8", "
 }
 }
 const bx = orbitalX, by = orbitalY;
+r115Steer(dt);
 const r = updateOrbital__r38(dt);
 if (worldState !== "orbital" || !r38.ride)
 return r;
 if (!(typeof r36Gate !== "undefined" && r36Gate)) {
 const s = r38.world.sets[r38.ride.setId];
 const n = s ? r38SetSize(s) : 1;
-r38.slow = orbitalDragging ? 1 : Math.max(.22, (r38.slow || 1) - dt * .45);
-const f = .5 * (s ? r38SpeedBoost(s) : 1) / (1 + .05 * (n - 1)) * r38.slow;
+const f = r115Share();
 const dx = orbitalX - bx, dy = orbitalY - by;
 if (Math.hypot(dx, dy) < 600) {
 orbitalX = bx + dx * f + r38.bump.x * dt;
@@ -32769,7 +32773,7 @@ return;
 cx /= n;
 const x = ox + cx, y = oy + minY - 14;
 const size = r38SetSize(set);
-const k = 1 / Math.max(.35, r38.zoom);
+const k = 1 / Math.max(.03, r38.zoom);
 c.save();
 c.textAlign = "center";
 c.font = "800 " + Math.round(10 * k) + "px system-ui";
@@ -32856,8 +32860,6 @@ return;
 e.stopImmediatePropagation();
 if (paused || gameOver || r38.inside)
 return;
-if (onShip)
-return;
 orbitalDragging = true;
 orbitalDragConfirmed = false;
 orbitalDragStartX = e.clientX;
@@ -32873,7 +32875,7 @@ return;
 const dx = e.clientX - p.x, dy = e.clientY - p.y, dur = r38Now() - p.t;
 const vertical = Math.abs(dy) > 55 && Math.abs(dy) > Math.abs(dx) * 1.3 && dur < 1000;
 if (r38.ride) {
-if (p.onShip && vertical) {
+if (p.onShip && vertical && dur < 330) {
 orbitalDragging = false;
 if (dy < 0)
 r38Launch();
@@ -33404,7 +33406,7 @@ shake = Math.max(shake || 0, 8);
 floatingText("ZAPPED BY " + String(d.name || "A RIVAL").toUpperCase() + "'S TOWER", W / 2, H * .34, "#ff9de6");
 }
 r38.wonKeys = {};
-function r38OnWin(d) {
+function r38OnWin__r115(d) {
 if (d.pid !== r38MyId()) {
 r38Toast("🏆 " + String(d.name || "Someone").toUpperCase() + " WON THIS NEXUS", "#ffd23f", "win" + d.pid, 5000);
 return;
@@ -35258,7 +35260,7 @@ function r38AstroOut() {
 if (r38.ride)
 r39LandOn(r38.ride.setId, r38.ride.mid, true);
 }
-function r38RideTap(cx, cy) {
+function r38RideTap__r115(cx, cy) {
 const ride = r38.ride;
 const w = r38.world;
 const set = ride && w.sets[ride.setId];
@@ -35421,7 +35423,7 @@ return;
 }
 const ride = r38.ride;
 const landable = !ride && r38.hover && r38Landable(r38.world.sets[r38.hover.setId], r38.hover.mid) && now - r38.hover.at > 300;
-if (ride && now - ride.t0 > 600) {
+if (ride && now - ride.t0 > 600 && now - ride.t0 < 9000) {
 r38SetArrow("up", "SWIPE UP TO LIFT YOUR SHIP OFF", () => r38Launch());
 r38SetArrow("down", "TAP A MODULE TO LAND ON IT", () => r39LandOn(ride.setId, ride.mid, true));
 }
@@ -35439,7 +35441,7 @@ if (!dock) {
 dock = document.createElement("button");
 dock.id = "r38Dock";
 dock.className = "r38-dock";
-dock.innerHTML = "🔗 DOCK STATIONS";
+dock.innerHTML = R115_DOCK;
 ["pointerdown", "touchstart", "mousedown"].forEach(t => dock.addEventListener(t, e => e.stopPropagation(), { passive: true }));
 dock.addEventListener("click", e => {
 e.stopPropagation();
@@ -35510,6 +35512,7 @@ return true;
 m.dmg = Math.min(1.5, (m.dmg || 0) + .3 * Math.max(1, Math.min(3, d.n || 1)));
 if (m.dmg >= 1 && !m.down) {
 m.down = true;
+r115Deflate(set, m);
 r39EjectOn(set, d.mid, d.by || "A power-up", "dented");
 }
 r38Dirty();
@@ -35549,7 +35552,7 @@ const a = sets[i], b = sets[j];
 if (!a.claim || !b.claim || a.claim.pid === b.claim.pid)
 continue;
 const rel = Math.hypot((a.vx || 0) - (b.vx || 0), (a.vy || 0) - (b.vy || 0));
-if (rel < 28)
+if (rel < 60)
 continue;
 a.mods.forEach(ia => {
 const ma = w.mods[ia], pa = r38ModWorld(a, ia);
@@ -35564,6 +35567,7 @@ if (now - ((r39.ramAt || (r39.ramAt = {}))[key] || 0) < 3000)
 return;
 r39.ramAt[key] = now;
 r39EjectOn(victim[0], victim[1], victim[2].claim.name, "rammed");
+r39HostOp__r60(victim[2].claim.pid, { k: "dmg", mid: victim[1], n: 2, by: victim[2].claim.name });
 });
 });
 }
@@ -35586,7 +35590,7 @@ r38Dirty();
 }
 }
 function r39OnEject(d) {
-const text = d.why === "dented" ? "YOUR MODULE WAS DENTED — EJECTED!" : "RAMMED BY " + String(d.by || "A RIVAL").toUpperCase() + " — EJECTED!";
+const text = d.why === "dented" ? "YOUR MODULE WAS DEFLATED — EJECTED!" : "RAMMED BY " + String(d.by || "A RIVAL").toUpperCase() + " — EJECTED!";
 if (r38.ride && r38.ride.setId === d.set) {
 r38Launch(true);
 r38.bump.x += (Math.random() - .5) * 200;
@@ -35694,7 +35698,7 @@ c.textAlign = "center";
 c.font = "900 " + Math.round(11 / Math.max(.35, r38.zoom)) + "px system-ui";
 c.fillStyle = "#ff9de6";
 c.globalAlpha = .7 + .3 * Math.sin(t * 5);
-c.fillText("DENTED · REINFLATING", x, y + R * .15);
+c.fillText("DEFLATED", x, y + R * .15);
 c.restore();
 }
 }
@@ -35880,7 +35884,7 @@ const what = tok ? r38TokenInfo(tok).icon + " " + r38TokenInfo(tok).name.replace
 const claimTxt = w.kind === "nexus" ? (set.claim && set.claim.pid === r38MyId() ? "Claimed by you" : "Unclaimed") : "Parked in " + ((getPlanet__r39(r39.landed.orbit) || { name: "orbit" }).name) + " orbit";
 const html = '<div class="r39-strip">' +
 (set.mods.length > 1 ? '<button data-r39="prev">◀</button>' : '') +
-'<div class="r39-strip-t"><b>MODULE ' + (i + 1) + ' OF ' + set.mods.length + '</b><span>' + what + (m.down ? ' · <em>dented</em>' : '') + '</span></div>' +
+'<div class="r39-strip-t"><b>MODULE ' + (i + 1) + ' OF ' + set.mods.length + '</b><span>' + what + (m.down ? ' · <em>deflated</em>' : '') + '</span></div>' +
 (set.mods.length > 1 ? '<button data-r39="next">▶</button>' : '') +
 '</div>' +
 '<div class="r39-row2"><span>Station ×' + size + ' · ' + claimTxt + '</span>' +
@@ -36097,7 +36101,7 @@ currentPlanetId = r38.prevPlanet || "earth";
 }
 return enterOrbitalSpace__r39();
 }
-function r38SetupNexus(e) {
+function r38SetupNexus__r115(e) {
 if (!(e && e.resume && r38.world && r38.world.kind === "nexus"))
 return r38SetupNexus__r39(e);
 r38.nexus = true;
@@ -37373,11 +37377,11 @@ c.textAlign = "center";
 c.font = "900 " + Math.max(10, Math.round(R * .16)) + "px system-ui";
 c.fillStyle = "#ff9de6";
 c.globalAlpha = .7 + .3 * Math.sin(t * 5);
-c.fillText("DENTED · REINFLATING", x, y + R * .15);
+c.fillText("DEFLATED", x, y + R * .15);
 c.restore();
 }
 }
-function r41DrawTube(c, a, b, s, t, cut) {
+function r41DrawTube__r115(c, a, b, s, t, cut) {
 const dx = b.X - a.X, dy = b.Y - a.Y, len = Math.hypot(dx, dy) || 1;
 const nx = -dy / len, ny = dx / len;
 c.save();
@@ -37517,7 +37521,7 @@ const m = w.mods[mid];
 if (!m)
 return;
 const p = set.pos[mid];
-r41DrawHull(c, set, m, ox + p.x, oy + p.y, 1, tl, 0, t, {});
+r115Hull(c, set, m, ox + p.x, oy + p.y, t);
 if (r38.hover && r38.hover.mid === m.id && !r38.ride) {
 const ok = r38Landable(set, m.id);
 c.save();
@@ -40677,7 +40681,7 @@ console.error("Station resume failed:", error);
 }
 r43.resumeChecked = true;
 }, 700);
-function r38HudText() {
+function r38HudText__r115() {
 if (r38.ride && !r38.nexus)
 return null;
 return r38HudText__r43();
@@ -47626,7 +47630,7 @@ catch (error) { }
 floatingText("SHIP SALVAGED!", W / 2, H * .3, "#ffe9a8");
 showShipToast("Salvaged a ship — it's waiting for you at " + ((getPlanet(home) || {}).name || "home"));
 }
-function r41DrawOrbitSet(c, set, ox, oy, t) {
+function r41DrawOrbitSet__r115(c, set, ox, oy, t) {
 const r = r41DrawOrbitSet__r60(c, set, ox, oy, t);
 try {
 if (set.salvage && set.salvage.length) {
@@ -49540,7 +49544,7 @@ R38_WORLD_R = sc.nex;
 catch (error) { }
 }
 setInterval(r62SizeTick, 500);
-function r38CameraTick(dt) {
+function r38CameraTick__r115(dt) {
 const ride = r38.ride;
 const w = r38.world;
 r38.camT = r38.camT || { x: 0, y: 0 };
@@ -78983,8 +78987,7 @@ const main = el === mainLeaderboard, tab = main ? r103LB.tab : "points", B = R10
 let h = "";
 if (main) {
 h += '<div class="r103-lb">' + R103_BOARDS.map(b => '<button type="button" data-r103="' + b.id + '" class="' + (b.id === tab ? "on" : "") + '" style="--c:' + b.col + '">' + b.icon + b.name + '</button>').join("") + '</div>';
-if (!r103Name())
-h += '<div class="r103-join"><input maxlength="18" placeholder="Your name on the boards" autocomplete="nickname"><button type="button" data-r103="join">Join</button></div>';
+h += '<div class="r103-join me"><input maxlength="18" placeholder="Your name on the boards" autocomplete="nickname" value="' + escapeHTML(r103Name()).replace(/"/g, "&quot;") + '"><button type="button" data-r103="join">Rename</button></div>';
 }
 h += r103LB.data ? r103Rows(r103LB.data, tab, main ? 50 : 10) : '<div class="r103-msg">' + (r103LB.fail ? "Couldn't reach the leaderboards.<br>Check your connection and try again in a minute." : "Waking the game server…<br>This can take up to a minute.") + '</div>';
 el.innerHTML = h;
@@ -79006,6 +79009,7 @@ const v = (el.querySelector(".r103-join input").value || "").trim().slice(0, 18)
 if (!v)
 return;
 localStorage.setItem("asteroidImpactPlayerName", v);
+document.activeElement && document.activeElement.blur();
 loadLeaderboard(el, status);
 return;
 }
@@ -79027,7 +79031,7 @@ finally {
 r103LB.busy = null;
 }
 const typing = element.querySelector(".r103-join input");
-if (typing && (typing === document.activeElement || typing.value))
+if (typing && typing === document.activeElement)
 return;
 r103Paint(element, statusElement);
 }
@@ -82465,7 +82469,7 @@ o.nex = r108GateR();
 return o;
 }
 var r108G = { bumpAt: 0, entering: 0, done: {} };
-function r36OrbitEdge(distance) {
+function r36OrbitEdge__r115(distance) {
 if (!r38.nexus || !r38.world)
 return r36OrbitEdge__r108.apply(this, arguments);
 const G = r108GateR(), near = r108NearGate(Math.atan2(orbitalY, orbitalX)).off * G < R108_HOLE * .5 + 80, lim = G - R108_BAND * (near ? .78 : .5) - (r38.ride ? r38SetExtent(r38.world.sets[r38.ride.setId] || { mods: [] }, orbitalX, orbitalY) * .5 : 22);
@@ -82685,7 +82689,7 @@ c.restore();
 }
 c.restore();
 }
-function r38DrawCannon(c, x, y, t) {
+function r38DrawCannon__r115(c, x, y, t) {
 try {
 r108DrawRings(c, x, y, t);
 }
@@ -87295,6 +87299,729 @@ catch (error) { }
 r114Open(key);
 };
 }, 0);
+var r115 = { tubes: [], v: { x: 0, y: 0 }, t0: 0, sp: 0, used: 1, h: 0, drag: null, win: null, spr: new Map(), frame: 0, baked: 0, warp: 0, warpAt: 0, rank: null, inside: false, raws: new Map() };
+(function () {
+const at = e => {
+r115.drag = { ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, id: e.pointerId };
+};
+window.addEventListener("pointerdown", e => {
+if (e.target === canvas)
+at(e);
+}, true);
+window.addEventListener("pointermove", e => {
+const d = r115.drag;
+if (d && d.id === e.pointerId) {
+d.x = e.clientX;
+d.y = e.clientY;
+}
+}, true);
+["pointerup", "pointercancel"].forEach(t => window.addEventListener(t, e => {
+if (r115.drag && r115.drag.id === e.pointerId)
+r115.drag = null;
+}, true));
+})();
+function r115Max(set) {
+return 300 * r38SpeedBoost(set) / (1 + .003 * (r38SetSize(set) - 1));
+}
+function r115Steer(dt) {
+const ride = r38.ride, set = ride && r38.world && r38.world.sets[ride.setId], v = r115.v;
+if (!set)
+return;
+if (r115.t0 !== ride.t0) {
+r115.t0 = ride.t0;
+v.x = v.y = 0;
+}
+const n = r38SetSize(set), max = r115Max(set), d = r115.drag;
+let tx = 0, ty = 0, tau = 1.1;
+if (orbitalDragging && d) {
+const dx = d.x - d.ox, dy = d.y - d.oy, L = Math.hypot(dx, dy);
+if (L > 84) {
+d.ox = d.x - dx / L * 84;
+d.oy = d.y - dy / L * 84;
+}
+const k = clamp((L - 7) / 52, 0, 1);
+if (L > 7) {
+tx = dx / L * max * k;
+ty = dy / L * max * k;
+tau = .14 * (1 + Math.min(1.2, n / 120));
+}
+}
+const e = 1 - Math.exp(-dt / tau);
+v.x += (tx - v.x) * e;
+v.y += (ty - v.y) * e;
+r115.sp = Math.hypot(v.x, v.y);
+if (r115.sp > .5)
+orbitalHeading = Math.atan2(v.y, v.x);
+orbitalSpeed = clamp(r115.sp, ORBITAL_MIN_SPEED, ORBITAL_MAX_SPEED);
+r115.used = orbitalSpeed;
+r115.h = orbitalHeading;
+}
+function r115Share() {
+const off = r31AngDiff(orbitalHeading, r115.h);
+if (Math.abs(off) > .01) {
+const c = Math.cos(off), s = Math.sin(off), v = r115.v, x = v.x;
+v.x = (x * c - v.y * s) * .55;
+v.y = (x * s + v.y * c) * .55;
+r115.h = orbitalHeading;
+}
+return r115.sp / Math.max(1, r115.used);
+}
+function r115Box(set) {
+let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+set.mods.forEach(mid => {
+const m = r38.world.mods[mid], p = set.pos[mid];
+if (!m || !p)
+return;
+const R = r38ModR(m);
+x0 = Math.min(x0, p.x - R);
+x1 = Math.max(x1, p.x + R);
+y0 = Math.min(y0, p.y - R);
+y1 = Math.max(y1, p.y + R);
+});
+return { x: set.x + (x0 + x1) / 2 - orbitalX, y: set.y + (y0 + y1) / 2 - orbitalY, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
+}
+function r38CameraTick(dt) {
+const ride = r38.ride, w = r38.world, set = ride && w && w.sets[ride.setId];
+if (!set || r38.cannon)
+return r38CameraTick__r115.apply(this, arguments);
+r38.camT = r38.camT || { x: 0, y: 0 };
+const b = r115Box(set), m = Math.min(W, H);
+r38.zoomT = Math.min(.46, Math.min(W * .6 / b.w, H * .42 / b.h));
+const k = Math.min(1, dt * 3.2), z = Math.max(.01, r38.zoom), lead = .17 * m / z / Math.max(1, r115Max(set));
+r38.zoom += (r38.zoomT - r38.zoom) * k;
+r38.camT = { x: b.x - r115.v.x * lead, y: b.y - r115.v.y * lead };
+const kc = Math.min(1, dt * 7);
+r38.cam.x += (r38.camT.x - r38.cam.x) * kc;
+r38.cam.y += (r38.camT.y - r38.cam.y) * kc;
+}
+function r38RideTap(cx, cy) {
+const ride = r38.ride, set = ride && r38.world.sets[ride.setId];
+if (set) {
+const L = r38ToLogical(cx, cy), x = L.x - W / 2 + orbitalX, y = L.y - H / 2 + orbitalY;
+let best = null, d = 22 / Math.max(.01, r38.zoom);
+set.mods.forEach(mid => {
+const c = r38ModWorld(set, mid), q = Math.hypot(x - c.x, y - c.y);
+if (q < d) {
+d = q;
+best = mid;
+}
+});
+if (best)
+return r39LandOn(set.id, ride.mid, true, best);
+}
+return r38RideTap__r115.apply(this, arguments);
+}
+function r115Raw(raw) {
+if (!raw)
+return 0;
+let n = r115.raws.get(raw);
+if (!n) {
+if (r115.raws.size > 300)
+r115.raws.clear();
+r115.raws.set(raw, n = r115.raws.size + 1);
+}
+return n;
+}
+function r115Hull(c, set, m, x, y, t) {
+r115Tubes(c);
+const M = c.getTransform(), a = Math.hypot(M.a, M.b), R = r38ModR(m), ext = R * 1.5 + 14;
+const sx = M.a * x + M.c * y + M.e, sy = M.b * x + M.d * y + M.f, far = ext * 1.3 * a;
+if (sx < -far || sy < -far || sx > c.canvas.width + far || sy > c.canvas.height + far)
+return;
+if (r115.now !== t) {
+r115.now = t;
+r115.baked = 0;
+r115.frame++;
+}
+const q = clamp(Math.pow(2, Math.ceil(Math.log2(Math.max(.03, a)) * 2) / 2), .06, 3);
+let S = r115.spr.get(m.id), key = S && S.key;
+if (!S || S.q !== q || r115.frame >= S.look) {
+const parked = r39ParkedNow(m), claim = set.claim, dent = Math.min(1, m.dmg || 0);
+key = [m.size, m.rot.toFixed(2), claim ? claim.colour : "", r38UsedPorts(set, m.id).join(""), r39CoreToken(m) || "", r39CoreStruct(m) || "", r39HasShopCore(m) ? 1 : 0,
+(m.towers || []).map(w => w ? (w.sat ? w.sat.type : 1) : 0).join(), parked.map(p => p.id + ":" + r115Raw(p.raw)).join(), Math.round(dent * 8)].join("|");
+if (S)
+S.look = r115.frame + 5 + (m.id.charCodeAt(m.id.length - 1) % 3);
+}
+if (!S || S.key !== key || S.q !== q) {
+if (r115.baked < (S ? 5 : 16)) {
+r115.baked++;
+const cv = document.createElement("canvas"), was = m.down;
+cv.width = cv.height = Math.ceil(ext * 2 * q);
+const g = cv.getContext("2d");
+g.scale(q, q);
+g.translate(ext, ext);
+m.down = false;
+try {
+r41DrawHull(g, set, m, 0, 0, 1, R41_TILT_ORBIT, 0, 1, {});
+}
+finally {
+m.down = was;
+}
+S = { key, q, cv, look: r115.frame + 6 };
+if (r115.spr.size > 420)
+r115.spr.delete(r115.spr.keys().next().value);
+r115.spr.delete(m.id);
+r115.spr.set(m.id, S);
+}
+else if (!S) {
+c.fillStyle = "#aab6ca";
+c.beginPath();
+c.arc(x, y, R, 0, Math.PI * 2);
+c.fill();
+return;
+}
+}
+if (m.down) {
+const f = Math.sin(t * 5 + m.rot * 9) * .03;
+c.save();
+c.translate(x, y + R * .2);
+c.scale(1.06 + f, .7 - f);
+c.globalAlpha = .86;
+c.drawImage(S.cv, -ext, -ext - R * .2, ext * 2, ext * 2);
+c.restore();
+const k = 1 / Math.max(a / (c.canvas.width / W), .03);
+c.save();
+c.textAlign = "center";
+c.font = "900 " + Math.max(R * .15, 8 * k) + "px system-ui";
+c.fillStyle = "#ff9de6";
+c.shadowColor = "#000";
+c.shadowBlur = 4;
+c.globalAlpha = .7 + .3 * Math.sin(t * 5);
+c.fillText("DEFLATED", x, y + R * .1);
+c.restore();
+return;
+}
+c.drawImage(S.cv, x - ext, y - ext, ext * 2, ext * 2);
+if (R * a > 34) {
+const P = r41Proj(x, y, 1, R41_TILT_ORBIT, 0), used = r38UsedPorts(set, m.id);
+for (let k = 0; k < 3; k++) {
+const an = r38PortAngle(m, k);
+if (used.includes(k) || P(Math.cos(an) * R, Math.sin(an) * R, 0).D < 0)
+continue;
+const p = P(Math.cos(an) * (R + 6), Math.sin(an) * (R + 6), 0);
+c.fillStyle = Math.floor(t * 1.5 + k) % 2 ? "#7dffb0" : "#2f6e52";
+c.beginPath();
+c.arc(p.X, p.Y, 2.8, 0, Math.PI * 2);
+c.fill();
+}
+}
+}
+function r41DrawTube(c, a, b, s, t, cut) {
+if (cut || c !== ctx || worldState !== "orbital" || !running)
+return r41DrawTube__r115.apply(this, arguments);
+const z = r38.zoom;
+if (z > .5)
+return r41DrawTube__r115.apply(this, arguments);
+r115.tubes.push(a.X, a.Y, b.X, b.Y);
+}
+function r115Tubes(c) {
+const T = r115.tubes;
+if (!T.length)
+return;
+c.save();
+c.lineCap = "butt";
+c.beginPath();
+for (let i = 0; i < T.length; i += 4) {
+c.moveTo(T[i], T[i + 1]);
+c.lineTo(T[i + 2], T[i + 3]);
+}
+[["#232b42", 20], ["#cfd8e6", 16], ["#eef3fa", 7]].forEach(q => {
+c.strokeStyle = q[0];
+c.lineWidth = q[1];
+c.stroke();
+});
+if (r38.zoom > .12) {
+c.strokeStyle = "rgba(60,74,108,.75)";
+c.lineWidth = 16;
+c.setLineDash([2.4, 7]);
+c.stroke();
+}
+c.restore();
+T.length = 0;
+}
+function r41DrawOrbitSet(c, set, ox, oy, t) {
+const r = r41DrawOrbitSet__r115.apply(this, arguments);
+try {
+const w = r38.world, me = r38MyId(), z = Math.max(.02, r38.zoom);
+Object.keys(set.landed || {}).forEach(mid => {
+const m = w.mods[mid], p = set.pos[mid], L = (set.landed[mid] || []).filter(Boolean);
+if (!m || !p || !L.length)
+return;
+const e = L[0], mine = e.pid === me, R = r38ModR(m), x = ox + p.x, y = oy + p.y, col = e.colour || (set.claim && set.claim.colour) || "#6ee7ff", k = .5 + .5 * Math.sin(t * 3.4);
+const rr = Math.max(R * 1.16, 15 / z);
+c.save();
+c.globalCompositeOperation = "lighter";
+const g = c.createRadialGradient(x, y, rr * .8, x, y, rr * 1.6);
+g.addColorStop(0, r38Hex(col, 0));
+g.addColorStop(.2, r38Hex(col, .26 + .2 * k));
+g.addColorStop(1, r38Hex(col, 0));
+c.fillStyle = g;
+c.beginPath();
+c.arc(x, y, rr * 1.6, 0, Math.PI * 2);
+c.fill();
+c.globalCompositeOperation = "source-over";
+c.lineWidth = Math.max(4, 2.2 / z);
+c.strokeStyle = "#ffffff";
+c.globalAlpha = .75 + .25 * k;
+c.beginPath();
+c.arc(x, y, rr, 0, Math.PI * 2);
+c.stroke();
+c.fillStyle = mine ? col : "#ff6f8d";
+const s = Math.max(R * .2, 5.5 / z), d = rr + s * (.7 + k * .7);
+for (let i = 0; i < 4; i++) {
+const an = i * Math.PI / 2 + Math.PI / 4 + t * .35;
+c.save();
+c.translate(x + Math.cos(an) * d, y + Math.sin(an) * d);
+c.rotate(an + Math.PI);
+c.beginPath();
+c.moveTo(s, 0);
+c.lineTo(-s * .6, s * .75);
+c.lineTo(-s * .25, 0);
+c.lineTo(-s * .6, -s * .75);
+c.closePath();
+c.fill();
+c.restore();
+}
+c.restore();
+if (!mine && e.raw && !r39ParkedNow(m).some(q => q.id === e.shipId)) {
+const o = r38PadOffset(m, e.pad || 0), st = Math.sin(R41_TILT_ORBIT), ct = Math.cos(R41_TILT_ORBIT), h = Math.sqrt(Math.max(0, R * R * .98 - o.x * o.x - o.y * o.y));
+r38DrawShip(c, x + o.x, y + o.y * ct - h * st - 10, -Math.PI / 2, col, null, e.raw, .6 * R59K);
+}
+});
+}
+catch (error) { }
+return r;
+}
+function r115Deflate(set, m) {
+const c = set.claim;
+if (!c || !c.awayAt || r38OwnerShipsOn(set))
+return;
+const cut = r38HoldMs(set) / Math.max(1, set.mods.length);
+c.awayAt -= cut;
+r38Broadcast((cut < 1000 ? (cut / 1000).toFixed(1) : Math.round(cut / 1000)) + " seconds knocked off " + c.name + "'s claim", "#ff9de6");
+r38Dirty();
+}
+setInterval(() => {
+try {
+const w = r38.world;
+if (!running || paused || worldState !== "orbital" || !r38.nexus || !w || r38.ride || r38.cannon || orbitalSpeed < ORBITAL_MAX_SPEED * .5)
+return;
+const now = Date.now(), me = r38MyId();
+for (const id in w.sets) {
+const set = w.sets[id];
+if (!set.claim || set.claim.pid === me)
+continue;
+for (const mid of set.mods) {
+const m = w.mods[mid], q = r38ModWorld(set, mid), dx = orbitalX - q.x, dy = orbitalY - q.y, d = Math.hypot(dx, dy) || 1;
+if (!m || m.down || d > r38ModR(m) * .95 || now - (r60CrashAt[mid] || 0) < 900)
+continue;
+r60CrashAt[mid] = now;
+r38Op({ k: "dmg", mid, n: 1, by: r38MyName() });
+const out = r38ModR(m) * 1.18 - d;
+r38MoveMe(dx / d * out, dy / d * out);
+orbitalHeading = Math.atan2(dy, dx);
+orbitalSpeed = Math.max(orbitalSpeed * .6, ORBITAL_MAX_SPEED * .35);
+shake = Math.max(shake || 0, 8);
+floatingText("DENTED", W / 2, H * .44, "#ff9de6");
+sound("hit");
+r57Buzz([20, 30, 20]);
+return;
+}
+}
+}
+catch (error) { }
+}, 90);
+function r38SpawnModule() {
+const set = r38SpawnModule__r115.apply(this, arguments);
+try {
+const m = r38.world.mods[set.mods[0]], rec = r39Rec(m), mats = Object.keys(MATERIALS).filter(k => !r39MatTok(k)), n = Math.min(8, 2 + Math.floor(Math.random() * 2) + Math.floor(Math.log2(m.size || 1)));
+for (let i = 0; i < n; i++) {
+const k = mats[Math.floor(Math.random() * mats.length)];
+rec.materialBanks[k] = (rec.materialBanks[k] || 0) + 1 + Math.floor(Math.random() * 3);
+}
+const items = Object.keys(SHOP_ITEMS).filter(k => SHOP_ITEMS[k].cost > 0);
+if (items.length && Math.random() < .6) {
+const wt = items.map(k => 1 / (6 + SHOP_ITEMS[k].cost));
+let r = Math.random() * wt.reduce((a, b) => a + b, 0), i = 0;
+while (i < items.length - 1 && (r -= wt[i]) > 0)
+i++;
+rec.itemStock[items[i]] = (rec.itemStock[items[i]] || 0) + 1;
+}
+if (Math.random() < .4)
+rec.snackStock = (rec.snackStock || 0) + 1 + Math.floor(Math.random() * 2);
+}
+catch (error) { }
+return set;
+}
+const R115_STAY = 60000;
+function r38OnWin(d) {
+const r = r38OnWin__r115.apply(this, arguments);
+if (d && d.pid === r38MyId() && d.why !== "home" && r38.nexus)
+r115.win = { set: d.set, rank: d.rank, until: Date.now() + R115_STAY, seen: Date.now() };
+return r;
+}
+setInterval(() => {
+const G = r115.win;
+if (!G)
+return;
+try {
+const w = r38.world, now = Date.now();
+if (gameOver || (!r38.nexus && !(r39.landed && r39.landed.kind === "nexus") && !(r39.landing && r39.landing.kind === "nexus")) || (w && w.kind === "nexus" && !w.sets[G.set])) {
+r115.win = null;
+return;
+}
+if (!running || paused || worldState !== "orbital" || r38.cannon) {
+G.until += now - G.seen;
+G.seen = now;
+G.until = Math.max(G.until, now + 12000);
+return;
+}
+G.seen = now;
+if (now >= G.until)
+r115Next();
+}
+catch (error) { }
+}, 250);
+function r115Next() {
+const w = r38.world, G = r115.win, set = w && w.sets[G.set];
+r115.win = null;
+if (!set)
+return;
+const ride = r38.ride && r38.ride.setId === set.id ? r38.ride : null, pk = r38Pack(set, w), mid = ride ? ride.mid : set.mods[0], pad = ride ? ride.pad : 0;
+pk.mid = mid;
+pk.pad = pad;
+pk.raw = r59CurRaw();
+const rank = r38RankFor(pk.mods.reduce((s, x) => s + (x.size || 1), 0));
+try {
+r55Nx.last = 0;
+r55NxTick();
+}
+catch (error) { }
+r39.keepNexus = false;
+r38LeaveNexus();
+r38HideArrows();
+r55Nx.enteredAt = 0;
+r55Nx.restored = false;
+asteroids = [];
+orbitalDragging = false;
+worldState = "interplanetary";
+r38.zoom = r38.zoomT = 1;
+r38.cam = { x: 0, y: 0 };
+r115.pending = performance.now();
+sound("arrival");
+r57Buzz([20, 40, 60]);
+floatingText("NEXT MATCH · RANK " + rank, W / 2, H * .3, "#ffe9a8");
+setTimeout(() => {
+if (!running || gameOver)
+return;
+r38.entering = { nexus: true, pk, mid, pad };
+currentPlanetId = R38_NEXUS;
+enterOrbitalSpace();
+}, 2400);
+}
+function r38SetupNexus() {
+const a = r38MyId(), r = r38SetupNexus__r115.apply(this, arguments), b = r38MyId();
+if (a !== b && r38.world && r38.world.kind === "nexus")
+r113Rename(r38.world, a, b);
+return r;
+}
+function r38HudText() {
+const G = r115.win;
+if (G && r38.nexus) {
+const s = Math.max(0, Math.ceil((G.until - Date.now()) / 1000));
+return { t: "YOU WON THIS NEXUS", s: "Fly your station into the glowing core to take it home", b: "Next match in " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") };
+}
+return r38HudText__r115.apply(this, arguments);
+}
+function r38DrawCannon(c, x, y, t) {
+const r = r38DrawCannon__r115.apply(this, arguments);
+if (!r115.win)
+return r;
+try {
+const z = Math.max(.02, r38.zoom), G = r108GateR(), k = .5 + .5 * Math.sin(t * 3), view = Math.hypot(W, H) / 2 / z + 100, d = Math.hypot(orbitalX + r38.cam.x, orbitalY + r38.cam.y), at = Math.atan2(orbitalY + r38.cam.y, orbitalX + r38.cam.x);
+c.save();
+c.globalCompositeOperation = "lighter";
+c.lineCap = "round";
+const ring = (R, w0, al) => {
+if (Math.abs(d - R) > view + w0)
+return;
+const s = d < view ? Math.PI : Math.min(Math.PI, view * 1.2 / Math.max(60, Math.min(R, d)) + .05);
+[[2.6, .13], [1.4, .25], [.5, .8]].forEach(q => {
+c.globalAlpha = al * q[1];
+r108Arc(c, x, y, R, at - s, at + s, w0 * q[0], "#ffd76b");
+});
+};
+for (let i = 1; i <= Math.max(1, (r38.world && r38.world.rank) || 0); i++)
+ring(r108RankR(i), 60, .55 + .45 * k);
+for (let i = 0; i < 5; i++) {
+const f = 1 - ((t * .22 + i / 5) % 1);
+ring(120 + f * f * G * .8, Math.max(16, 3 / z), Math.min(1, (1 - f) * 2.2) * .8);
+}
+c.globalAlpha = .55 + .45 * k;
+const g = c.createRadialGradient(x, y, 20, x, y, 520);
+g.addColorStop(0, "rgba(255,245,205,.95)");
+g.addColorStop(.3, "rgba(255,210,95,.5)");
+g.addColorStop(1, "rgba(255,180,60,0)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(x, y, 520, 0, Math.PI * 2);
+c.fill();
+c.restore();
+const sx = (x - W / 2 - r38.cam.x) * z, sy = (y - H / 2 - r38.cam.y) * z;
+if (Math.abs(sx) > W / 2 - 30 || Math.abs(sy) > H / 2 - 120) {
+const an = Math.atan2(sy, sx), f = Math.min((W / 2 - 38) / Math.max(.01, Math.abs(Math.cos(an))), (H / 2 - 150) / Math.max(.01, Math.abs(Math.sin(an))));
+c.save();
+c.translate(W / 2 + r38.cam.x + Math.cos(an) * f / z, H / 2 + r38.cam.y + Math.sin(an) * f / z);
+c.scale(1 / z, 1 / z);
+c.fillStyle = "#ffd76b";
+c.shadowColor = "#ffb020";
+c.shadowBlur = 14;
+c.globalAlpha = .75 + .25 * k;
+c.rotate(an);
+for (let i = 0; i < 2; i++) {
+c.beginPath();
+c.moveTo(15 - i * 13, 0);
+c.lineTo(-3 - i * 13, 11);
+c.lineTo(2 - i * 13, 0);
+c.lineTo(-3 - i * 13, -11);
+c.fill();
+}
+c.restore();
+}
+}
+catch (error) { }
+return r;
+}
+function r36OrbitEdge(distance) {
+if (!r38.nexus || !r38.world)
+return r36OrbitEdge__r115.apply(this, arguments);
+const G = r108GateR(), w = r38.world;
+let d = Math.hypot(orbitalX, orbitalY);
+if (r115.world !== w) {
+r115.world = w;
+r115.G = G;
+r115.inside = false;
+}
+if (r115.G !== G) {
+const was = r115.G, k = was - d < 900 ? Math.max(300, G - Math.max(R108_BAND + 40, was - d)) : d * G / was;
+r115.G = G;
+r115.inside = false;
+if (d > 1 && !r38.cannon) {
+r38MoveMe(orbitalX / d * k - orbitalX, orbitalY / d * k - orbitalY);
+if (r38.ride)
+r38FollowRide(0);
+}
+d = Math.hypot(orbitalX, orbitalY);
+}
+if (d < G - R108_BAND - 90)
+r115.inside = true;
+if (!r38.ride && !r38.cannon) {
+const out = Math.cos(orbitalHeading) * orbitalX / Math.max(1, d) + Math.sin(orbitalHeading) * orbitalY / Math.max(1, d);
+if (d > G - 150 && !(r115.inside && out > .15)) {
+const k = (G - R108_BAND - 20) / d;
+r38MoveMe(orbitalX * k - orbitalX, orbitalY * k - orbitalY);
+if (out > 0)
+orbitalHeading = Math.atan2(-orbitalY, -orbitalX);
+return;
+}
+}
+return r36OrbitEdge__r115.apply(this, arguments);
+}
+function r115Travelling() {
+if (!running || gameOver || worldState !== "interplanetary")
+return false;
+const el = document.getElementById("starMapView");
+return !el || el.classList.contains("hidden");
+}
+function drawStars() {
+const now = performance.now(), dt = Math.min(.1, (now - (r115.warpAt || now)) / 1000), go = r115Travelling();
+r115.warpAt = now;
+r115.warp = clamp(r115.warp + (go ? dt / .45 : -dt / .8), 0, 1);
+if (!running)
+r115.warp = 0;
+const k = r115.warp;
+if (k >= 1) {
+r115Warp(ctx, 1, now / 1000);
+return;
+}
+const r = drawStars__r115.apply(this, arguments);
+if (k > 0)
+r115Warp(ctx, k, now / 1000);
+return r;
+}
+function r115Warp(c, k, t) {
+const e = k * k * (3 - 2 * k), vx = W / 2 + Math.sin(t * .9) * W * .05, vy = -H * .16, D = Math.hypot(W, H) * 1.35;
+c.save();
+c.fillStyle = "rgba(3,4,20," + e * .86 + ")";
+c.fillRect(0, 0, W, H);
+c.globalCompositeOperation = "lighter";
+const cols = ["90,120,255", "150,80,255", "60,220,255", "255,90,210", "80,255,210"];
+const sm = r115.haze || (r115.haze = document.createElement("canvas")), kw = Math.ceil(W / 14), kh = Math.ceil(H / 14);
+if (sm.width !== kw || sm.height !== kh) {
+sm.width = kw;
+sm.height = kh;
+}
+const h = sm.getContext("2d");
+h.setTransform(1, 0, 0, 1, 0, 0);
+h.clearRect(0, 0, kw, kh);
+h.setTransform(kw / W, 0, 0, kh / H, 0, 0);
+h.globalCompositeOperation = "lighter";
+for (let i = 0; i < 8; i++) {
+const an = .1 + (i + .5) / 8 * (Math.PI - .2), col = cols[i % 5], w0 = .045 + .03 * Math.sin(t * 1.7 + i * 2);
+const g = h.createLinearGradient(vx, vy, vx + Math.cos(an) * D, vy + Math.sin(an) * D);
+g.addColorStop(0, "rgba(" + col + ",0)");
+g.addColorStop(.3, "rgba(" + col + ",.14)");
+g.addColorStop(1, "rgba(" + col + ",.5)");
+h.fillStyle = g;
+h.beginPath();
+h.moveTo(vx, vy);
+for (let s = 0; s < 2; s++)
+for (let j = 1; j <= 14; j++) {
+const f = s ? (15 - j) / 14 : j / 14, wb = Math.sin(f * 7 - t * 6.5 + i * 1.9) * .07 * f + Math.sin(f * 13 - t * 9 + i) * .02 * f;
+const b = an + wb + (s ? w0 : -w0) * (.4 + f);
+h.lineTo(vx + Math.cos(b) * D * f, vy + Math.sin(b) * D * f);
+}
+h.closePath();
+h.fill();
+}
+c.imageSmoothingEnabled = true;
+c.imageSmoothingQuality = "high";
+c.globalAlpha = e;
+c.drawImage(sm, 0, 0, W, H);
+c.globalAlpha = 1;
+c.lineCap = "round";
+for (let i = 0; i < 170; i++) {
+const h = Math.abs(Math.sin(i * 127.1) * 43758.5453) % 1, h2 = Math.abs(Math.sin(i * 311.7) * 24634.63) % 1;
+const an = .05 + h * (Math.PI - .1), f = (t * (1.1 + h2 * 1.5) + h2 * 7) % 1, r0 = f * f * D, len = (.02 + .2 * f * f) * D * e;
+const wob = Math.sin(f * 8 - t * 7 + i) * .012 * e, x0 = vx + Math.cos(an + wob) * r0, y0 = vy + Math.sin(an + wob) * r0;
+c.globalAlpha = e * Math.min(1, f * 2.4) * (.35 + .65 * h2);
+c.strokeStyle = h2 > .72 ? "#ffffff" : h2 > .45 ? "#a9dcff" : h2 > .2 ? "#8f9bff" : "#e3a6ff";
+c.lineWidth = .6 + f * f * 2.6;
+c.beginPath();
+c.moveTo(x0, y0);
+c.lineTo(vx + Math.cos(an + wob * .4) * (r0 + len), vy + Math.sin(an + wob * .4) * (r0 + len));
+c.stroke();
+}
+for (let i = 0; i < 3; i++) {
+const f = (t * 1.25 + i / 3) % 1;
+c.globalAlpha = e * (1 - f) * .3;
+c.strokeStyle = "#9fe8ff";
+c.lineWidth = 2.5 * (1 - f) + .5;
+c.beginPath();
+c.ellipse(W / 2, H / 2 + f * 70, 34 + f * 92, (20 + f * 40), 0, Math.PI * 1.05, Math.PI * 1.95, true);
+c.stroke();
+}
+c.restore();
+}
+setInterval(() => {
+try {
+const now = performance.now();
+if (!r115Travelling() || paused) {
+r115.since = now;
+return;
+}
+if (now - r115.since < 7000)
+return;
+r115.since = now;
+const id = destinationPlanetId;
+if (id && getPlanet(id)) {
+currentPlanetId = id;
+destinationPlanetId = null;
+enterAsteroidField(true);
+}
+else
+openStarMap("destination");
+}
+catch (error) { }
+}, 500);
+(function () {
+let g = null;
+window.addEventListener("pointerdown", e => {
+g = null;
+try {
+const cv = document.getElementById("planetFocusCanvas");
+if (e.target !== cv || running || roamingActive || !r109Bay() || !(r33FactoryPick[R38_NEXUS] > 0) || !resolveLaunchShip(getShips(R38_NEXUS) || []) || document.querySelector(".holo.on,.r92-ov"))
+return;
+const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+if (x > .2 && x < .8 && y > .24 && y < .8)
+g = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+}
+catch (error) { }
+}, true);
+window.addEventListener("pointerdown", e => {
+if (g && g.id !== e.pointerId)
+g = null;
+}, true);
+window.r115Up = e => {
+const q = g;
+g = null;
+if (!q || q.id !== e.pointerId || running || roamingActive || !r109Bay())
+return;
+const dx = e.clientX - q.x, dy = e.clientY - q.y;
+if (dy < -56 && Math.abs(dy) > Math.abs(dx) * 1.2 && performance.now() - q.t < 1500) {
+setTimeout(() => {
+worldHideBubble();
+sound("click");
+launchWithAnimation();
+}, 0);
+}
+};
+})();
+function r115Callsign() {
+let n = "";
+try {
+n = localStorage.getItem("destroid-callsign") || "";
+}
+catch (error) { }
+if (!n) {
+const A = "Cosmic Lunar Solar Astro Nova Turbo Neon Comet Orbit Zero Plasma Swift Brave Lucky Rusty Stormy Silent Mighty Fuzzy Jolly Crispy Nimble Dizzy Frosty Golden Violet Cobalt Quasar Meteor Rocket".split(" "), B = "Otter Falcon Badger Panda Fox Wolf Yeti Gecko Moth Raven Tiger Koala Lynx Heron Puffin Mantis Beetle Walrus Bison Shark Toucan Ferret Marmot Newt Owl Pilot Ranger Drifter Rover Comet".split(" ").filter(x => x.length < 7);
+const a = new Uint32Array(3);
+crypto.getRandomValues(a);
+n = A[a[0] % A.length] + " " + B[a[1] % B.length] + " " + (10 + a[2] % 90);
+try {
+localStorage.setItem("destroid-callsign", n);
+}
+catch (error) { }
+}
+return n;
+}
+function r115Named(v) {
+v = String(v || "").trim().slice(0, 18);
+return /^(anonymous|player|you|pilot)?$/i.test(v) ? "" : v;
+}
+function r115Get(k) {
+try {
+return r115Named(localStorage.getItem(k));
+}
+catch (error) {
+return "";
+}
+}
+function r103Name() {
+return r115Get("asteroidImpactPlayerName") || r115Get("mpPlayerName") || r115Callsign();
+}
+function r38MyName() {
+return r115Named(typeof mp !== "undefined" && mp.myName) || r115Get("mpPlayerName") || r115Get("asteroidImpactPlayerName") || r115Callsign();
+}
+setTimeout(() => {
+try {
+if (!r115Named(mp.myName))
+mp.myName = r38MyName();
+if (!playerNameInput.value)
+playerNameInput.value = r103Name();
+}
+catch (error) { }
+}, 0);
+(function () {
+const st = document.createElement("style");
+st.textContent = "#r38Dock.r38-dock{bottom:calc(env(safe-area-inset-bottom,0px) + 28px);width:min(244px,64vw);height:56px;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:9px;border-radius:999px;border:2px solid transparent;" +
+"background:linear-gradient(180deg,rgba(46,32,8,.95),rgba(20,13,3,.97)) padding-box,linear-gradient(90deg,#ffd23f,#ff9d5c,#fff1b0,#ffd23f) border-box;background-size:100% 100%,300% 100%;color:#fff6da;font:italic 900 16px/1 system-ui,-apple-system,sans-serif;letter-spacing:.12em;" +
+"text-shadow:0 0 8px rgba(255,215,107,.9),0 0 22px rgba(255,190,70,.5);white-space:nowrap;}" +
+"#r38Dock.r38-dock.on{animation:r51Flow 5s linear infinite,r38Pulse 1.2s ease-in-out infinite;}#r38Dock.on:active{transform:translateX(-50%) scale(.96);}#r38Dock svg{width:22px;height:22px;flex:none;}" +
+".r103-join.me input{color:#ffe9a8;font-weight:800;}";
+document.head.appendChild(st);
+})();
+const R115_DOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="12" r="4"/><circle cx="17.5" cy="12" r="4"/><path d="M10.5 12h3"/></svg>DOCK STATIONS';
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
@@ -112599,6 +113326,7 @@ ctx.font =
 "800 10px system-ui";
 ctx.textAlign =
 "center";
+if (!r115Travelling())
 ctx.fillText("INTERPLANETARY SPACE", W / 2, H * .16);
 }
 ctx.restore();
@@ -112862,7 +113590,7 @@ aiModel.difficulty.toFixed(2) +
 newRecordEl.classList.toggle("show", isNewRecord);
 recordSessionOutcome(isNewRecord);
 playerNameInput.value =
-localStorage.getItem("asteroidImpactPlayerName") || "";
+r103Name();
 submitScoreButton.disabled =
 false;
 leaderboardStatus.textContent = "";
