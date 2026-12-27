@@ -30108,7 +30108,7 @@ function r38ModWorld(set, mid) {
 const p = set.pos[mid] || { x: 0, y: 0 };
 return { x: set.x + p.x, y: set.y + p.y };
 }
-function r38PortAngle(m, k) {
+function r38PortAngle__r118(m, k) {
 return m.rot + k * Math.PI * 2 / 3;
 }
 function r38UsedPorts(set, mid) {
@@ -30192,7 +30192,7 @@ if (w.sets[id].mods.includes(mid))
 return w.sets[id];
 return null;
 }
-function r38Pack(set, w) {
+function r38Pack__r118(set, w) {
 w = w || r38.world;
 return { set: JSON.parse(JSON.stringify(set)), mods: set.mods.map(id => JSON.parse(JSON.stringify(w.mods[id]))) };
 }
@@ -31048,7 +31048,7 @@ w.lastSpawnAt = now;
 }
 else if (!unclaimed.length) {
 const n = rank === 1 ? 1 : players.length;
-const size = rank >= 3 ? Math.pow(3, rank - 2) : 1;
+const size = rank >= 4 ? 28 : rank === 3 ? 4 : 1;
 for (let i = 0; i < n; i++)
 r38SpawnModule(size);
 w.lastSpawnAt = now;
@@ -31170,7 +31170,7 @@ a.mods.forEach(ia => {
 const ma = w.mods[ia];
 const usedA = r38UsedPorts(a, ia);
 const ca = r38ModWorld(a, ia);
-for (let pa = 0; pa < 3; pa++) {
+for (let pa = 0; pa < r118PortN(ma); pa++) {
 if (usedA.includes(pa))
 continue;
 const ta = r38PortAngle(ma, pa);
@@ -31178,7 +31178,7 @@ b.mods.forEach(ib => {
 const mb = w.mods[ib];
 const usedB = r38UsedPorts(b, ib);
 const cb = r38ModWorld(b, ib);
-for (let pb = 0; pb < 3; pb++) {
+for (let pb = 0; pb < r118PortN(mb); pb++) {
 if (usedB.includes(pb))
 continue;
 const tb = r38PortAngle(mb, pb);
@@ -31360,7 +31360,7 @@ a.vy = rvy - 1.8 * dot * ny + svy;
 a.hitFlash = .15;
 if (mineAuth) {
 const ma = a.size === 3 ? 6 : a.size === 2 ? 2.5 : 1;
-const imp = Math.min(26, -dot * ma / mass * .9);
+const imp = Math.min(26, -dot * ma / mass * .9) / (1 + r38SetSize(set) / 7);
 if (mine) {
 r38.bump.x -= nx * imp;
 r38.bump.y -= ny * imp;
@@ -31411,28 +31411,28 @@ const aMine = r38.ride && r38.ride.setId === a.id;
 const bMine = r38.ride && r38.ride.setId === b.id;
 const aHost = r38IsHost() && !a.drv;
 const bHost = r38IsHost() && !b.drv;
-const share = (aMine || aHost) && (bMine || bHost) ? .5 : 1;
+const sa_ = r38SetSize(a), sb_ = r38SetSize(b), shA = sb_ / (sa_ + sb_), shB = 1 - shA;
 if (aMine) {
-r38MoveMe(-nx * push * share, -ny * push * share);
-r38.bump.x -= nx * 20;
-r38.bump.y -= ny * 20;
+r38MoveMe(-nx * push * shA, -ny * push * shA);
+r38.bump.x -= nx * 40 * shA;
+r38.bump.y -= ny * 40 * shA;
 }
 else if (aHost) {
-a.x -= nx * push * share;
-a.y -= ny * push * share;
-a.vx -= nx * 30;
-a.vy -= ny * 30;
+a.x -= nx * push * shA;
+a.y -= ny * push * shA;
+a.vx -= nx * 60 * shA;
+a.vy -= ny * 60 * shA;
 }
 if (bMine) {
-r38MoveMe(nx * push * share, ny * push * share);
-r38.bump.x += nx * 20;
-r38.bump.y += ny * 20;
+r38MoveMe(nx * push * shB, ny * push * shB);
+r38.bump.x += nx * 40 * shB;
+r38.bump.y += ny * 40 * shB;
 }
 else if (bHost) {
-b.x += nx * push * share;
-b.y += ny * push * share;
-b.vx += nx * 30;
-b.vy += ny * 30;
+b.x += nx * push * shB;
+b.y += ny * push * shB;
+b.vx += nx * 60 * shB;
+b.vy += ny * 60 * shB;
 }
 }
 }
@@ -31977,7 +31977,7 @@ r38Op({ k: "land", set: h.setId, mid: h.mid, pad, raw: r59CurRaw() });
 if (w.kind === "home")
 r38AfterState();
 }
-function r38AfterState() {
+function r38AfterState__r118() {
 const w = r38.world;
 if (!w)
 return;
@@ -33418,12 +33418,7 @@ const s = r38Save();
 s.wins = (s.wins || 0) + 1;
 let tok = "shop", extra = "";
 if (d.rank >= 2) {
-const t = d.rank - 1;
-tok = "fuse:" + t;
-if ((s.fuseTier || 0) < t) {
-s.fuseTier = t;
-extra = "Station shops now sell " + r38TokenInfo(tok).name + " tokens.";
-}
+tok = ["bio-dome", "powerup-forge", "pilot-training", "satellite-factory"][Math.floor(Math.random() * 4)];
 }
 r38CaseAdd(tok, 1);
 try {
@@ -35103,7 +35098,7 @@ r39Saving = false;
 }
 return savePlanetProgress__r39(data === undefined ? planetSave : data);
 }
-function r38SaveHomeQuiet() {
+function r38SaveHomeQuiet__r118() {
 const w = r38.world;
 if (!w || w.kind !== "home")
 return;
@@ -35348,7 +35343,7 @@ if (!set)
 return;
 const m = w.mods[mid];
 if (!riding && !r38Landable(set, mid)) {
-r38Toast(m && m.down ? "THAT MODULE IS DAMAGED — NO LANDING TILL IT REINFLATES" : "CAN'T LAND THERE", "#ffb4b4", "noland2", 1500);
+r38Toast(m && m.down ? "THAT MODULE IS FLAT — NO LANDING TILL IT REINFLATES" : "CAN'T LAND THERE", "#ffb4b4", "noland2", 1500);
 return;
 }
 if (!riding) {
@@ -35566,7 +35561,7 @@ if (now - ((r39.ramAt || (r39.ramAt = {}))[key] || 0) < 3000)
 return;
 r39.ramAt[key] = now;
 r39EjectOn(victim[0], victim[1], victim[2].claim.name, "rammed");
-r39HostOp__r60(victim[2].claim.pid, { k: "dmg", mid: victim[1], n: 2, by: victim[2].claim.name });
+r39HostOp(victim[2].claim.pid, { k: "dmg", mid: victim[1], n: rel > 150 ? 3 : 2, by: victim[2].claim.name, t: r118Time(rel, 260, 45) });
 r117Impact((pa.x + pb.x) / 2, (pa.y + pb.y) / 2, Math.atan2(pb.y - pa.y, pb.x - pa.x), Math.min(r38ModR(ma), r38ModR(mb)) / 90);
 r116RamDone(victim[2]);
 });
@@ -35579,8 +35574,8 @@ let changed = false;
 Object.values(w.mods).forEach(m => {
 if (!m.dmg)
 return;
-m.dmg = Math.max(0, m.dmg - 1 / 45);
-if (m.down && m.dmg < .25)
+m.dmg = Math.max(0, m.dmg - 1 / (m.down ? m.airT || 20 : 45));
+if (m.down && m.dmg <= .001)
 m.down = false;
 if (!m.dmg)
 delete m.dmg;
@@ -35821,7 +35816,7 @@ if (r39IsStn(selectedStartPlanet) && item.structureId === "stock")
 return "Hatch";
 return r28StructureLabel__r39(item);
 }
-function r39CoreToken(m) {
+function r39CoreToken__r118(m) {
 return m && m.cores ? (m.cores.find(Boolean) || null) : null;
 }
 function r39CoreStruct(m) {
@@ -36609,7 +36604,7 @@ if (info.fuse) {
 r39FusePick(pid, m, info.fuse);
 return;
 }
-const i = Math.max(0, m.cores.findIndex(x => !x));
+const i = r118Slot(m);
 m.cores[i] = tok;
 const set = r38SetOf(m.id);
 if (tok === "shop") {
@@ -36636,11 +36631,11 @@ showShipToast(info.icon + " " + info.name.replace(" Token", "") + " installed �
 renderPlanetFocus();
 }
 function r39CantInstall(pid, m, tok) {
-if (r39CoreToken(m))
+if (!m.cores.some(x => !x) || (m.size || 1) < 2 && r39CoreToken(m))
 return "This core already holds a token";
 const info = r38TokenInfo(tok);
-if (tok === "ship-factory" && (m.size || 1) < 9)
-return "A ship factory needs a ×9 module — fuse modules together first";
+if (tok === "ship-factory" && (m.size || 1) < 4)
+return "A ship factory needs a merged module — fill every docking point of one first";
 if (info.fuse) {
 const need = Math.pow(3, info.fuse - 1);
 const set = r38SetOf(m.id);
@@ -37140,7 +37135,7 @@ const P = r41Proj(cx, cy, s, tilt, yaw);
 const claim = set.claim;
 const tint = claim ? (claim.colour || "#6ee7ff") : "#9fd8ff";
 const used = r38UsedPorts(set, m.id);
-const ports = [0, 1, 2].map(k => {
+const ports = Array.from({ length: r118PortN(m) }, (_, k) => k).map(k => {
 const a = r38PortAngle(m, k);
 return { k, a, p: P(Math.cos(a) * R, Math.sin(a) * R, 0), used: used.includes(k) };
 });
@@ -37268,7 +37263,9 @@ const o = r38TowerOffset(m, i);
 const b = lift(o.x, o.y);
 if (b.D <= 0)
 return;
-r116Tower(c, m, tw, P, o.x, o.y, Math.sqrt(R * R - Math.min(R * R * .98, o.x * o.x + o.y * o.y)), s * R / R38_MOD_R * (1 + .0 * R59K), t);
+tw._s0 = s;
+r116Tower(c, m, tw, P, o.x, o.y, Math.sqrt(R * R - Math.min(R * R * .98, o.x * o.x + o.y * o.y)), s * r118Tk(m), t);
+delete tw._s0;
 });
 if (r39HasShopCore(m)) {
 const q = P(R * .36, R * .66, R * .62);
@@ -37921,7 +37918,7 @@ return typeof r39 !== "undefined" && r39 && r39.landed && r39IsStn(selectedStart
 function r41Set() {
 return r38.world.sets[r39.landed.setId];
 }
-function r41Height(set, x, y, inside) {
+function r41Height__r116(set, x, y, inside) {
 const w = r38.world;
 let best = null;
 for (const mid of set.mods) {
@@ -38888,7 +38885,7 @@ r38SendSetPos(set);
 catch (error) { }
 return r;
 }
-function r39Uninstall(pid, m) {
+function r39Uninstall__r118(pid, m) {
 const before = r38ModR(m);
 const r = r39Uninstall__r42(pid, m);
 try {
@@ -43657,7 +43654,7 @@ const o = r38TowerOffset(m, i);
 const b = lift(o.x, o.y);
 if (b.D <= 0)
 return;
-const K_ = R / R38_MOD_R, q_ = P(o.x, o.y, Math.sqrt(R * R - Math.min(R * R * .98, o.x * o.x + o.y * o.y)) + 69 * K_), top = q_.Y;
+const K_ = r118Tk(m), q_ = P(o.x, o.y, Math.sqrt(R * R - Math.min(R * R * .98, o.x * o.x + o.y * o.y)) + 69 * K_), top = q_.Y;
 world.drops.push({
 x: b.X, y: top, r: Math.max(26, 20 * s), kind: "tower",
 accept: (d, src) => d && d.k === "sat" && !tw.sat && !(src && src.t === "r54tower" && src.mid === m.id && src.i === i),
@@ -43948,7 +43945,7 @@ worldPetBubble(pet, b.X, b.Y - size);
 } });
 });
 }
-function r41DrawHull(c, set, m, cx, cy, s, tilt, yaw, t, opts) {
+function r41DrawHull__r118(c, set, m, cx, cy, s, tilt, yaw, t, opts) {
 const out = r41DrawHull__r55(c, set, m, cx, cy, s, tilt, yaw, t, opts);
 try {
 if (typeof r41On === "function" && r41On() && opts && opts.drops !== undefined) {
@@ -46998,7 +46995,7 @@ catch (error) { }
 });
 return set;
 }
-function r38Unpack(pk, w) {
+function r38Unpack__r118(pk, w) {
 const set = r38Unpack__r59(pk, w);
 r59Fix(set, w || r38.world);
 return set;
@@ -47642,7 +47639,7 @@ return;
 if (now - (r60CrashAt[mid] || 0) < 900)
 return;
 r60CrashAt[mid] = now;
-r38Op({ k: "dmg", mid, n: 2, by: r38MyName() });
+r38Op({ k: "dmg", mid, n: 2, by: r38MyName(), t: r118Time(orbitalSpeed, ORBITAL_MAX_SPEED) });
 r117Impact(c.x + (orbitalX - c.x) / Math.max(1, d) * r38ModR(m), c.y + (orbitalY - c.y) / Math.max(1, d) * r38ModR(m), Math.atan2(orbitalY - c.y, orbitalX - c.x), 1);
 const ux = (orbitalX - c.x) / Math.max(1, d), uy = (orbitalY - c.y) / Math.max(1, d);
 const out = r38ModR(m) * 1.15 - d;
@@ -82486,12 +82483,17 @@ Object.values(w.sets).forEach(s => {
 if (!s.claim || s.claim.pid !== me)
 return;
 for (let r = Math.max(1, r108Rank()); r >= 1; r--) {
-const need = Math.pow(9, r), fresh = s.mods.filter(id => w.mods[id] && !((nx.used[id] || 0) >= r));
+const need = Math.pow(9, r), fresh = s.mods.filter(id => w.mods[id] && r118Counted(nx, w.mods[id], r) < (w.mods[id].size || 1));
 let n = 0;
-fresh.forEach(id => n += w.mods[id].size || 1);
+fresh.forEach(id => n += (w.mods[id].size || 1) - r118Counted(nx, w.mods[id], r));
 if (n < need)
 continue;
-s.mods.forEach(id => nx.used[id] = Math.max(nx.used[id] || 0, r));
+s.mods.forEach(id => {
+nx.used[id] = Math.max(nx.used[id] || 0, r);
+if (nx.cnt && nx.cnt[id])
+for (let q = 1; q <= r; q++)
+nx.cnt[id][q] = w.mods[id].size || 1;
+});
 nx.sets[r] = (nx.sets[r] || 0) + 1;
 const pts = r108SetPoints(r);
 savePlanetProgress();
@@ -85487,7 +85489,7 @@ st.textContent = ".r113{margin-top:8px;padding-top:8px;border-top:1px solid rgba
 document.head.appendChild(st);
 })();
 function r114Room(sets, unclaimed, total, rank) {
-const size = rank >= 3 ? Math.pow(3, rank - 2) : 1;
+const size = rank >= 4 ? 28 : rank === 3 ? 4 : 1;
 return unclaimed.length + Math.max(0, Math.ceil((r38Target(rank) - total) / size));
 }
 var r114Sent = {};
@@ -87367,7 +87369,7 @@ r115.raws.set(raw, n = r115.raws.size + 1);
 }
 return n;
 }
-function r115Hull(c, set, m, x, y, t) {
+function r115Hull__r118(c, set, m, x, y, t) {
 r115Tubes(c);
 const M = c.getTransform(), a = Math.hypot(M.a, M.b), R = r38ModR(m), ext = R * 1.5 + 14;
 const sx = M.a * x + M.c * y + M.e, sy = M.b * x + M.d * y + M.f, far = ext * 1.3 * a;
@@ -87416,7 +87418,9 @@ c.fill();
 return;
 }
 }
-if (m.down) {
+if (m.down)
+return r118Sag(c, S, m, x, y, ext, R, t, a);
+if (0) {
 const f = Math.sin(t * 5 + m.rot * 9) * .03;
 c.save();
 c.translate(x, y + R * .2);
@@ -87439,7 +87443,7 @@ return;
 c.drawImage(S.cv, x - ext, y - ext, ext * 2, ext * 2);
 if (R * a > 34) {
 const P = r41Proj(x, y, 1, R41_TILT_ORBIT, 0), used = r38UsedPorts(set, m.id);
-for (let k = 0; k < 3; k++) {
+for (let k = 0; k < r118PortN(m); k++) {
 const an = r38PortAngle(m, k);
 if (used.includes(k) || P(Math.cos(an) * R, Math.sin(an) * R, 0).D < 0)
 continue;
@@ -87484,7 +87488,7 @@ c.stroke();
 c.restore();
 T.length = 0;
 }
-function r41DrawOrbitSet(c, set, ox, oy, t) {
+function r41DrawOrbitSet__r118(c, set, ox, oy, t) {
 const r = r41DrawOrbitSet__r115.apply(this, arguments);
 try {
 const w = r38.world, me = r38MyId(), z = Math.max(.02, r38.zoom);
@@ -87561,7 +87565,7 @@ const m = w.mods[mid], q = r38ModWorld(set, mid), dx = orbitalX - q.x, dy = orbi
 if (!m || m.down || d > r38ModR(m) * .95 || now - (r60CrashAt[mid] || 0) < 900)
 continue;
 r60CrashAt[mid] = now;
-r38Op({ k: "dmg", mid, n: 1, by: r38MyName() });
+r38Op({ k: "dmg", mid, n: orbitalSpeed > ORBITAL_MAX_SPEED * .93 ? 2 : 1, by: r38MyName(), t: r118Time(orbitalSpeed, ORBITAL_MAX_SPEED) });
 const out = r38ModR(m) * 1.18 - d;
 r38MoveMe(dx / d * out, dy / d * out);
 orbitalHeading = Math.atan2(dy, dx);
@@ -87986,9 +87990,9 @@ r116.cols.set(key, v);
 return v;
 }
 function r116Space(c, view, p, m) {
-const K = r38ModR(m) / R38_MOD_R, fz = r41FloorZ(m), Q = r41Proj(view.cx, view.cy, view.s, view.tilt, view.yaw), x0 = p.x - view.ox, y0 = p.y - view.oy;
+const K = r118Ku(m), RF = r118RF(m), fz = r41FloorZ(m), Q = r41Proj(view.cx, view.cy, view.s, view.tilt, view.yaw), x0 = p.x - view.ox, y0 = p.y - view.oy;
 const P = (x, y, z) => Q(x0 + x * K, y0 + y * K, fz + (z || 0) * K), o = P(0, 0, 0), vx = P(1, 0, 0).D - o.D, vy = P(0, 1, 0).D - o.D;
-return { c, P, K, u: view.s * K, st: Math.sin(view.tilt), ct: Math.cos(view.tilt), vx, vy, o };
+return { c, P, K, RF, u: view.s * K, st: Math.sin(view.tilt), ct: Math.cos(view.tilt), vx, vy, o };
 }
 function r116Prism(G, pts, z0, z1, col, o) {
 o = o || {};
@@ -88089,6 +88093,8 @@ return -Math.PI / 2;
 }
 const R116_FOOT = { shelf: [61, 9], tokshelf: [46, 9], ladder: [13, 11], core: [14, 12], atm: [11, 9], console: [30, 7], tower: [30, 7], furnace: [19, 13], beam: [21, 16], bed: [13, 8], cradle: [20, 16], hangar: [21, 9], pod: [13, 11], slip: [34, 26] };
 function r41DeckThings(m) {
+if ((m.size || 1) > 1)
+return r118Things(m);
 const raw = r41DeckThings__r59(m).filter(o => !(o.kind === "console" && /FORGE CONSOLE|ORBITAL WORKS|SERVICE BAY/.test(o.label || "")));
 const set = r38.world && r38SetOf(m.id), used = set ? r38UsedPorts(set, m.id) : [], K = r38ModR(m) / R38_MOD_R;
 const key = raw.map(o => o.kind + (o.label || "")).join() + "|" + m.rot.toFixed(3) + "|" + used.join("") + "|" + m.size;
@@ -88271,26 +88277,27 @@ return r116.tex[k] = cv;
 }
 const R116_RF = 121;
 function r116Plate(G, m, look, used, t) {
-const c = G.c, P = G.P, th = 15, N = 44, lip = look.lip;
+const c = G.c, P = G.P, th = 15, N = Math.round(44 * Math.max(1, G.RF / 160)), lip = look.lip;
 const b = P(0, 0, -th - 4);
 c.save();
 c.globalCompositeOperation = "lighter";
-const g = c.createRadialGradient(0, 0, R116_RF * .7 * G.u, 0, 0, R116_RF * 1.22 * G.u);
+const g = c.createRadialGradient(0, 0, G.RF * .7 * G.u, 0, 0, G.RF * 1.22 * G.u);
 g.addColorStop(0, r38Hex(lip, .2));
 g.addColorStop(1, r38Hex(lip, 0));
 c.translate(b.X, b.Y + 4 * G.u);
 c.scale(1, G.ct * 1.05);
 c.fillStyle = g;
 c.beginPath();
-c.arc(0, 0, R116_RF * 1.22 * G.u, 0, 7);
+c.arc(0, 0, G.RF * 1.22 * G.u, 0, 7);
 c.fill();
 c.restore();
-r116Prism(G, r116Ring(0, 0, R116_RF * .8, 30), -th - 9, -th, "#39435f", { round: 1 });
-r116Prism(G, r116Ring(0, 0, R116_RF, N), -th, 0, look.struct === "bio-dome" ? "#8d948c" : "#8b96ac", { round: 1 });
+r116Prism(G, r116Ring(0, 0, G.RF * .8, Math.round(30 * Math.max(1, G.RF / 160))), -th - 9, -th, "#39435f", { round: 1 });
+r116Prism(G, r116Ring(0, 0, G.RF, N), -th, 0, look.struct === "bio-dome" ? "#8d948c" : "#8b96ac", { round: 1 });
+const n36 = Math.round(36 * G.RF / 121);
 c.save();
 c.lineWidth = Math.max(.7, G.u);
-for (let i = 0; i < 36; i++) {
-const a = i / 36 * Math.PI * 2, x = Math.cos(a) * R116_RF, y = Math.sin(a) * R116_RF;
+for (let i = 0; i < n36; i++) {
+const a = i / n36 * Math.PI * 2, x = Math.cos(a) * G.RF, y = Math.sin(a) * G.RF;
 if (x * G.vx + y * G.vy <= 2)
 continue;
 const A = P(x, y, -1), B = P(x, y, -th);
@@ -88300,7 +88307,7 @@ c.moveTo(A.X, A.Y);
 c.lineTo(B.X, B.Y);
 c.stroke();
 if (i % 3 === 1) {
-const a2 = a + Math.PI / 36, q = P(Math.cos(a2) * R116_RF, Math.sin(a2) * R116_RF, -th * .55);
+const a2 = a + Math.PI / n36, q = P(Math.cos(a2) * G.RF, Math.sin(a2) * G.RF, -th * .55);
 c.fillStyle = r38Hex(lip, .5 + .45 * Math.sin(t * 2 - i * .7));
 c.beginPath();
 c.arc(q.X, q.Y, 1.9 * G.u, 0, 7);
@@ -88308,10 +88315,13 @@ c.fill();
 }
 }
 c.restore();
-r116Flat(G, 0, 0, 0, q => q.drawImage(r116Tex(r116Theme(look)), -R116_RF, -R116_RF, R116_RF * 2, R116_RF * 2));
+if ((m.size || 1) > 1)
+r118Floor(G, m);
+else
+r116Flat(G, 0, 0, 0, q => q.drawImage(r116Tex(r116Theme(look)), -G.RF, -G.RF, G.RF * 2, G.RF * 2));
 c.save();
 c.beginPath();
-r116Ring(0, 0, R116_RF - 1.5, 60).forEach((p, i) => {
+r116Ring(0, 0, G.RF - 1.5, Math.round(60 * Math.max(1, G.RF / 160))).forEach((p, i) => {
 const q = P(p[0], p[1], 0);
 i ? c.lineTo(q.X, q.Y) : c.moveTo(q.X, q.Y);
 });
@@ -88355,13 +88365,13 @@ c.stroke();
 c.restore();
 }
 function r116Glass(G, m, look, used, t, add) {
-const dome = look.struct === "bio-dome", h = dome ? 74 : 30, n = dome ? 14 : 12, ports = used.map(k => r38PortAngle(m, k));
-const gap = a => ports.some(p => Math.abs(r31AngDiff(a, p)) < .2);
+const dome = look.struct === "bio-dome" && (m.size || 1) < 2, h = dome ? 74 : 30, n = dome ? 14 : Math.round(12 * G.RF / 121), ports = used.map(k => r38PortAngle(m, k));
+const gap = a => ports.some(p => Math.abs(r31AngDiff(a, p)) < .2 * 121 / G.RF);
 for (let i = 0; i < n; i++) {
 const a0 = Math.PI * 1.03 + i / n * Math.PI * .94, a1 = Math.PI * 1.03 + (i + 1) / n * Math.PI * .94, am = (a0 + a1) / 2;
 if (gap(am))
 continue;
-const r = R116_RF - 3, r2 = dome ? r * .84 : r;
+const r = G.RF - 3, r2 = dome ? r * .84 : r;
 const A = G.P(Math.cos(a0) * r, Math.sin(a0) * r, 0), B = G.P(Math.cos(a1) * r, Math.sin(a1) * r, 0), C = G.P(Math.cos(a1) * r2, Math.sin(a1) * r2, h), D = G.P(Math.cos(a0) * r2, Math.sin(a0) * r2, h);
 add((A.D + B.D) / 2 - 1, () => {
 const c = G.c;
@@ -88385,8 +88395,8 @@ c.stroke();
 c.restore();
 });
 }
-[0, 1, 2].filter(k => !used.includes(k)).forEach(k => {
-const a = r38PortAngle(m, k), x = Math.cos(a) * (R116_RF - 5), y = Math.sin(a) * (R116_RF - 5), hh = y < 0 ? 26 : 9;
+Array.from({ length: r118PortN(m) }, (_, k) => k).filter(k => !used.includes(k)).forEach(k => {
+const a = r38PortAngle(m, k), x = Math.cos(a) * (G.RF - 5), y = Math.sin(a) * (G.RF - 5), hh = y < 0 ? 26 : 9;
 add(G.P(x, y, 0).D, () => {
 r116Box(G, x, y, 8, 30, 0, hh, "#56617e", { rot: a });
 const q = G.P(x, y, hh);
@@ -88401,8 +88411,8 @@ function r116Bridge(c, view, set, l, t, flat, add) {
 const w = r38.world, a = w.mods[l[0]], b = w.mods[l[2]], pa = a && set.pos[l[0]], pb = b && set.pos[l[2]];
 if (!pa || !pb)
 return;
-const Ka = r38ModR(a) / R38_MOD_R, Kb = r38ModR(b) / R38_MOD_R, ta = r38PortAngle(a, l[1]), tb = r38PortAngle(b, l[3]);
-const A = [pa.x + Math.cos(ta) * (R116_RF - 7) * Ka, pa.y + Math.sin(ta) * (R116_RF - 7) * Ka, r41FloorZ(a)], B = [pb.x + Math.cos(tb) * (R116_RF - 7) * Kb, pb.y + Math.sin(tb) * (R116_RF - 7) * Kb, r41FloorZ(b)];
+const Ka = r118Ku(a), Kb = r118Ku(b), ta = r38PortAngle(a, l[1]), tb = r38PortAngle(b, l[3]);
+const A = r118Door(set, a, ta), B = r118Door(set, b, tb);
 const Q = r41Proj(view.cx, view.cy, view.s, view.tilt, view.yaw), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, hw = 15 * Math.min(Ka, Kb), s = view.s;
 const P = (k, v, z) => Q(A[0] + dx * k + nx * v - view.ox, A[1] + dy * k + ny * v - view.oy, A[2] + (B[2] - A[2]) * k + z);
 const mid = P(.5, 0, 0), reach = (L / 2 + 60) * s;
@@ -88516,6 +88526,8 @@ r116Glass(G, m, look, used, t, add);
 const things = r41DeckThings(m);
 things.forEach(o => {
 o.p = G.P(o.lx, o.ly, 0);
+if ((m.size || 1) > 1 && (o.p.X < -120 * G.u || o.p.X > W0 + 120 * G.u || o.p.Y < -40 * G.u || o.p.Y > H0 + 170 * G.u))
+return;
 add(o.p.D, () => r116Thing(G, set, m, o, t, pid, opts, look));
 });
 out[mid] = { things };
@@ -88725,7 +88737,7 @@ hits.push({ x: mid.X, y: mid.Y, r: Math.max(28, 30 * u), z: 6, onTap: () => r41.
 return;
 }
 if (k === "core") {
-const tok = r39CoreToken(m), info = tok ? r38TokenInfo(tok) : null, col = info ? info.colour : "#5fd8ff";
+const ci = o.ci === undefined ? null : o.ci, tok = ci === null ? r39CoreToken(m) : m.cores[ci] || null, info = tok ? r38TokenInfo(tok) : null, col = info ? info.colour : "#5fd8ff", as = fn => ci === null ? fn() : r118At(m, ci, fn);
 shade(20);
 r116Cyl(G, x, y, 16, 0, 5, "#59647f", { top: "#39435f" });
 r116Cyl(G, x, y, 9.5, 5, 17, "#8b96ac", { top: "#1b2340" });
@@ -88773,8 +88785,8 @@ r42Label(c, "EMPTY CORE", pt.X, pt.Y + 17 * u, col);
 }
 const tower = tok === "tower";
 if (!tok || tower)
-drops.push({ x: z.X, y: z.Y + 6 * u, r: 26 * u, kind: "core", say: tower ? "Load the tower" : "Install in the core", accept: d => tower ? d.k === "sat" && r54FirstEmpty(m) >= 0 : d.k === "mat" && !!r39MatTok(d.r), drop: (d, src) => tower ? r54Equip(m, r54FirstEmpty(m), src, d) : r41Install(pid, m, d, src) });
-if (tower)
+drops.push({ x: z.X, y: z.Y + 6 * u, r: 26 * u, kind: "core", say: tower ? "Load the tower" : "Install in the core", accept: d => tower ? d.k === "sat" && r54FirstEmpty(m) >= 0 : d.k === "mat" && !!r39MatTok(d.r), drop: (d, src) => tower ? r54Equip(m, r54FirstEmpty(m), src, d) : as(() => r41Install(pid, m, d, src)) });
+if (tower && (ci === null || ci === m.cores.indexOf("tower")))
 (m.towers || []).forEach((tw, i) => {
 if (!tw || !tw.sat)
 return;
@@ -88785,7 +88797,8 @@ hits.push({ x: q.X, y: q.Y, r: Math.max(18, 13 * u), z: 12, desc: d, src, dragga
 hits.push({ x: z.X, y: z.Y + 8 * u, r: Math.max(22, 19 * u), z: 6, onTap: () => {
 r41.petOverride = r41Pet();
 try {
-r39CoreBubble(pid, m, z.X, z.Y - 16 * u);
+r118.last = { mid: m.id, i: ci === null ? 0 : ci, t: performance.now() };
+as(() => r39CoreBubble(pid, m, z.X, z.Y - 16 * u));
 }
 finally {
 r41.petOverride = null;
@@ -89062,7 +89075,7 @@ p.r = Math.max(24, hr * 1.25 * s);
 return p;
 }
 function r116Tower(c, m, tw, P, ox, oy, oz, s, t) {
-const Q = (x, y, z) => P(ox + x, oy + y, oz + z), line = (a, b, w, col) => {
+const kk = s / tw._s0, Q = (x, y, z) => P(ox + x * kk, oy + y * kk, oz + z * kk), line = (a, b, w, col) => {
 c.strokeStyle = col;
 c.lineWidth = w * s;
 c.beginPath();
@@ -89191,13 +89204,13 @@ return true;
 }
 return r41Take__r116.apply(this, arguments);
 }
-function r38ShopKeys() {
+function r38ShopKeys__r118() {
 const L = r38ShopKeys__r116().filter(k => !/^fuse:/.test(k)), n = Math.max(3, r38Save().fuseTier || 0);
 for (let i = 1; i <= n; i++)
 L.push("fuse:" + i);
 return L;
 }
-function r39ShopItems(m) {
+function r39ShopItems__r118(m) {
 if (!m.shop)
 m.shop = r38NewShopStock();
 r38ShopKeys().forEach(k => {
@@ -89263,8 +89276,20 @@ r116.hatchAt = null;
 const W0 = r41.view ? r41.view.cx * 2 : W, H0 = r41.view ? r41.view.cy / .6 : H;
 if (inside) {
 const mid = (r116.view || r41.walk || r61Peek || {}).mid, m = mid && r38.world.mods[mid];
+if (m) {
+const KU = r118Ku(m), big = r118RF(m) / R116_RF;
+want.s = big > 1.1 ? W0 * .98 / (2 * R116_RF * KU * Math.min(big, 1.22)) : Math.min(want.s, W0 * .98 / (2 * R116_RF * KU));
+const wk = !r116.view && r41.walk;
+if (big > 1.1 && wk) {
+want.x = wk.x;
+want.y = wk.y - 30;
+}
+}
+}
+if (!inside) {
+const m = r38.world.mods[r116.view ? r116.view.mid : r39Mid(selectedStartPlanet)];
 if (m)
-want.s = Math.min(want.s, W0 * .98 / (2 * R116_RF * r38ModR(m) / R38_MOD_R));
+want.s = Math.min(want.s, W0 * .45 / r38ModR(m));
 }
 if (inside)
 r41.yawT = Math.round(r41.yaw / (Math.PI * 2)) * Math.PI * 2;
@@ -89303,16 +89328,18 @@ r116.jx = null;
 const p = set.pos[r61Peek.mid];
 want.x = p.x + r116.pan.x;
 want.y = p.y + r116.pan.y;
-let best = r61Peek.mid, d = 1e9;
+let best = r61Peek.mid, d = 1e9, d1 = 1e9;
 set.mods.forEach(mid => {
-const q = set.pos[mid], e = Math.hypot(q.x - want.x, q.y - want.y);
-if (e < d) {
+const q = set.pos[mid], e = Math.hypot(q.x - want.x, q.y - want.y), e1 = e / r38ModR(r38.world.mods[mid]);
+if (e1 < d1) {
+d1 = e1;
 d = e;
 best = mid;
 }
 });
-if (d > R38_MOD_R * 1.3) {
-const q = set.pos[best], k = R38_MOD_R * 1.3 / d;
+const far = Math.max(R38_MOD_R * 1.3, r38ModR(r38.world.mods[best]) * .95);
+if (d > far) {
+const q = set.pos[best], k = far / d;
 want.x = q.x + (want.x - q.x) * k;
 want.y = q.y + (want.y - q.y) * k;
 }
@@ -89330,15 +89357,16 @@ if (ex || ey) {
 const sp = 560 * dt / want.s;
 r116.cam.x += clamp(ex, -1, 1) * sp;
 r116.cam.y += clamp(ey, -1, 1) * sp / Math.cos(want.tilt);
-let d = 1e9, q = null;
+let d = 1e9, q = null, lim = 0, d1 = 1e9;
 set.mods.forEach(mid => {
-const p = set.pos[mid], e = Math.hypot(p.x - r116.cam.x, p.y - r116.cam.y);
-if (e < d) {
+const p = set.pos[mid], R = r38ModR(r38.world.mods[mid]), e = Math.hypot(p.x - r116.cam.x, p.y - r116.cam.y);
+if (e / R < d1) {
+d1 = e / R;
 d = e;
 q = p;
+lim = Math.max(R38_MOD_R * 1.25, R);
 }
 });
-const lim = R38_MOD_R * 1.25;
 if (d > lim) {
 r116.cam.x = q.x + (r116.cam.x - q.x) * lim / d;
 r116.cam.y = q.y + (r116.cam.y - q.y) * lim / d;
@@ -89581,6 +89609,177 @@ return r;
 function r38TowerOffset(m, i) {
 const R = r38ModR(m), p = [[.62, .2], [-.7, -.06], [.52, -.5]][i % 3], a = Math.floor(i / 3) * .38, c = Math.cos(a), s = Math.sin(a), k = 1 - Math.floor(i / 3) * .06;
 return { x: (p[0] * c - p[1] * s) * R * k, y: (p[0] * s + p[1] * c) * R * k };
+}
+function r118Ku(m) {
+return (m.size || 1) > 1 ? 1 : r38ModR(m) / R38_MOD_R;
+}
+function r118RF(m) {
+return R116_RF * r38ModR(m) / R38_MOD_R / r118Ku(m);
+}
+function r118Door(set, m, a) {
+const p = set.pos[m.id], r = (r118RF(m) - 7) * r118Ku(m);
+return [p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, r41FloorZ(m)];
+}
+function r118Bays(m) {
+const n = m.cores.length, RF = r118RF(m);
+if (n <= 4)
+return [[-.43, -.08], [.43, -.08], [-.4, .5], [.4, .5]].slice(0, n).map(p => [p[0] * RF, p[1] * RF]);
+const out = [];
+for (let i = 0; out.length < n && i < n * 3; i++) {
+const r = RF * .8 * Math.sqrt((i + .6) / (n * 1.18)), a = i * 2.39996, x = Math.cos(a) * r, y = Math.sin(a) * r;
+if (r < RF * .84 && !(y < -RF + 150 && Math.abs(x) < 190))
+out.push([x, y]);
+}
+while (out.length < n)
+out.push([(Math.random() - .5) * RF, RF * .3]);
+return out;
+}
+function r118Things(m) {
+const set = r38.world && r38SetOf(m.id), used = set ? r38UsedPorts(set, m.id) : [], RF = r118RF(m), key = "b" + m.cores.join() + "|" + (m.towers || []).some(Boolean) + "|" + used.map(k => r38PortAngle(m, k).toFixed(2)).join() + "|" + m.size;
+let L = r116.lay.get(m.id);
+if (!L || L.key !== key) {
+const B = r118Bays(m), list = [], put = [], ports = used.map(k => r38PortAngle(m, k)), shop = m.cores.includes("shop");
+const fits = (x, y, f, k) => {
+let c = 0;
+if (Math.hypot(Math.abs(x) + f[0], Math.abs(y) + f[1]) > RF - (/shelf/.test(k) ? -6 : 4))
+return 1e6;
+put.forEach(q => {
+if (Math.abs(q.x - x) < q.f[0] + f[0] + 6 && Math.abs(q.y - y) < q.f[1] + f[1] + 8)
+c += 900;
+else if (Math.abs(q.x - x) < q.f[0] * .8 + f[0] * .6 && y > q.y && y - q.y < 70 && f[1] < 12 && (q.k === "core" || /shelf/.test(q.k)))
+c += 70;
+});
+ports.forEach(a => {
+const t = Math.max(RF * .55, Math.min(RF, x * Math.cos(a) + y * Math.sin(a))), dx = Math.abs(x - Math.cos(a) * t), dy = Math.abs(y - Math.sin(a) * t);
+if (dx < f[0] + 14 && dy < f[1] + 12)
+c += 260;
+});
+return c;
+};
+const add = (o, x, y, reach, fixed) => {
+const f = (R116_FOOT[o.kind] || [14, 12]).slice();
+let best = [x, y], bc = 1e9;
+for (let dx = -reach; dx <= reach; dx += fixed ? reach * 2 + 1 : 7)
+for (let dy = -reach; dy <= reach; dy += fixed ? reach * 2 + 1 : 7) {
+const px = fixed ? x : x + dx, py = fixed ? y : y + dy, c = fits(px, py, f, o.kind) + Math.hypot(px - x, py - y);
+if (c < bc) {
+bc = c;
+best = [px, py];
+}
+}
+put.push({ x: best[0], y: best[1], f, k: o.kind });
+o.lx = best[0];
+o.ly = best[1];
+list.push(o);
+};
+const back = -(RF - 56);
+add({ kind: "shelf", label: "STORAGE", cols: 4 }, shop ? -66 : 0, back + (shop ? 8 : 0), 1, true);
+if (shop)
+add({ kind: "tokshelf", label: "TOKENS FOR SALE", cols: 3 }, 66, back + 8, 1, true);
+B.forEach((b, i) => add({ kind: "core", label: "POWER CORE", ci: i }, b[0], b[1], 1, true));
+const near = { furnace: [52, -22], beam: [54, 16], bed: [-6, 46], cradle: [54, 8], hangar: [-52, 20], pod: [40, -26], slip: [60, 20], console: [-54, 18] };
+B.forEach((b, i) => {
+const st = m.cores[i];
+if (!STRUCTURES[st])
+return;
+let pods = 0;
+r118At(m, i, () => r41DeckThings__r59(m)).filter(o => !["ladder", "shelf", "atm", "core", "tokshelf", "tower"].includes(o.kind) && !(o.kind === "console" && /FORGE CONSOLE|ORBITAL WORKS|SERVICE BAY/.test(o.label || ""))).forEach(o => {
+const q = o.kind === "pod" ? [[46, -30], [62, 14], [-50, -24]][pods++ % 3] : near[o.kind] || [50, 20];
+add({ kind: o.kind, label: o.label, tab: o.tab, title: o.title, stat: o.stat, ci: i }, b[0] + q[0], b[1] + q[1], 35);
+});
+});
+add({ kind: "ladder", label: "HATCH" }, -RF * .42, RF * .78, 42);
+add({ kind: "atm", label: "ATM" }, (shop ? 1 : .62) * (shop ? 140 : RF * .5), shop ? back + 40 : back + 30, 42);
+if ((m.towers || []).some(Boolean))
+add({ kind: "tower", label: "TOWER BOARD" }, RF * .42, RF * .76, 42);
+L = { key, list };
+if (r116.lay.size > 300)
+r116.lay.clear();
+r116.lay.set(m.id, L);
+}
+return L.list.map(o => Object.assign({}, o, { x: o.lx, y: o.ly, a: Math.atan2(o.ly, o.lx) }));
+}
+function r118Floor(G, m) {
+const c = G.c, RF = G.RF, B = r118Bays(m);
+r116Flat(G, 0, 0, 0, q => {
+q.save();
+q.beginPath();
+q.arc(0, 0, RF, 0, 7);
+q.clip();
+const g = q.createRadialGradient(0, 0, RF * .3, 0, 0, RF);
+g.addColorStop(0, "#55637f");
+g.addColorStop(1, "#323c56");
+q.fillStyle = g;
+q.fillRect(-RF, -RF, RF * 2, RF * 2);
+q.strokeStyle = "rgba(14,20,44,.5)";
+q.lineWidth = 1.5;
+q.beginPath();
+for (let v = -Math.floor(RF / 30) * 30; v <= RF; v += 30) {
+q.moveTo(v, -RF);
+q.lineTo(v, RF);
+q.moveTo(-RF, v);
+q.lineTo(RF, v);
+}
+q.stroke();
+q.strokeStyle = "rgba(120,225,255,.22)";
+q.lineWidth = 3;
+[.36, .68].forEach(k => {
+q.beginPath();
+q.arc(0, 0, RF * k, 0, 7);
+q.stroke();
+});
+B.forEach((b, i) => {
+const t = m.cores[i], p = G.P(b[0], b[1], 0);
+if (p.X < -140 * G.u || p.X > c.canvas.width + 140 * G.u)
+return;
+const look = t && R42_STRUCT_LOOK[t] ? Object.assign({ struct: t }, R42_STRUCT_LOOK[t]) : t === "shop" ? { shop: true, lip: "#ffd23f" } : { lip: "#5fd8ff" }, r = t && (STRUCTURES[t] || t === "shop") ? 88 : 34;
+q.save();
+q.beginPath();
+q.arc(b[0], b[1], r, 0, 7);
+q.save();
+q.clip();
+if (r > 50)
+q.drawImage(r116Tex(r116Theme(look)), b[0] - r, b[1] - r, r * 2, r * 2);
+else {
+q.fillStyle = "rgba(20,28,56,.5)";
+q.fill();
+}
+q.restore();
+q.strokeStyle = r38Hex(look.lip, .75);
+q.lineWidth = 2.4;
+q.stroke();
+q.restore();
+});
+q.restore();
+});
+}
+function r41Height(set, x, y, inside) {
+if (!inside)
+return r41Height__r116.apply(this, arguments);
+const w = r38.world;
+for (const mid of set.mods) {
+const m = w.mods[mid], p = set.pos[mid];
+if (m && p && Math.hypot(x - p.x, y - p.y) < (r118RF(m) - 6) * r118Ku(m))
+return { z: r41FloorZ(m), mid };
+}
+let best = null, bd = 1e9;
+for (const l of set.links) {
+const a = w.mods[l[0]], b = w.mods[l[2]];
+if (!a || !b || !set.pos[l[0]] || !set.pos[l[2]])
+continue;
+const A = r118Door(set, a, r38PortAngle(a, l[1])), B = r118Door(set, b, r38PortAngle(b, l[3])), dx = B[0] - A[0], dy = B[1] - A[1], n = dx * dx + dy * dy || 1, k = ((x - A[0]) * dx + (y - A[1]) * dy) / n;
+if (k < -.08 || k > 1.08)
+continue;
+const q = clamp(k, 0, 1), d = Math.hypot(x - A[0] - dx * q, y - A[1] - dy * q);
+if (d < 12 * Math.min(r118Ku(a), r118Ku(b)) && d < bd) {
+bd = d;
+best = { z: A[2] + (B[2] - A[2]) * q, mid: k < .5 ? l[0] : l[2] };
+}
+}
+return best;
+}
+function r118Tk(m) {
+return Math.min(1.7, r38ModR(m) / R38_MOD_R);
 }
 const R116_FAST = .8;
 var r116o = { fast: 0, snap: null, snapAt: 0, snapId: "", ring: 0 };
@@ -89857,8 +90056,8 @@ return L;
 function r116Catch() {
 if (!r38.ride)
 return R36_RING_R * .7;
-const L = r116Rings();
-return Math.max(R36_RING_R * .7, L.length ? L[L.length - 1] * .5 : 0);
+const L = r116Rings(), far = Math.max(R36_RING_R * .7, L.length ? L[L.length - 1] * .5 : 0);
+return Math.abs(ORBITAL_ESCAPE_RADIUS * .8 - r116o.ring) > 90 ? 0 : Math.min(far, r116o.ring * .34);
 }
 setInterval(() => {
 try {
@@ -90060,10 +90259,10 @@ function r38OnWin(d) {
 const mine = d && d.pid === r38MyId() && !r38.wonKeys[d.set + ":" + d.rank], r = r38OnWin__r116.apply(this, arguments);
 try {
 if (mine) {
-const tier = Math.max(1, (+d.rank || 0) - 1 + (+d.rank ? 0 : 1)), tok = "fuse:" + tier, n = (+d.rank >= 2) ? 2 : 3;
+const K = ["bio-dome", "powerup-forge", "pilot-training", "satellite-factory", "tower"], tok = K[Math.floor(Math.random() * K.length)], n = (+d.rank >= 2) ? 2 : 1;
 r38CaseAdd(tok, n);
 if (r112W.win)
-r112W.win.extra = [r112W.win.extra, "Plus " + n + " " + r38TokenInfo(tok).name + " tokens, free."].filter(Boolean).join(" ");
+r112W.win.extra = [r112W.win.extra, "Plus " + n + " " + r38TokenInfo(tok).name.replace(/ Token$/, "") + " token" + (n > 1 ? "s" : "") + ", free."].filter(Boolean).join(" ");
 }
 }
 catch (error) { }
@@ -90160,7 +90359,7 @@ set.salvage.push({ id: "sv" + Date.now().toString(36) + Math.floor(Math.random()
 a0: -Math.PI / 2, spin: (Math.random() < .5 ? -1 : 1) * (1.5 + Math.random()), t0: Date.now() });
 return true;
 }
-function r39HostOp(from, d) {
+function r39HostOp__r118(from, d) {
 const r = r39HostOp__r117.apply(this, arguments);
 try {
 if (d && d.k === "dmg") {
@@ -90204,7 +90403,7 @@ if (!pa || Math.hypot(pa.x - pb.x, pa.y - pb.y) > r38ModR(ma) + r38ModR(mb) + 10
 continue;
 r117.ram[ib] = now;
 mb.dmg = Math.max(mb.dmg || 0, .75);
-r39HostOp(a.claim.pid, { k: "dmg", mid: ib, n: 3, by: a.claim.name });
+r39HostOp(a.claim.pid, { k: "dmg", mid: ib, n: 3, by: a.claim.name, t: r118Time(Math.hypot((a.vx || 0) - (b.vx || 0), (a.vy || 0) - (b.vy || 0)), 260, 45) });
 r117Impact((pa.x + pb.x) / 2, (pa.y + pb.y) / 2, Math.atan2(pb.y - pa.y, pb.x - pa.x), r38ModR(mb) / 90);
 r116RamDone(a);
 return;
@@ -90245,7 +90444,7 @@ return set;
 }
 const r117Gun = t => powerupParts(t).find(p => R117_GUNS[p]) || null;
 function r117At(set, m, i) {
-const p = r38ModWorld(set, m.id), o = r38TowerOffset(m, i), R = r38ModR(m), z = Math.sqrt(Math.max(0, R * R - o.x * o.x - o.y * o.y)) + 66 * R / R38_MOD_R;
+const p = r38ModWorld(set, m.id), o = r38TowerOffset(m, i), R = r38ModR(m), z = Math.sqrt(Math.max(0, R * R - o.x * o.x - o.y * o.y)) + 66 * r118Tk(m);
 return { x: p.x + o.x, y: p.y + o.y * Math.cos(R41_TILT_ORBIT) - z * Math.sin(R41_TILT_ORBIT) };
 }
 setInterval(() => {
@@ -90649,11 +90848,11 @@ a ? c.lineTo(x, y) : c.moveTo(x, y);
 }
 c.stroke();
 c.save();
-const s = Math.min(q.w * .77, q.h * .6);
+const s = Math.min(q.w * .6, q.h * .46);
 c.globalAlpha = e.open ? (out ? .28 : 1) : .2;
 if (!(mine && now - buy.t0 > 500))
 try {
-drawSpacePet(c, pid, q.x + (mine ? Math.sin(now / 28) * 1.6 * k : 0), sh - s * .5 + (live && e.open && !out ? Math.sin(t * 2 + i * 1.7) * 1.1 : 0), s, 100, i * 7, e.sp, false, null, 1);
+drawSpacePet(c, pid, q.x + (mine ? Math.sin(now / 28) * 1.6 * k : 0), sh - s * .66 + (live && e.open && !out ? Math.sin(t * 2 + i * 1.7) * 1.1 : 0), s, 100, i * 7, e.sp, false, null, 1);
 }
 catch (error) { }
 c.restore();
@@ -91075,6 +91274,731 @@ return showMilestoneFlourish__r117.apply(this, arguments);
 const a = arguments;
 setTimeout(() => showMilestoneFlourish__r117.apply(null, a), 2750);
 }
+var r118 = { ci: null, cm: null, last: null, seen: {}, pos: {}, air: {}, t: 0, asked: {} };
+function r118Find(id) {
+try {
+if (r39.mounted && r39.mounted[id])
+return r39.mounted[id];
+const P = r38Save().parked || {};
+for (const o in P)
+for (const pk of P[o] || []) {
+const m = (pk && pk.mods || []).find(x => x && x.id === id);
+if (m)
+return JSON.parse(JSON.stringify(m));
+}
+}
+catch (error) { }
+return null;
+}
+function r118HealSet(set, w) {
+if (!set || !set.mods)
+return;
+const seen = {};
+set.mods = set.mods.filter(id => {
+if (seen[id])
+return false;
+seen[id] = 1;
+if (!w.mods[id]) {
+const m = w.kind === "home" ? r118Find(id) : null;
+if (!m)
+return false;
+w.mods[id] = m;
+}
+return true;
+});
+const has = id => set.mods.includes(id);
+set.links = (set.links || []).filter(l => has(l[0]) && has(l[2]) && l[0] !== l[2]);
+set.pos = set.pos || {};
+set.landed = set.landed || {};
+let far = 0;
+set.mods.forEach(id => {
+const p = set.pos[id];
+if (p)
+far = Math.max(far, Math.abs(p.x));
+});
+set.mods.forEach(id => {
+if (!set.pos[id])
+set.pos[id] = { x: far += r38ModR(w.mods[id]) * 2.3, y: 0 };
+});
+Object.keys(set.pos).forEach(id => {
+if (!has(id))
+delete set.pos[id];
+});
+Object.keys(set.landed).forEach(id => {
+if (!has(id))
+delete set.landed[id];
+});
+}
+function r118Heal(w) {
+if (!w || !w.sets)
+return;
+const own = {};
+Object.values(w.sets).sort((a, b) => (b.mods || []).length - (a.mods || []).length).forEach(set => {
+const ride = r38.ride && r38.ride.setId === set.id;
+set.mods = (set.mods || []).filter(id => {
+if (own[id] && own[id] !== set.id)
+return false;
+own[id] = set.id;
+return true;
+});
+r118HealSet(set, w);
+if (!set.mods.length && !ride)
+delete w.sets[set.id];
+});
+}
+function r38Pack(set, w) {
+w = w || r38.world;
+r118HealSet(set, w);
+return r38Pack__r118(set, w);
+}
+function r38Unpack(pk, w) {
+if (pk && pk.mods)
+pk.mods = pk.mods.filter(Boolean);
+const s = r38Unpack__r118(pk, w);
+try {
+r118HealSet(s, w || r38.world);
+}
+catch (error) { }
+return s;
+}
+function r38SaveHomeQuiet() {
+const w = r38.world;
+if (w && w.kind === "home")
+r118Heal(w);
+return r38SaveHomeQuiet__r118.apply(this, arguments);
+}
+function r118Ports(m) {
+const s = m && m.size || 1;
+return s >= 448 ? 42 : s >= 28 ? 15 : s >= 4 ? 6 : 3;
+}
+function r118PortN(m) {
+return Math.max(r118Ports(m), m && m.pa ? m.pa.length : 0);
+}
+function r38PortAngle(m, k) {
+return m.rot + (m.pa && m.pa[k] !== undefined ? m.pa[k] : k * Math.PI * 2 / r118Ports(m));
+}
+function r118Layout(set) {
+const w = r38.world, ids = set.mods, N = ids.length, R = ids.map(id => r38ModR(w.mods[id])), X = ids.map(id => set.pos[id].x), Y = ids.map(id => set.pos[id].y), at = {};
+ids.forEach((id, i) => at[id] = i);
+const L = set.links.map(l => [at[l[0]], at[l[2]]]).filter(l => l[0] !== undefined && l[1] !== undefined), mass = R.map(r => r * r);
+const move = (a, b, dx, dy, d, by) => {
+const s = mass[a] + mass[b], fa = mass[b] / s * by / d, fb = mass[a] / s * by / d;
+X[a] -= dx * fa;
+Y[a] -= dy * fa;
+X[b] += dx * fb;
+Y[b] += dy * fb;
+};
+const its = N > 60 ? 300 : 340;
+for (let it = 0; it < its; it++) {
+const pull = it < its * .2 ? 0 : it < its * .7 ? .22 : it < its * .88 ? .1 : 0;
+if (pull)
+for (const l of L) {
+const a = l[0], b = l[1], dx = X[b] - X[a] || .01, dy = Y[b] - Y[a], d = Math.hypot(dx, dy) || 1;
+move(a, b, dx, dy, d, (R[a] + R[b] + R38_BRIDGE + 4 - d) * pull);
+}
+for (let a = 0; a < N; a++)
+for (let b = a + 1; b < N; b++) {
+const lim = R[a] + R[b] + 20, dx = X[b] - X[a];
+if (dx > lim || dx < -lim)
+continue;
+const dy = Y[b] - Y[a];
+if (dy > lim || dy < -lim)
+continue;
+const d = Math.hypot(dx, dy) || 1;
+if (d < lim)
+move(a, b, dx || .01, dy, d, (lim - d) * .72);
+}
+}
+ids.forEach((id, i) => set.pos[id] = { x: Math.round(X[i] * 10) / 10, y: Math.round(Y[i] * 10) / 10 });
+r118Aim(set);
+}
+function r118Aim(set) {
+const w = r38.world, T = Math.PI * 2;
+set.mods.forEach(id => {
+const m = w.mods[id], p = set.pos[id], used = [];
+set.links.forEach(l => {
+if (l[0] === id || l[2] === id) {
+const o = set.pos[l[0] === id ? l[2] : l[0]];
+used.push({ l, s: l[0] === id ? 1 : 3, a: ((Math.atan2(o.y - p.y, o.x - p.x) - m.rot) % T + T) % T });
+}
+});
+used.sort((a, b) => a.a - b.a);
+const n = Math.max(r118Ports(m), used.length), pa = used.map(u => u.a), free = n - used.length;
+used.forEach((u, i) => u.l[u.s] = i);
+if (!used.length)
+for (let i = 0; i < n; i++)
+pa.push(i * T / n);
+else {
+const gaps = used.map((u, i) => ({ a: u.a, w: i + 1 < used.length ? used[i + 1].a - u.a : T - u.a + used[0].a, n: 0 }));
+for (let i = 0; i < free; i++)
+gaps.reduce((b, g) => g.w / (g.n + 1) > b.w / (b.n + 1) ? g : b).n++;
+gaps.forEach(g => {
+for (let i = 1; i <= g.n; i++)
+pa.push(g.a + g.w * i / (g.n + 1));
+});
+}
+m.pa = pa.map(a => Math.round(a * 1000) / 1000);
+});
+}
+function r118Kin(set, mid) {
+const w = r38.world, m = w.mods[mid], out = [];
+if (!m || m.down)
+return null;
+set.links.forEach(l => {
+const o = l[0] === mid ? l[2] : l[2] === mid ? l[0] : null, x = o && w.mods[o];
+if (x && !x.down && (x.size || 1) === (m.size || 1) && !out.includes(o))
+out.push(o);
+});
+return out.length >= r118Ports(m) ? out : null;
+}
+function r118Ready(set) {
+const took = {}, out = [];
+set.mods.map(id => ({ id, k: r118Kin(set, id) })).filter(e => e.k).forEach(e => {
+const kin = e.k.slice(0, r118Ports(r38.world.mods[e.id]));
+if (took[e.id] || kin.some(k => took[k]))
+return;
+[e.id].concat(kin).forEach(k => took[k] = 1);
+out.push([e.id].concat(kin));
+});
+return out;
+}
+function r118Sum(recs) {
+const rec = r39NewRec(), add = (a, b) => {
+Object.keys(b || {}).forEach(k => {
+const v = b[k];
+if (Array.isArray(v))
+a[k] = (Array.isArray(a[k]) ? a[k] : []).concat(v);
+else if (typeof v === "number")
+a[k] = k === "level" ? Math.max(a[k] || 0, v) : (a[k] || 0) + v;
+else if (v && typeof v === "object")
+a[k] = add(a[k] && typeof a[k] === "object" ? a[k] : {}, v);
+else if (v !== undefined && a[k] === undefined)
+a[k] = v;
+});
+return a;
+};
+recs.forEach(r => add(rec, r));
+return rec;
+}
+function r118Merge(set, ids) {
+const w = r38.world, parts = ids.map(id => w.mods[id]).filter(Boolean);
+if (parts.length !== ids.length || ids.some(id => !set.mods.includes(id)))
+return null;
+parts.forEach(p => {
+if (r39.mounted[p.id])
+r39Capture(p);
+});
+const size = parts.reduce((s, p) => s + (p.size || 1), 0), was = ids.map(id => set.pos[id]), c = { x: was.reduce((s, p) => s + p.x, 0) / ids.length, y: was.reduce((s, p) => s + p.y, 0) / ids.length };
+const f = r38NewModule(size), col = k => [].concat(...parts.map(p => {
+const v = (p[k] || []).slice(0, p.size || 1);
+while (v.length < (p.size || 1))
+v.push(null);
+return v;
+}));
+f.k59 = 1;
+f.rot = 0;
+f.cores = col("cores").map(x => /^fuse:/.test(x || "") ? null : x);
+f.towers = col("towers");
+parts.forEach(p => ["mats", "tok"].forEach(k => Object.keys(p.shelf && p.shelf[k] || {}).forEach(x => f.shelf[k][x] = (f.shelf[k][x] || 0) + p.shelf[k][x])));
+const shop = parts.find(p => p.shop);
+f.shop = shop ? JSON.parse(JSON.stringify(shop.shop)) : null;
+f.satAt = Date.now();
+f.parked = [].concat(...parts.map(p => p.parked || []));
+f.rec = r118Sum(parts.map(p => p.rec || r39NewRec()));
+const R = r38ModR(f);
+f.rec.floor = [].concat(...parts.map((p, i) => (p.rec && p.rec.floor || []).map(q => {
+let x = (q.x || 0) + was[i].x - c.x, y = (q.y || 0) + was[i].y - c.y;
+const d = Math.hypot(x, y), lim = R * .78;
+if (d > lim) {
+x *= lim / d;
+y *= lim / d;
+}
+return Object.assign({}, q, { x, y });
+})));
+f.rec.hull = [].concat(...parts.map((p, i) => (p.rec && p.rec.hull || []).map(q => {
+let x = (q.x || 0) + was[i].x - c.x, y = (q.y || 0) + was[i].y - c.y;
+const d = Math.hypot(x, y), lim = R * .82;
+if (d > lim) {
+x *= lim / d;
+y *= lim / d;
+}
+return Object.assign({}, q, { x, y, z: Math.sqrt(Math.max(0, R * R - x * x - y * y)) });
+})));
+f.born = Date.now();
+f.from = parts.map((p, i) => [Math.round(was[i].x - c.x), Math.round(was[i].y - c.y), Math.round(r38ModR(p))]);
+f.was = [].concat(ids, ...parts.map(p => (p.was || []).slice(0, 8))).slice(0, 60);
+const seen = {};
+set.links = set.links.map(l => {
+const a = ids.includes(l[0]) ? f.id : l[0], b = ids.includes(l[2]) ? f.id : l[2];
+return [a, l[1], b, l[3]];
+}).filter(l => {
+const k = l[0] < l[2] ? l[0] + l[2] : l[2] + l[0];
+if (l[0] === l[2] || (l[0] === f.id || l[2] === f.id) && seen[k])
+return false;
+seen[k] = 1;
+return true;
+});
+const landed = [];
+ids.forEach(id => {
+(set.landed[id] || []).filter(Boolean).forEach(e => landed.push(Object.assign({}, e, { pad: landed.length })));
+delete set.landed[id];
+delete set.pos[id];
+});
+try {
+const nx = r108Nx(), cnt = {};
+nx.cnt = nx.cnt || {};
+for (let r = 1; r <= 6; r++) {
+const n = parts.reduce((s, p) => s + r118Counted(nx, p, r), 0);
+if (n)
+cnt[r] = n;
+}
+nx.cnt[f.id] = cnt;
+}
+catch (error) { }
+parts.forEach(p => {
+if (r39.mounted[p.id])
+r39Unmount(p.id);
+delete w.mods[p.id];
+});
+set.mods = set.mods.filter(id => !ids.includes(id));
+set.mods.push(f.id);
+set.pos[f.id] = c;
+set.landed[f.id] = landed;
+w.mods[f.id] = f;
+return f;
+}
+function r118Counted(nx, m, r) {
+const c = nx.cnt && nx.cnt[m.id];
+return c ? c[r] || 0 : (nx.used[m.id] || 0) >= r ? m.size || 1 : 0;
+}
+function r118Remap() {
+const w = r38.world;
+if (!w)
+return;
+const to = id => {
+if (!id || w.mods[id])
+return null;
+for (const k in w.mods)
+if (w.mods[k].was && w.mods[k].was.includes(id))
+return k;
+return null;
+};
+let n;
+if (r38.ride && (n = to(r38.ride.mid))) {
+r38.ride.mid = n;
+const set = r38SetOf(n), e = set && (set.landed[n] || []).find(q => q && q.pid === r38MyId());
+r38.ride.pad = e ? e.pad : 0;
+}
+if (r39.landed && (n = to(r39.landed.mid)))
+r39.landed.mid = n;
+if (r39IsStn(selectedStartPlanet) && (n = to(r39Mid(selectedStartPlanet)))) {
+selectedStartPlanet = r39Pid(n);
+if (typeof planetDetailId !== "undefined" && r39IsStn(planetDetailId))
+planetDetailId = selectedStartPlanet;
+}
+if (typeof currentPlanetId !== "undefined" && r39IsStn(currentPlanetId) && (n = to(r39Mid(currentPlanetId))))
+currentPlanetId = r39Pid(n);
+if (r61Peek && (n = to(r61Peek.mid))) {
+r61Peek = { mid: n };
+r116.pan = { x: 0, y: 0 };
+}
+if (r116.view && (n = to(r116.view.mid)))
+r116.view.mid = n;
+const wk = r41.walk;
+if (wk && (n = to(wk.mid))) {
+const set = r38SetOf(n), p = set && set.pos[n], R = r38ModR(w.mods[n]);
+wk.mid = n;
+if (wk.fromPid && r39IsStn(wk.fromPid) && !w.mods[r39Mid(wk.fromPid)])
+wk.fromPid = r39Pid(to(r39Mid(wk.fromPid)) || n);
+if (p && Math.hypot(wk.x - p.x, wk.y - p.y) > R * .7) {
+wk.x = p.x;
+wk.y = p.y + R * .4;
+}
+wk.target = null;
+}
+if (wk && wk.fromPid && r39IsStn(wk.fromPid) && (n = to(r39Mid(wk.fromPid))))
+wk.fromPid = r39Pid(n);
+try {
+const R = r38Save().resume;
+if (R) {
+if (n = to(R.mid))
+R.mid = n;
+if (R.view && r39IsStn(R.view) && (n = to(r39Mid(R.view))))
+R.view = r39Pid(n);
+}
+}
+catch (error) { }
+}
+function r38AfterState() {
+r118Remap();
+return r38AfterState__r118.apply(this, arguments);
+}
+function r118Round(set, groups) {
+const ride = r38.ride && r38.ride.setId === set.id, c0 = r39Centroid(set), wx = set.x + c0.x, wy = set.y + c0.y;
+let n = 0;
+groups.forEach(g => {
+if (r118Merge(set, g))
+n++;
+});
+if (!n)
+return 0;
+r118Layout(set);
+const c1 = r39Centroid(set);
+set.x = wx - c1.x;
+set.y = wy - c1.y;
+set.dockFx = null;
+set.mg = Date.now();
+r118Remap();
+r39MountMine();
+if (ride)
+r38RePin();
+r38Dirty();
+return n;
+}
+function r39HostOp(from, d) {
+if (d && d.k === "merge118") {
+const w = r38.world, set = w && w.sets[d.set];
+if (set && set.claim && set.claim.pid === from && Date.now() - (set.mg || 0) > 700)
+r118Round(set, r118Ready(set));
+return true;
+}
+const w = r38.world, m = d && d.k === "dmg" && w && w.mods[d.mid], was = m && { down: !!m.down, dmg: m.dmg || 0, t: m.airT || 0 };
+const r = r39HostOp__r118.apply(this, arguments);
+if (m && w.mods[d.mid] === m) {
+const t = clamp(+d.t || 20, 6, 50);
+m.hitT = Math.max(t, was.dmg > 0 ? m.hitT || 0 : 0);
+if (m.down && !was.down) {
+m.dmg = 1;
+m.airT = m.hitT;
+}
+else if (m.down) {
+m.dmg = Math.min(1, was.dmg + .25 * t / 20);
+m.airT = Math.max(was.t, t);
+}
+}
+return r;
+}
+setInterval(() => {
+try {
+const w = r38.world, me = r38MyId(), now = Date.now();
+if (!w || r38.cannon || (typeof r36Gate !== "undefined" && r36Gate) || typeof paused !== "undefined" && running && paused)
+return;
+if (running && worldState !== "orbital" && w.kind === "home" && !r39.landed)
+return;
+if (!running && (roomState || roamingActive || world.drag && world.drag.active))
+return;
+for (const id in w.sets) {
+const set = w.sets[id];
+if (w.kind !== "home" && !(set.claim && set.claim.pid === me) || now - (set.mg || 0) < 1500 || now - (r118.asked[id] || 0) < 2600)
+continue;
+if (set.dockFx && now - (set.dockFx.at || 0) < 1100)
+continue;
+const G = r118Ready(set);
+if (!G.length)
+continue;
+if (w.kind === "home" || r38IsHost()) {
+r118Round(set, G);
+if (w.kind === "home")
+r38SaveHomeSoon();
+else
+savePlanetProgress();
+}
+else {
+r118.asked[id] = now;
+r39SyncMine(true);
+r38Op({ k: "merge118", set: id });
+}
+return;
+}
+}
+catch (error) {
+console.error("Merge failed:", error);
+}
+}, 400);
+function r118Born(m) {
+if (!m || !m.born)
+return 9;
+const now = performance.now();
+let t = r118.seen[m.id];
+if (t === undefined) {
+t = r118.seen[m.id] = Date.now() - m.born < 9000 ? now : -1e9;
+if (t > 0 && now - (r118.said || 0) > 700) {
+r118.said = now;
+const set = r38SetOf(m.id), mine = set && (r38.world.kind === "home" || set.claim && set.claim.pid === r38MyId());
+if (mine) {
+sound("click");
+setTimeout(() => {
+try {
+sound("arrival");
+r57Buzz([14, 40, 26]);
+const s = "MERGED · ×" + m.size + " MODULE";
+if (running)
+floatingText(s, W / 2, H * .3, "#d79dff");
+else
+showShipToast("Every docking point was full — it's one ×" + m.size + " module now, with " + r118Ports(m) + " docking points");
+}
+catch (error) { }
+}, 520);
+}
+}
+}
+return (now - t) / 1000;
+}
+function r118Pop(c, m, x, y, k, flat, draw) {
+const a = r118Born(m), R = r38ModR(m) * k;
+if (a >= 1.5)
+return draw();
+if (a < .5) {
+const e = Math.pow(a / .5, 2.2);
+c.save();
+(m.from || []).forEach(p => {
+const px = x + p[0] * k * (1 - e * .8), py = y + p[1] * k * flat * (1 - e * .8), r = p[2] * k, g = c.createRadialGradient(px - r * .3, py - r * .35, r * .1, px, py, r);
+g.addColorStop(0, "#ffffff");
+g.addColorStop(.6, e > .5 ? "#f0dcff" : "#dfe7f6");
+g.addColorStop(1, e > .5 ? "#c98bff" : "#8794b5");
+c.fillStyle = g;
+c.shadowColor = "#d79dff";
+c.shadowBlur = Math.min(60, 40 * e);
+c.beginPath();
+c.arc(px, py, r * (1 + .08 * Math.sin(a * 40) * e), 0, 7);
+c.fill();
+});
+c.restore();
+return;
+}
+const q = (a - .5) / .6, s = q >= 1 ? 1 : 1 + Math.pow(2, -9 * q) * Math.sin((q * 9 - .75) * 2.09) * .45, f = Math.max(0, 1 - (a - .5) / 1);
+c.save();
+c.translate(x, y);
+c.scale(s, s);
+c.translate(-x, -y);
+try {
+draw();
+}
+finally {
+c.restore();
+}
+if (f > 0) {
+c.save();
+c.globalCompositeOperation = "lighter";
+const g = c.createRadialGradient(x, y, R * .1, x, y, R * 1.5);
+g.addColorStop(0, "rgba(255,255,255," + f * f * .95 + ")");
+g.addColorStop(.55, "rgba(215,157,255," + f * .55 + ")");
+g.addColorStop(1, "rgba(150,90,255,0)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(x, y, R * 1.5, 0, 7);
+c.fill();
+for (let i = 0; i < 2; i++) {
+c.strokeStyle = "rgba(" + (i ? "255,255,255" : "215,157,255") + "," + f + ")";
+c.lineWidth = R * .07 * f;
+c.beginPath();
+c.arc(x, y, R * (1 + (1 - f) * (i ? .9 : .55)), 0, 7);
+c.stroke();
+}
+c.restore();
+}
+}
+function r115Hull(c, set, m, x, y, t) {
+if (!m.born)
+return r115Hull__r118.apply(this, arguments);
+r115Tubes(c);
+return r118Pop(c, m, x, y, 1, 1, () => r115Hull__r118(c, set, m, x, y, t));
+}
+function r41DrawHull(c, set, m, cx, cy, s, tilt, yaw, t, opts) {
+if (!m.born || !opts || !opts.hits)
+return r41DrawHull__r118.apply(this, arguments);
+let r = null;
+r118Pop(c, m, cx, cy, s, Math.cos(tilt || 0), () => {
+r = r41DrawHull__r118(c, set, m, cx, cy, s, tilt, yaw, t, opts);
+});
+return r || { pads: [], hatch: null };
+}
+function r118Glide(set, draw) {
+const P = r118.pos[set.id] || (r118.pos[set.id] = {}), now = performance.now(), dt = Math.min(.1, (now - (P._t || 0)) / 1000);
+P._t = now;
+if (!set.mg || Date.now() - set.mg > 4000 || !set.pos) {
+P._p = null;
+r118.last0 = r118.last0 || {};
+r118.last0[set.id] = set.pos;
+return draw(set);
+}
+const old = P._p || r118.last0 && r118.last0[set.id] || {}, c0 = r39Centroid(set), out = {}, e = 1 - Math.exp(-dt * 5.5);
+if (!P._p) {
+let x = 0, y = 0, n = 0;
+Object.keys(old).forEach(k => {
+x += old[k].x;
+y += old[k].y;
+n++;
+});
+P._o = n ? { x: c0.x - x / n, y: c0.y - y / n } : { x: 0, y: 0 };
+}
+set.mods.forEach(id => {
+const to = set.pos[id], q = old[id];
+if (!q) {
+out[id] = { x: to.x, y: to.y };
+return;
+}
+const f = P._p ? q : { x: q.x + P._o.x, y: q.y + P._o.y };
+out[id] = { x: f.x + (to.x - f.x) * e, y: f.y + (to.y - f.y) * e };
+});
+P._p = out;
+return draw(Object.assign({}, set, { pos: out }));
+}
+function r41DrawOrbitSet(c, set, ox, oy, t) {
+return r118Glide(set, s => r41DrawOrbitSet__r118(c, s, ox, oy, t));
+}
+function r118Air(m) {
+const now = performance.now(), to = 1 - clamp(m.dmg || 0, 0, 1);
+let q = r118.air[m.id];
+if (!q || now - q.t > 1500)
+q = r118.air[m.id] = { v: to, t: now };
+const dt = (now - q.t) / 1000;
+q.t = now;
+q.v = q.v + (to + .5 / (m.airT || 20) - q.v) * Math.min(1, dt * 2.2);
+return clamp(q.v, 0, 1);
+}
+function r118Sag(c, S, m, x, y, ext, R, t, a) {
+const f = r118Air(m), e = f * f * (3 - 2 * f), lo = 1 - e, puff = Math.max(0, Math.sin(t * 3.4)) * .025 * lo, flap = Math.sin(t * 6 + m.rot * 9) * .022 * lo;
+c.save();
+c.translate(x, y + R * .2 * lo);
+c.scale(1 + .06 * lo + flap, .62 + .38 * e - flap + puff);
+c.globalAlpha = .86 + .14 * e;
+c.drawImage(S.cv, -ext, -ext - R * .2 * lo, ext * 2, ext * 2);
+c.restore();
+const k = 1 / Math.max(a / (c.canvas.width / W), .03), rr = Math.max(R * .2, 11 * k), left = Math.ceil((m.dmg || 0) * (m.airT || 20));
+c.save();
+c.lineCap = "round";
+c.strokeStyle = "rgba(8,12,30,.75)";
+c.lineWidth = rr * .42;
+c.beginPath();
+c.arc(x, y, rr, 0, 7);
+c.fillStyle = "rgba(8,12,30,.7)";
+c.fill();
+c.stroke();
+c.strokeStyle = f > .75 ? "#7dffb0" : f > .4 ? "#ffe58a" : "#ff9de6";
+c.lineWidth = rr * .24;
+c.beginPath();
+c.arc(x, y, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(.02, f));
+c.stroke();
+c.textAlign = "center";
+c.textBaseline = "middle";
+c.fillStyle = "#ffffff";
+c.font = "900 " + rr * .95 + "px system-ui";
+c.fillText(String(Math.max(1, left)), x, y + rr * .05);
+c.font = "800 " + rr * .52 + "px system-ui";
+c.fillStyle = f < .08 ? "#ff9de6" : "#d9f3ff";
+c.shadowColor = "#000";
+c.shadowBlur = 4;
+c.fillText(f < .08 ? "DEFLATED" : "REINFLATING", x, y + rr * 1.75);
+c.restore();
+}
+function r118Time(speed, max, hi) {
+const k = clamp(speed / Math.max(1, max), 0, 1);
+return Math.round(7 + Math.pow(k, 1.7) * ((hi || 30) - 7));
+}
+function r39CoreToken(m) {
+if (r118.ci !== null && r118.cm === m)
+return m.cores[r118.ci] || null;
+return r39CoreToken__r118.apply(this, arguments);
+}
+function r118At(m, i, fn) {
+const a = r118.ci, b = r118.cm;
+r118.ci = i;
+r118.cm = m;
+try {
+return fn();
+}
+finally {
+r118.ci = a;
+r118.cm = b;
+}
+}
+function r118Slot(m) {
+if (r118.ci !== null && r118.cm === m && !m.cores[r118.ci])
+return r118.ci;
+const L = r118.last;
+if (L && L.mid === m.id && !m.cores[L.i] && performance.now() - L.t < 60000)
+return L.i;
+return Math.max(0, m.cores.findIndex(x => !x));
+}
+function r39Uninstall(pid, m) {
+if ((m.size || 1) < 2)
+return r39Uninstall__r118.apply(this, arguments);
+const L = r118.last, i = L && L.mid === m.id && m.cores[L.i] ? L.i : m.cores.findIndex(Boolean), tok = m.cores[i], twr = (m.towers || []).slice(), S = (planetSave.structures[pid] || {})[tok];
+if (!tok)
+return;
+const keep = m.cores.slice();
+m.cores = keep.map((x, j) => j === i ? x : null);
+try {
+r39Uninstall__r118(pid, m);
+}
+finally {
+keep[i] = null;
+m.cores = keep;
+m.towers = twr;
+if (tok === "tower") {
+const e = m.towers.findIndex(q => q && !q.sat);
+m.towers[e >= 0 ? e : m.towers.findIndex(Boolean)] = null;
+}
+if (S && keep.includes(tok))
+(planetSave.structures[pid] || (planetSave.structures[pid] = {}))[tok] = S;
+r38ModChanged(m);
+savePlanetProgress();
+}
+}
+function r38ShopKeys() {
+return r38ShopKeys__r118.apply(this, arguments).filter(k => !/^fuse:/.test(k));
+}
+function r39ShopItems(m) {
+if (m && m.shop && m.shop.stock)
+Object.keys(m.shop.stock).forEach(k => {
+if (/^fuse:/.test(k))
+delete m.shop.stock[k];
+});
+return r39ShopItems__r118.apply(this, arguments).filter(d => !/^fuse:/.test(r39MatTok(d.r) || ""));
+}
+function r118Retire() {
+let coins = 0;
+const worth = k => 30 * (+k.split(":")[1] || 1), bank = b => {
+Object.keys(b || {}).forEach(k => {
+const t = r39MatTok(k);
+if (t && /^fuse:/.test(t)) {
+coins += worth(t) * (b[k] || 0);
+delete b[k];
+}
+});
+};
+try {
+const s = r38Save();
+Object.values(planetSave.materialBanks || {}).forEach(bank);
+Object.keys(s.case || {}).forEach(k => {
+if (/^fuse:/.test(k)) {
+coins += worth(k) * (s.case[k] || 0);
+delete s.case[k];
+}
+});
+Object.values(s.parked || {}).forEach(L => (L || []).forEach(pk => (pk && pk.mods || []).forEach(m => {
+if (!m)
+return;
+bank(m.rec && m.rec.materialBanks);
+m.cores = (m.cores || []).map(x => /^fuse:/.test(x || "") ? null : x);
+Object.keys(m.shelf && m.shelf.tok || {}).forEach(k => {
+if (/^fuse:/.test(k)) {
+coins += worth(k) * (m.shelf.tok[k] || 0);
+delete m.shelf.tok[k];
+}
+});
+})));
+if (coins > 0) {
+addToBank("earth", coins);
+r38Persist();
+showShipToast("Modules merge by themselves now — your Fusion Cores were traded in for " + coins + " " + COIN_ICON_HTML);
+}
+}
+catch (error) { }
+}
+setTimeout(r118Retire, 3500);
+setInterval(r118Retire, 15000);
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
 if (action === "trap-feed") {
