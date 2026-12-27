@@ -10586,7 +10586,7 @@ const tiles = [];
 Object.entries(ship.materials || {}).filter(([, n]) => n > 0).forEach(([key, n]) => {
 const name = isFoodKey(key)
 ? ((PERKS[getFoodPerkId(key)] || {}).name || "Food")
-: ((MATERIALS[key] || {}).name || "Material");
+: r117IsItem(key) ? r38MatName(key) : ((MATERIALS[key] || {}).name || "Material");
 tiles.push(cargoTileHtml(getMaterialIconHtml(key), name, '×' + n, n));
 });
 pets.forEach(pet => {
@@ -28829,7 +28829,7 @@ const btn = content.querySelector('.pet-card [data-pet="' + id + '"]');
 return r34Keep(content, btn && btn.closest(".pet-card"), "ship-bubble-card");
 }, { petId: id, title: "🐾 " + (SPECIES_DISPLAY_NAMES[pet.species] || "Pet") });
 }
-function r34VendBubble(planetId, x, y) {
+function r34VendBubble__r117(planetId, x, y) {
 r34HoloBubble("pets", x, y, content => r34Keep(content, content.querySelector(".pet-vend"), "ship-bubble-card r34-vend"), { title: "🐾 PET-O-MATIC" });
 }
 function openShipBubble__orig(shipId, x, y) {
@@ -34280,7 +34280,7 @@ catch (error) {
 return 0;
 }
 }
-function r38MatName(id) {
+function r38MatName__r117(id) {
 const m = MATERIALS[id];
 return (m ? getMaterialIconHtml(id) + " " + m.name : id);
 }
@@ -35539,7 +35539,7 @@ if (set.claim && !r38OwnerShipsOn(set) && !set.claim.awayAt)
 set.claim.awayAt = Date.now();
 r38Dirty();
 }
-function r39HostCombat() {
+function r39HostCombat__r117() {
 const w = r38.world;
 if (!w || w.kind !== "nexus" || !r38IsHost())
 return;
@@ -35567,6 +35567,7 @@ return;
 r39.ramAt[key] = now;
 r39EjectOn(victim[0], victim[1], victim[2].claim.name, "rammed");
 r39HostOp__r60(victim[2].claim.pid, { k: "dmg", mid: victim[1], n: 2, by: victim[2].claim.name });
+r117Impact((pa.x + pb.x) / 2, (pa.y + pb.y) / 2, Math.atan2(pb.y - pa.y, pb.x - pa.x), Math.min(r38ModR(ma), r38ModR(mb)) / 90);
 r116RamDone(victim[2]);
 });
 });
@@ -35979,7 +35980,7 @@ void m;
 }
 return r;
 }
-function r39FlyStation() {
+function r39FlyStation__r117() {
 const L = r39.landed;
 if (!L)
 return;
@@ -38630,7 +38631,7 @@ return;
 }
 return drawWorldItem__r42(c, d, x, y, size, opts);
 }
-function getMaterialIconHtml(materialId) {
+function getMaterialIconHtml__r117(materialId) {
 if (/^tok-/.test(String(materialId)))
 return r42TokHtml(r39MatTok(materialId));
 return getMaterialIconHtml__r42(materialId);
@@ -40801,7 +40802,7 @@ if (!ship.r44Cargo)
 ship.r44Cargo = {};
 return ship.r44Cargo;
 }
-function worldShipCargo(ship) {
+function worldShipCargo__r117(ship) {
 const out = worldShipCargo__r44(ship);
 if (!ship)
 return out;
@@ -44069,7 +44070,6 @@ savePlanetProgress();
 r41.walk = null;
 sound("click");
 selectedStartPlanet = pid;
-selectedLaunchShipId = shipId;
 try {
 worldHideBubble();
 enterRoomView("ship", shipId);
@@ -47507,12 +47507,12 @@ catch (error) {
 return 0;
 }
 }
-function r39HostOp(from, d) {
+function r39HostOp__r117(from, d) {
 const r = r39HostOp__r60(from, d);
 try {
 if (d && d.k === "dmg") {
 const w = r38.world, m = w && w.mods[d.mid], set = m && r38SetOf(d.mid);
-if (m && set && !set.claim && r60ShipsOn(m)) {
+if (0) {
 const list = r60ShipList(m);
 const ship = list.shift();
 if (m.rec && m.rec.ships && m.rec.ships !== list)
@@ -47633,16 +47633,17 @@ if (set.claim)
 return;
 set.mods.forEach(mid => {
 const m = w.mods[mid];
-if (!m || !r60ShipsOn(m))
+if (!m || m.down || !r117Ships(set, m) && !r117Armed(m))
 return;
 const c = r38ModWorld(set, mid);
 const d = Math.hypot(orbitalX - c.x, orbitalY - c.y);
-if (d > r38ModR(m) * .85 || !r116Fast())
+if (d > r38ModR(m) * 1.04 || r38.ride || r38.cannon || r116Dazed() || orbitalSpeed < ORBITAL_MAX_SPEED * .5)
 return;
 if (now - (r60CrashAt[mid] || 0) < 900)
 return;
 r60CrashAt[mid] = now;
-r38Op({ k: "dmg", mid, n: 1, by: r38MyName() });
+r38Op({ k: "dmg", mid, n: 2, by: r38MyName() });
+r117Impact(c.x + (orbitalX - c.x) / Math.max(1, d) * r38ModR(m), c.y + (orbitalY - c.y) / Math.max(1, d) * r38ModR(m), Math.atan2(orbitalY - c.y, orbitalX - c.x), 1);
 const ux = (orbitalX - c.x) / Math.max(1, d), uy = (orbitalY - c.y) / Math.max(1, d);
 const out = r38ModR(m) * 1.15 - d;
 if (out > 0)
@@ -47775,7 +47776,7 @@ buttons: petChoiceButtons(planetId, () => ok, pp => "Load " + petShortName(plane
 }
 });
 }
-function r60SelInfo(ship) {
+function r60SelInfo__r117(ship) {
 let other = null;
 try {
 other = typeof mp !== "undefined" && mp.connected ? shipClaimedByOther(ship) : null;
@@ -48231,7 +48232,6 @@ return r55EnterShip__r61(sm, shipId);
 r61MovePet(pet, wk.fromPid, pid);
 savePlanetProgress();
 r41.walk = null;
-selectedLaunchShipId = shipId;
 sound("click");
 r61RoamInShip(pid, shipId, pet, .5, .88);
 }
@@ -48870,7 +48870,7 @@ out.push(p);
 catch (error) { }
 return out;
 }
-function r61PowerStock(pid) {
+function r61PowerStock__r117(pid) {
 const all = {};
 r61StockPids(pid).forEach(p => {
 Object.entries((planetSave.itemStock || {})[p] || {}).forEach(([id, n]) => {
@@ -48883,12 +48883,12 @@ e.from.push(p);
 });
 return Object.values(all).sort((a, b) => getItemInfo(a.id).name.localeCompare(getItemInfo(b.id).name));
 }
-function r61ItemRow(id, sub, act) {
+function r61ItemRow__r117(id, sub, act) {
 return '<span class="tp-ship pet-row"><span class="r61-ico">' + getItemIconHtml(id) + '</span>' +
 '<span class="tp-main"><span class="tp-name">' + getItemInfo(id).name + '</span><span class="tp-sub">' + sub + '</span></span>' +
 '<span class="pet-row-act">' + act + '</span></span>';
 }
-function r61Equip(ship, it) {
+function r61Equip__r117(ship, it) {
 const pid = selectedStartPlanet;
 if (it.id !== "emp" && getItemStock(pid, it.id) <= 0) {
 const from = it.from.find(p => p !== pid && getItemStock(p, it.id) > 0);
@@ -49341,7 +49341,6 @@ if (wk.fromPid)
 r61MovePet(pet, wk.fromPid, pid);
 savePlanetProgress();
 r41.walk = null;
-selectedLaunchShipId = shipId;
 sound("click");
 r61RoamInShip(pid, shipId, pet, .5, .88);
 }
@@ -68685,9 +68684,9 @@ const R = R26_PEN.r, c = p.c;
 const ll = (dl, dx) => ({ lat: cen.lat + dl * R, lon: (cen.lon || 0) + dx * R / Math.cos(cen.lat) });
 const u = Math.max(r53K * 9, p.width * .05);
 const props = [
-{ k: "t", at: ll(.46, -.52), model: "r72-table", scale: 1.7 },
-{ k: "v", at: ll(.6, 0), model: "r72-vend", scale: 1.6 },
-{ k: "b", at: ll(.46, .52), model: "r75-bench", scale: 1.3 }
+{ k: "t", at: ll(.24, -.62), model: "r72-table", scale: 1.5 },
+{ k: "v", at: ll(.52, 0), model: "r72-vend", scale: 2.35 },
+{ k: "b", at: ll(.24, .62), model: "r75-bench", scale: 1.25 }
 ];
 props.forEach(o => {
 o.pr = projectSphere(o.at.lat, o.at.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R);
@@ -71317,7 +71316,7 @@ g.at.v = R95_DISH.v;
 }
 catch (error) { }
 }
-function worldPlacePut(planetId, place, d) {
+function worldPlacePut__r117(planetId, place, d) {
 try {
 if (place && place.t === "ground" && place.at && place.at.t === "room" && /^x:/.test(place.at.room || "") &&
 Math.abs(place.at.u - .5) < .02 && Math.abs(place.at.v - .62) < .02)
@@ -72409,7 +72408,7 @@ const pause = typeof r57PauseDraw !== "undefined" && r57PauseDraw;
 const top = pause ? H * .04 : Math.max(64, H * .085);
 const bot = pause ? H * .97 : H * .995;
 const span = pause ? 2 * R96.hl * sa + .75 * ca : 2 * R96.hl * sa + .4 * ca;
-const U = Math.min(pause ? W * .82 : W * .97, (bot - top) / span);
+const U = Math.min(pause ? W * .76 : W * .88, (bot - top) / span);
 const Ox = W / 2;
 const Oy = top + .36 * ca * U + R96.hl * sa * U;
 const back = Oy - R96.hl * sa * U, front = Oy + R96.hl * sa * U;
@@ -72593,30 +72592,18 @@ c.fillRect(0, 0, W, H);
 catch (error) { }
 }
 const hull = R96_COL.hull;
+try {
+r117Under(c, W, H, roomState && worldShip(selectedStartPlanet, roomState.shipId || roomState.id));
+}
+catch (error) { }
 r96Draw(c, (s) => {
-const rings = [[-.05, 1.03], [-.2, 1.0], [-.36, .9], [-.5, .72]];
-const outline = sc => r96Pill(sc, 12);
-for (let k = 0; k < rings.length - 1; k++) {
-const A = outline(rings[k][1]), B = outline(rings[k + 1][1]);
-for (let i = 0; i < A.length; i++) {
-const j = (i + 1) % A.length;
-const mx = (A[i][0] + A[j][0]) / 2, my = (A[i][1] + A[j][1]) / 2;
-const l = Math.hypot(mx, my - (my > 0 ? .55 : my < 0 ? -.55 : 0)) || 1;
-s.poly([[A[i][0], A[i][1], rings[k][0]], [A[j][0], A[j][1], rings[k][0]], [B[j][0], B[j][1], rings[k + 1][0]], [B[i][0], B[i][1], rings[k + 1][0]]], [mx / l, (my - (my > 0 ? .55 : my < 0 ? -.55 : 0)) / l, -.3], "rgba(" + hull + "," + (.05 + .03 * k) + ")", { glass: true, stroke: "rgba(" + hull + ",.22)" });
-}
-}
-s.poly(outline(.72).map(p => [p[0], p[1], -.5]), [0, 0, -1], "rgba(" + hull + ",.12)", { glass: true, stroke: "rgba(" + hull + ",.3)" });
-[-1, 1].forEach(sd => {
-s.poly([[sd * .45, .5, -.1], [sd * .64, .98, -.48], [sd * .44, .96, -.44], [sd * .38, .76, -.32]], [sd, 0, 0], "rgba(" + hull + ",.14)", { glass: true, stroke: "rgba(" + hull + ",.45)" });
-});
-s.cyl(0, 1.0, .1, .16, -.5, -.3, 10, "rgba(255,160,80,.16)", null, { glass: true, stroke: "rgba(255,170,90,.45)", noTop: true });
 const P = r96Pill(1, 14);
 for (let i = 0; i < P.length; i++) {
 const j = (i + 1) % P.length;
 const dx = P[j][0] - P[i][0], dy = P[j][1] - P[i][1], l = Math.hypot(dx, dy) || 1;
 s.quad([[P[i][0], P[i][1], 0], [P[j][0], P[j][1], 0], [P[j][0], P[j][1], -.05], [P[i][0], P[i][1], -.05]], [dy / l, -dx / l, 0], "#3a4660", null, { stroke: "rgba(120,150,200,.35)" });
 }
-s.poly(P.map(p => [p[0], p[1], 0]), [0, 0, 1], "#1b2234", { stroke: false });
+s.poly(P.map(p => [p[0], p[1], 0]), [0, 0, 1], "rgba(16,22,40,.66)", { glass: true, stroke: false });
 });
 r96Floor(c);
 r96Draw(c, (s) => {
@@ -72831,13 +72818,17 @@ else
 leaveRoomView();
 r104Recall(ship, true, 500);
 } };
-if (info.mine || stn)
+if (info.mine)
 return { label: "Launch", col: "#7dffb0", act: () => {
 if (stn && !info.mine)
 worldRunAction({ "data-action": "select-launch-ship", "data-ship": ship.id });
 roomLaunchShip(ship);
 } };
-return { label: "Select", col: "#5ff3ff", act: () => worldRunAction({ "data-action": "select-launch-ship", "data-ship": ship.id }) };
+return { label: "Select", col: "#5ff3ff", act: () => {
+worldRunAction({ "data-action": "select-launch-ship", "data-ship": ship.id });
+if (stn)
+showShipToast("This ship flies the station now");
+} };
 };
 list.push({ v: .06, draw: () => {
 const y = -.86, gear = !!ship.gear;
@@ -83294,7 +83285,7 @@ if (r109Bay() && g && g.r74)
 g.fs = R109_FS * r73.cam.U / 359;
 return g;
 }
-function drawRoomScene(c, W, H, time) {
+function drawRoomScene__r117(c, W, H, time) {
 if (!r109Bay())
 return drawRoomScene__r109.apply(this, arguments);
 const L = r109Lay(W, H), M = c.getTransform(), k = M.a || 1, now = performance.now();
@@ -84496,7 +84487,7 @@ return s;
 function r109Hooked(ship) {
 return selectedStartPlanet === R38_NEXUS || r109IsNx(ship);
 }
-function r61CoreMenu(ship, x, y) {
+function r61CoreMenu__r117(ship, x, y) {
 if (!r109Hooked(ship))
 return r61CoreMenu__r109.apply(this, arguments);
 const pid = selectedStartPlanet, cur = ship.equipment || "space-hook", stock = r61PowerStock(pid).filter(it => it.id !== cur && it.id !== "space-hook" && it.id !== "emp");
@@ -84511,7 +84502,7 @@ worldShowBubble({ x, y, iconHtml: getItemIconHtml(cur), title: "Power core", met
 text: stock.length ? "Pick a power-up to fit — the one in the core goes on the shelf." : "No other power-ups stored here. Bring some in your hold, or forge them with a Space Hook.", buttons });
 return true;
 }
-function equipItemAt(planetId, shipId, itemId) {
+function equipItemAt__r117(planetId, shipId, itemId) {
 const ship = ((planetSave.ships || {})[planetId] || []).find(s => s.id === shipId);
 if (!ship || !(planetId === R38_NEXUS || r109IsNx(ship)))
 return equipItemAt__r109.apply(this, arguments);
@@ -87578,6 +87569,7 @@ orbitalSpeed = Math.max(orbitalSpeed * .6, ORBITAL_MAX_SPEED * .35);
 r116Daze(900);
 shake = Math.max(shake || 0, 8);
 floatingText("DENTED", W / 2, H * .44, "#ff9de6");
+r117Impact(q.x + dx / d * r38ModR(m), q.y + dy / d * r38ModR(m), Math.atan2(dy, dx), 1);
 sound("hit");
 r57Buzz([20, 30, 20]);
 return;
@@ -87586,7 +87578,7 @@ return;
 }
 catch (error) { }
 }, 90);
-function r38SpawnModule() {
+function r38SpawnModule__r117() {
 const set = r38SpawnModule__r115.apply(this, arguments);
 try {
 const m = r38.world.mods[set.mods[0]], rec = r39Rec(m), mats = Object.keys(MATERIALS).filter(k => !r39MatTok(k)), n = Math.min(8, 2 + Math.floor(Math.random() * 2) + Math.floor(Math.log2(m.size || 1)));
@@ -89458,7 +89450,7 @@ r38ModChanged(m);
 sound("click");
 savePlanetProgress();
 }
-function worldPlaceTake(planetId, place, d) {
+function worldPlaceTake__r117(planetId, place, d) {
 if (place && /^r41|^r114/.test(place.t) && r41On())
 return r41Take(place, d) ? { k: d.k, r: d.r, n: 1 } : null;
 return worldPlaceTake__r116.apply(this, arguments);
@@ -89576,7 +89568,7 @@ const r = r44HullDrops__r116.apply(this, arguments);
 if (!inside) {
 const cv = document.getElementById("planetFocusCanvas"), a = cv && cv._shipHitArea;
 if (a && world.shownShipId)
-world.drops.push({ x: a.x, y: a.y, r: Math.max(34, a.r * 1.15), kind: "cargo", accept: (d, src) => ["mat", "food", "coin"].includes(d.k) && !(src && src.t === "ship"), drop: (d, src) => worldMove(src, { t: "ship", s: world.shownShipId }, d) });
+world.drops.push({ x: a.x, y: a.y, r: Math.max(34, a.r * 1.15), kind: "cargo", accept: (d, src) => ["mat", "food", "coin", "item"].includes(d.k) && !(src && src.t === "ship"), drop: (d, src) => worldMove(src, { t: "ship", s: world.shownShipId }, d) });
 world.structureLatLon = {};
 if (!r41.walk)
 try {
@@ -89601,9 +89593,8 @@ return set ? Math.hypot(r115.v.x, r115.v.y) > r115Max(set) * R116_FAST : !r38.ri
 function r116Dazed() {
 return bossFlight.stunUntil > performance.now() || !!r38.ride && r38Now() < r38.stunUntil;
 }
-function r116RamRel(a, b) {
-const f = Math.hypot(a.vx || 0, a.vy || 0) > Math.hypot(b.vx || 0, b.vy || 0) ? a : b;
-return Math.max(60, r115Max(f) * .7);
+function r116RamRel() {
+return 24;
 }
 function r116Daze(ms) {
 if (r38.ride) {
@@ -89620,12 +89611,13 @@ function r116RamDone(att) {
 const pid = att && att.claim && att.claim.pid;
 if (!pid)
 return;
+const ms = Math.round(clamp(250 + Math.hypot(att.vx || 0, att.vy || 0) * 3, 300, 900));
 if (pid === r38MyId())
-r116Daze(900);
+r116Daze(ms);
 else
-r38Send({ k: "r116daze", ms: 900 }, pid);
+r38Send({ k: "r116daze", ms }, pid);
 }
-function r38OnData(from, d) {
+function r38OnData__r117(from, d) {
 if (d && d.k === "r116daze") {
 if (running && worldState === "orbital")
 r116Daze(Math.min(2500, +d.ms || 900));
@@ -89800,7 +89792,7 @@ c.stroke();
 }
 c.restore();
 }
-function drawPlayer() {
+function drawPlayer__r117() {
 const fly = worldState === "orbital" && running && !gameOver;
 let set = null;
 try {
@@ -89816,11 +89808,6 @@ r116Rush(ctx, W / 2, H / 2, orbitalHeading, 38, r116o.fast);
 catch (error) { }
 const r = drawPlayer__r116.apply(this, arguments);
 try {
-if (fly && set) {
-const b = r115Box(set), x = W / 2 - orbitalX + set.x + b.x, y = H / 2 - orbitalY + set.y + b.y;
-if (r116o.fast > .04)
-r116Rush(ctx, x, y, Math.atan2(r115.v.y, r115.v.x), Math.max(b.w, b.h) * .5 + 20, r116o.fast * .9);
-}
 if (fly && r116Dazed()) {
 const q = set ? .6 / Math.max(.05, r38.zoom) : 1;
 r116Stars(ctx, W / 2, H / 2, 36 * q);
@@ -90091,6 +90078,1002 @@ if (e < 200 || d >= lim)
 return;
 const k = Math.min(lim - d, (lim - d) * dt * 2.4 + dt * 40) / Math.max(1, d);
 r38MoveMe(orbitalX * k, orbitalY * k);
+}
+var r117 = { fx: [], shots: [], cd: {}, in: 0, ram: {}, vend: null, face: null, under: null };
+function r117Impact(x, y, a, s, quiet) {
+r117.fx.push({ x, y, a, s: s || 1, t0: performance.now(), n: Math.random() * 9 });
+if (r117.fx.length > 12)
+r117.fx.shift();
+if (!quiet && r38.nexus)
+r38Send({ k: "r117fx", x: Math.round(x), y: Math.round(y), a: +a.toFixed(2), s: +(s || 1).toFixed(2) });
+}
+function r117DrawFx(c) {
+const now = performance.now();
+r117.fx = r117.fx.filter(f => now - f.t0 < 520);
+r117.fx.forEach(f => {
+const k = (now - f.t0) / 520, e = 1 - Math.pow(1 - k, 3), R = 70 * f.s;
+c.save();
+c.translate(W / 2 - orbitalX + f.x, H / 2 - orbitalY + f.y);
+c.globalCompositeOperation = "lighter";
+c.lineCap = "round";
+for (let i = 0; i < 18; i++) {
+const u = (i * .618 + f.n) % 1, side = i % 2 ? 1 : -1, an = f.a + side * (Math.PI / 2 + (u - .5) * 1.5), far = R * (.35 + u * 1.1), r0 = R * .18 + far * e, L = far * .75 * (1 - k);
+c.strokeStyle = (i % 3 ? "rgba(200,243,255," : "rgba(255,214,140,") + (1 - k) + ")";
+c.lineWidth = R * (.03 + .035 * (i % 3)) * (1 - k * .6);
+c.beginPath();
+c.moveTo(Math.cos(an) * r0, Math.sin(an) * r0);
+c.lineTo(Math.cos(an) * (r0 + L), Math.sin(an) * (r0 + L));
+c.stroke();
+}
+c.strokeStyle = "rgba(255,255,255," + .8 * (1 - k) + ")";
+c.lineWidth = R * .07 * (1 - k);
+c.beginPath();
+c.ellipse(0, 0, R * (.2 + e * .5), R * (.35 + e * 1.05), f.a, 0, 7);
+c.stroke();
+if (k < .25) {
+c.fillStyle = "rgba(255,255,255," + (1 - k * 4) * .8 + ")";
+c.beginPath();
+c.arc(0, 0, R * .3, 0, 7);
+c.fill();
+}
+c.restore();
+});
+}
+function r117Ships(set, m) {
+let n = r60ShipsOn(m);
+if (!n)
+try {
+n = r39ParkedNow(m).length || ((set.landed || {})[m.id] || []).filter(e => e && e.raw).length;
+}
+catch (error) { }
+return n;
+}
+const r117Armed = m => !m.down && (m.towers || []).some(t => t && t.sat);
+function r117Pop(set, m) {
+let ship = null, raw = null;
+const list = r60ShipList(m), L = (set.landed || {})[m.id] || [];
+if (list.length) {
+ship = list.shift();
+if (m.rec && m.rec.ships && m.rec.ships !== list)
+m.rec.ships = m.rec.ships.filter(s => s.id !== ship.id);
+raw = r59StyleRaw(ship.styleId, ship.styleOwnerId, ship.styleDesign || null);
+m.parked = (m.parked || []).filter(p => p.id !== ship.id);
+}
+else if ((m.parked || []).length)
+raw = m.parked.shift().raw || null;
+else {
+const e = L.find(q => q && q.raw && q.pid !== r38MyId() && !r38Peers().some(p => p.id === q.pid));
+if (!e)
+return false;
+raw = e.raw;
+set.landed[m.id] = L.filter(q => q !== e);
+}
+if (!ship) {
+ship = { id: "ship_w", score: 0, coins: 0, equipment: "emp", wave: 1, lives: 3, materials: {}, perk: null, materialCapBonus: 0, hasDualPerk: false, perk2: null, cargoPetCapacity: 1, cargoPets: [] };
+ship.styleId = raw ? "custom1" : "default";
+if (raw)
+ship.styleDesign = raw;
+}
+const c = r38ModWorld(set, m.id), o = r38PadOffset(m, 0), a = Math.atan2(o.y, o.x) + (Math.random() - .5) * 1.5;
+set.salvage = (set.salvage || []).filter(it => Date.now() - it.t0 < 10 * 60 * 1000).slice(-5);
+set.salvage.push({ id: "sv" + Date.now().toString(36) + Math.floor(Math.random() * 1e4), ship, raw, x0: c.x + o.x, y0: c.y + o.y, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170,
+a0: -Math.PI / 2, spin: (Math.random() < .5 ? -1 : 1) * (1.5 + Math.random()), t0: Date.now() });
+return true;
+}
+function r39HostOp(from, d) {
+const r = r39HostOp__r117.apply(this, arguments);
+try {
+if (d && d.k === "dmg") {
+const w = r38.world, m = w && w.mods[d.mid], set = m && r38SetOf(d.mid);
+if (m && set && !set.claim) {
+let n = 0;
+while (n < (m.down ? 6 : 1) && r117Pop(set, m))
+n++;
+if (n) {
+r38Dirty();
+r38Broadcast(n > 1 ? n + " SHIPS KNOCKED LOOSE — GRAB THEM" : "SHIP KNOCKED LOOSE — GRAB IT", "#ffe9a8");
+}
+}
+}
+}
+catch (error) { }
+return r;
+}
+function r39HostCombat() {
+const r = r39HostCombat__r117.apply(this, arguments);
+try {
+const w = r38.world;
+if (!w || w.kind !== "nexus" || !r38IsHost())
+return r;
+const now = Date.now(), S = Object.values(w.sets);
+S.forEach(a => {
+if (!a.claim)
+return;
+const va = Math.hypot(a.vx || 0, a.vy || 0);
+S.forEach(b => {
+if (b.claim || Math.hypot((a.vx || 0) - (b.vx || 0), (a.vy || 0) - (b.vy || 0)) < 18 && va < 18)
+return;
+b.mods.forEach(ib => {
+const mb = w.mods[ib];
+if (!mb || mb.down || now - (r117.ram[ib] || 0) < 2500 || !r117Ships(b, mb) && !r117Armed(mb))
+return;
+const pb = r38ModWorld(b, ib);
+for (const ia of a.mods) {
+const ma = w.mods[ia], pa = ma && r38ModWorld(a, ia);
+if (!pa || Math.hypot(pa.x - pb.x, pa.y - pb.y) > r38ModR(ma) + r38ModR(mb) + 10)
+continue;
+r117.ram[ib] = now;
+mb.dmg = Math.max(mb.dmg || 0, .75);
+r39HostOp(a.claim.pid, { k: "dmg", mid: ib, n: 3, by: a.claim.name });
+r117Impact((pa.x + pb.x) / 2, (pa.y + pb.y) / 2, Math.atan2(pb.y - pa.y, pb.x - pa.x), r38ModR(mb) / 90);
+r116RamDone(a);
+return;
+}
+});
+});
+});
+}
+catch (error) { }
+return r;
+}
+function r38OnData(from, d) {
+if (d && d.k === "r117fx") {
+if (worldState === "orbital")
+r117Impact(+d.x || 0, +d.y || 0, +d.a || 0, clamp(+d.s || 1, .3, 8), true);
+return;
+}
+if (d && d.k === "r117sat") {
+r117Aim(d);
+return;
+}
+return r38OnData__r117.apply(this, arguments);
+}
+const R117_GUNS = { "emp": { r: 210, hit: 155, eff: "stun" }, "incinerator-beam": { r: 430, hit: 24, eff: "heart" }, "ricochet-orb": { r: 300, hit: 320, eff: "stun" }, "singularity": { r: 360, hit: 85, eff: "stun" } };
+const R117_WIND = 850;
+function r38SpawnModule() {
+const set = r38SpawnModule__r117.apply(this, arguments);
+try {
+const m = r38.world.mods[set.mods[0]], K = Object.keys(R117_GUNS);
+for (let i = 0; i < Math.min(3, m.size || 1); i++)
+if (!m.cores[i] && Math.random() < (i ? .4 : .28)) {
+m.cores[i] = "tower";
+m.towers[i] = { sat: { id: satNewId(), type: K[Math.floor(Math.random() * K.length)], mode: "auto", hp: SAT_HP } };
+}
+}
+catch (error) { }
+return set;
+}
+const r117Gun = t => powerupParts(t).find(p => R117_GUNS[p]) || null;
+function r117At(set, m, i) {
+const p = r38ModWorld(set, m.id), o = r38TowerOffset(m, i), R = r38ModR(m), z = Math.sqrt(Math.max(0, R * R - o.x * o.x - o.y * o.y)) + 66 * R / R38_MOD_R;
+return { x: p.x + o.x, y: p.y + o.y * Math.cos(R41_TILT_ORBIT) - z * Math.sin(R41_TILT_ORBIT) };
+}
+setInterval(() => {
+try {
+const w = r38.world;
+if (worldState !== "orbital" || !running) {
+r117.in = 0;
+return;
+}
+r117.in = r117.in || Date.now();
+if (paused || !w || w.kind === "nexus" && !r38IsHost() || r38.cannon)
+return;
+const now = Date.now(), folk = [], me = r38MyId();
+if (!r38.ride && !gameOver && now - r117.in > 4000)
+folk.push({ x: orbitalX, y: orbitalY });
+r116Peers().forEach(p => folk.push({ x: p.x - W / 2 + orbitalX, y: p.y - H / 2 + orbitalY }));
+for (const id in w.sets) {
+const set = w.sets[id];
+if (set.claim) {
+if (set.drv || r38.ride && r38.ride.setId === id)
+set.mods.forEach(mid => {
+const q = r38ModWorld(set, mid);
+folk.push({ x: q.x, y: q.y, pad: r38ModR(w.mods[mid]) });
+});
+}
+}
+for (const id in w.sets) {
+const set = w.sets[id];
+if (set.claim)
+continue;
+set.mods.forEach(mid => {
+const m = w.mods[mid];
+if (!m || m.down)
+return;
+(m.towers || []).forEach((tw, i) => {
+const g = tw && tw.sat && r117Gun(tw.sat.type), G = g && R117_GUNS[g], key = mid + ":" + i;
+if (!G)
+return;
+if (!r117.cd[key])
+r117.cd[key] = now + 2500 + Math.random() * 1500;
+if (now < r117.cd[key])
+return;
+const at = r117At(set, m, i);
+let best = null, bd = 1e9;
+folk.forEach(f => {
+const d = Math.hypot(f.x - at.x, f.y - at.y) - (f.pad || 0);
+if (d < G.r && d < bd) {
+bd = d;
+best = f;
+}
+});
+const who = !!best;
+if (!best)
+asteroids.forEach(a => {
+const x = a.x - W / 2 + orbitalX, y = a.y - H / 2 + orbitalY, d = Math.hypot(x - at.x, y - at.y);
+if (d < G.r * .8 && d < bd && d > r38ModR(m) * .6) {
+bd = d;
+best = { x, y };
+}
+});
+if (!best)
+return;
+r117.cd[key] = now + (who ? 4800 : 5600) + Math.random() * 1200;
+const d = { k: "r117sat", mid, i, g, x: Math.round(best.x), y: Math.round(best.y) };
+r117Aim(d);
+if (r38.nexus)
+r38Send(d);
+});
+});
+}
+}
+catch (error) { }
+}, 160);
+function r117Aim(d) {
+if (worldState !== "orbital" || !R117_GUNS[d.g] || r117.shots.length > 24)
+return;
+r117.shots.push({ mid: d.mid, i: d.i | 0, g: d.g, x: +d.x || 0, y: +d.y || 0, t0: performance.now() });
+}
+function r117SegD(px, py, a, b, len) {
+const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, t = Math.max(0, Math.min(len, ((px - a.x) * dx + (py - a.y) * dy) / l));
+return Math.hypot(px - a.x - dx / l * t, py - a.y - dy / l * t);
+}
+function r117Shoot(S, at) {
+const G = R117_GUNS[S.g], to = { x: S.x, y: S.y }, sx = W / 2 - orbitalX, sy = H / 2 - orbitalY;
+const near = (x, y, pad) => S.g === "incinerator-beam" ? r117SegD(x, y, at, to, 620) < G.hit + pad : Math.hypot(x - (S.g === "singularity" ? to.x : at.x), y - (S.g === "singularity" ? to.y : at.y)) < G.hit + pad;
+satFire({ id: "wild", type: S.g, wx: at.x, wy: at.y, space: "orbit", mode: "auto", hp: SAT_HP, r117: 1 }, [], sx + to.x, sy + to.y);
+const now = performance.now();
+if (S.g === "ricochet-orb")
+satFxPush({ kind: "chain", pts: [{ x: sx + at.x, y: sy + at.y }, { x: sx + to.x, y: sy + to.y }], t0: now, colour: "#4fd6ff" });
+if (!r38.ride && !gameOver && r117.in && Date.now() - r117.in > 3000 && near(orbitalX, orbitalY, 14) && (S.g !== "ricochet-orb" || Math.hypot(orbitalX - to.x, orbitalY - to.y) < 130) && bossThrottle("wildsat", 1800))
+bossHurtLocal(G.eff);
+const w = r38.world;
+if (w && w.kind === "nexus" && r38IsHost()) {
+let best = null, bd = 1e9;
+Object.values(w.sets).forEach(set => {
+if (set.claim)
+set.mods.forEach(mid => {
+const q = r38ModWorld(set, mid), m = w.mods[mid], d = Math.hypot(q.x - to.x, q.y - to.y);
+if (m && !m.down && d < bd && near(q.x, q.y, r38ModR(m) * .8)) {
+bd = d;
+best = mid;
+}
+});
+});
+if (best)
+r39HostOp("wild", { k: "dmg", mid: best, n: 1, by: "A wild satellite" });
+}
+}
+function r117DrawShots(c) {
+const w = r38.world, now = performance.now();
+if (!w || !r117.shots.length)
+return;
+const sx = W / 2 - orbitalX, sy = H / 2 - orbitalY;
+r117.shots = r117.shots.filter(S => {
+const m = w.mods[S.mid], set = m && r38SetOf(S.mid);
+if (!m || !set || set.claim || m.down || !(m.towers || [])[S.i] || !m.towers[S.i].sat)
+return false;
+const at = r117At(set, m, S.i), k = (now - S.t0) / R117_WIND, G = R117_GUNS[S.g];
+if (k >= 1) {
+r117Shoot(S, at);
+return false;
+}
+const ax = sx + at.x, ay = sy + at.y, tx = sx + S.x, ty = sy + S.y, z = 1 / Math.max(.05, r38CameraOn() ? r38.zoom : 1), lw = Math.max(1.6, Math.min(6, 1.6 * z));
+c.save();
+c.globalCompositeOperation = "lighter";
+const g = c.createRadialGradient(ax, ay, 1, ax, ay, 14 + 26 * k);
+g.addColorStop(0, "rgba(255,235,220," + (.5 + .5 * k) + ")");
+g.addColorStop(.4, "rgba(255,80,70," + .7 * k + ")");
+g.addColorStop(1, "rgba(255,60,60,0)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(ax, ay, 14 + 26 * k, 0, 7);
+c.fill();
+c.strokeStyle = "rgba(255,96,88," + (.35 + .5 * k) + ")";
+c.lineWidth = lw;
+if (S.g === "emp") {
+c.setLineDash([9, 8]);
+c.lineDashOffset = -now / 30;
+c.beginPath();
+c.arc(ax, ay, G.hit * (.35 + .65 * k), 0, 7);
+c.stroke();
+}
+else {
+c.setLineDash([10, 9]);
+c.lineDashOffset = -now / 22;
+c.beginPath();
+c.moveTo(ax, ay);
+c.lineTo(tx, ty);
+c.stroke();
+c.setLineDash([]);
+const r = (S.g === "singularity" ? G.hit : 24) * (1.7 - .7 * k);
+c.translate(tx, ty);
+c.rotate(k * 1.6);
+for (let i = 0; i < 4; i++) {
+c.beginPath();
+c.arc(0, 0, r, i * Math.PI / 2 + .25, i * Math.PI / 2 + 1.3);
+c.stroke();
+}
+}
+c.restore();
+return true;
+});
+}
+function drawPlayer() {
+try {
+if (worldState === "orbital" && running)
+r117DrawShots(ctx);
+else
+r117.shots.length = 0;
+}
+catch (error) { }
+const r = drawPlayer__r117.apply(this, arguments);
+try {
+if (worldState === "orbital" && running && r117.fx.length)
+r117DrawFx(ctx);
+}
+catch (error) { }
+return r;
+}
+function r117StnSel() {
+const w = r38.world, set = w && r39.landed && w.sets[r39.landed.setId];
+if (!set)
+return null;
+let first = null, hit = null;
+set.mods.forEach(mid => (getShips(r39Pid(mid)) || []).forEach(s => {
+if (s.id === selectedLaunchShipId)
+hit = { ship: s, mid };
+if (!first || s.id === r39.landed.shipId)
+first = { ship: s, mid };
+}));
+return hit || first;
+}
+function r60SelInfo(ship) {
+const r = r60SelInfo__r117.apply(this, arguments);
+try {
+if (ship && r39IsStn(selectedStartPlanet)) {
+const q = r117StnSel();
+if (q)
+r.mine = q.ship.id === ship.id;
+}
+}
+catch (error) { }
+return r;
+}
+function r39FlyStation() {
+try {
+const q = r117StnSel();
+if (q && r39.landed) {
+r39.landed.shipId = q.ship.id;
+selectedStartPlanet = r39Pid(q.mid);
+}
+}
+catch (error) { }
+return r39FlyStation__r117.apply(this, arguments);
+}
+function equipItemAt(pid, shipId, itemId) {
+const ship = worldShip(pid, shipId), old = ship && ship.equipment || "emp", inside = !!(roomState && roomState.kind === "ship" && (roomState.shipId || roomState.id) === shipId);
+const r = equipItemAt__r117.apply(this, arguments);
+try {
+if (inside && ship && ship.equipment !== old && old !== "space-hook" && getItemStock(pid, old) > 0 && worldPlacePut(pid, { t: "ship", s: shipId }, { k: "item", r: old, n: 1 })) {
+addItemStock(pid, old, -1);
+savePlanetProgress();
+showShipToast("Fitted " + getItemInfo(itemId).name + " — " + getItemInfo(old).name + " is in the hold");
+}
+}
+catch (error) { }
+return r;
+}
+function r117Hold(ship) {
+const n = {};
+(ship.cargoItems || []).forEach(d => {
+if (d && d.k === "item" && d.r !== ship.equipment)
+n[d.r] = (n[d.r] || 0) + (d.n || 1);
+});
+return n;
+}
+function r117Under(c, W0, H0, ship) {
+const g = roomGeo;
+if (!ship || !g || !g.ship96)
+return;
+const raw = r59StyleRaw(ship.styleId, ship.styleOwnerId, ship.styleDesign || null) || "", M = c.getTransform(), dpr = Math.min(2, Math.hypot(M.a, M.b) || 1), key = [raw, Math.round(g.U), Math.round(g.Ox), Math.round(g.Oy), W0, H0, dpr].join("|");
+let S = r117.under;
+if (!S || S.key !== key) {
+const shapes = r38ShapesFor(raw || null);
+if (!shapes.length)
+return;
+const paint = (q, x, y, k) => {
+q.save();
+q.translate(x, y);
+q.scale(k, k);
+q.translate(-200, -140);
+shapes.forEach(s => {
+try {
+s.draw(q, true, null, null);
+}
+catch (error) { }
+});
+q.restore();
+};
+const t = document.createElement("canvas");
+t.width = t.height = 400;
+const tc = t.getContext("2d", { willReadFrequently: true });
+paint(tc, 200, 200, 1);
+const px = tc.getImageData(0, 0, 400, 400).data;
+let x0 = 400, x1 = 0, y0 = 400, y1 = 0;
+const tint = [0, 0, 0];
+let tn = 0;
+for (let y = 0; y < 400; y += 2)
+for (let x = 0; x < 400; x += 2)
+if (px[(y * 400 + x) * 4 + 3] > 40) {
+x0 = Math.min(x0, x);
+x1 = Math.max(x1, x);
+y0 = Math.min(y0, y);
+y1 = Math.max(y1, y);
+const o_ = (y * 400 + x) * 4, hi = Math.max(px[o_], px[o_ + 1], px[o_ + 2]), sat = hi - Math.min(px[o_], px[o_ + 1], px[o_ + 2]);
+if (hi > 90) {
+const k_ = 1 + sat;
+for (let j = 0; j < 3; j++)
+tint[j] += px[o_ + j] * k_;
+tn += k_;
+}
+}
+if (x1 <= x0)
+return;
+for (let j = 0; j < 3; j++)
+tint[j] = tn ? Math.round(tint[j] / tn) : 120;
+const bw = x1 - x0, bh = y1 - y0, k = Math.max(2.62 / bh, 1.36 / bw), mx = (x0 + x1) / 2 - 200, my = (y0 + y1) / 2 - 200;
+const A = document.createElement("canvas"), q = k * g.U * dpr, pad = 26;
+A.width = Math.min(2600, Math.ceil((bw + pad * 2) * q));
+A.height = Math.min(2600, Math.ceil((bh + pad * 2) * q));
+const qx = A.width / (bw + pad * 2), qy = A.height / (bh + pad * 2), ac = A.getContext("2d");
+ac.scale(qx, qy);
+ac.translate(-(x0 - pad), -(y0 - pad));
+paint(ac, 200, 200, 1);
+const B = document.createElement("canvas");
+B.width = Math.ceil(A.width / 3);
+B.height = Math.ceil(A.height / 3);
+const bc = B.getContext("2d");
+bc.drawImage(A, 0, 0, B.width, B.height);
+bc.globalCompositeOperation = "source-atop";
+bc.fillStyle = "rgba(8,14,34,.72)";
+bc.fillRect(0, 0, B.width, B.height);
+const cv = document.createElement("canvas");
+cv.width = Math.ceil(W0 * dpr);
+cv.height = Math.ceil(H0 * dpr);
+const o = cv.getContext("2d");
+o.scale(dpr, dpr);
+const put = (im, z) => {
+const w = (bw + pad * 2) * k * g.U, h = (bh + pad * 2) * k * g.U * g.sa, cx = g.Ox, cy = g.Oy - z * g.ca * g.U;
+void mx;
+void my;
+o.drawImage(im, cx - w / 2, cy - h / 2, w, h);
+};
+const D = document.createElement("canvas");
+D.width = B.width;
+D.height = B.height;
+const dc = D.getContext("2d");
+dc.drawImage(A, 0, 0, D.width, D.height);
+dc.globalCompositeOperation = "source-atop";
+const hc = dc.createLinearGradient(0, 0, D.width, D.height);
+hc.addColorStop(0, r96Css(r96Mix(tint, [255, 255, 255], .25)));
+hc.addColorStop(1, r96Css(r96Mix(tint, [10, 14, 40], .45)));
+dc.fillStyle = hc;
+dc.fillRect(0, 0, D.width, D.height);
+for (let i = 0; i < 14; i++)
+put(B, -.62 + i * .04);
+put(D, -.09);
+o.globalAlpha = .62;
+put(B, -.09);
+o.globalAlpha = 1;
+put(A, -.08);
+S = r117.under = { key, cv };
+}
+c.save();
+c.globalAlpha = .82;
+c.drawImage(S.cv, 0, 0, W0, H0);
+c.restore();
+}
+const R117_FW = 300, R117_FH = 424;
+function r117VendList(pid) {
+const roster = getPetRosterForPlanet(pid), { st } = r37Stock(pid);
+return roster.map((sp, i) => ({ sp, i, open: isPetStyleUnlocked(pid, i), n: st[i] || 0, name: sp === "procedural" ? "Native" : SPECIES_DISPLAY_NAMES[sp] || sp }));
+}
+function r117Cells(n) {
+const rows = Math.max(2, Math.ceil(n / 3)), gx = 12, gy = 14, gw = 200, gh = 306;
+return Array.from({ length: n }, (_, i) => ({ x: gx + gw * (i % 3 + .5) / 3, y: gy + gh * (Math.floor(i / 3) + .5) / rows, w: gw / 3, h: gh / rows }));
+}
+function r117Coin(c, x, y, r) {
+c.fillStyle = "#ffb52e";
+c.strokeStyle = "#7a4a06";
+c.lineWidth = r * .16;
+c.beginPath();
+c.arc(x, y, r, 0, 7);
+c.fill();
+c.stroke();
+c.strokeStyle = "#fff0b8";
+c.lineWidth = r * .18;
+c.beginPath();
+c.arc(x, y, r * .58, 0, 7);
+c.stroke();
+}
+function r117Face(c, pid, t, live) {
+const L = r117VendList(pid), C = r117Cells(L.length), V = r117.vend, buy = V && V.buy, now = performance.now(), cost = computePetCost(pid), left = L.reduce((s, e) => s + (e.open ? e.n : 0), 0), can = left > 0 && getTotalAvailableCoins(pid) >= cost;
+const box = (x, y, w, h, r, f, s, lw) => {
+c.beginPath();
+c.roundRect(x, y, w, h, r);
+if (f) {
+c.fillStyle = f;
+c.fill();
+}
+if (s) {
+c.strokeStyle = s;
+c.lineWidth = lw || 1.5;
+c.stroke();
+}
+};
+const bg = c.createLinearGradient(0, 0, 0, R117_FH);
+bg.addColorStop(0, "#4a2168");
+bg.addColorStop(1, "#24103c");
+c.fillStyle = bg;
+c.fillRect(0, 0, R117_FW, R117_FH);
+box(10, 12, 204, 310, 9, "#120a24", "#ff5ec4", 2.4);
+const gl = c.createLinearGradient(0, 12, 0, 322);
+gl.addColorStop(0, "rgba(120,190,255,.3)");
+gl.addColorStop(.5, "rgba(120,140,255,.08)");
+gl.addColorStop(1, "rgba(255,94,196,.12)");
+box(12, 14, 200, 306, 7, gl);
+L.forEach((e, i) => {
+const q = C[i], out = e.open && e.n <= 0, sh = q.y + q.h * .27, mine = buy && buy.i === i, k = mine ? Math.min(1, (now - buy.t0) / 500) : 0;
+c.fillStyle = "#3a2358";
+c.fillRect(q.x - q.w / 2 + 2, sh, q.w - 4, 5);
+c.fillStyle = "#7a4fa8";
+c.fillRect(q.x - q.w / 2 + 2, sh, q.w - 4, 1.4);
+c.strokeStyle = "rgba(190,200,230,.45)";
+c.lineWidth = 1.2;
+c.beginPath();
+for (let a = 0; a <= 40; a++) {
+const an = a / 40 * Math.PI * 10 + (mine ? k * 12 : 0);
+const x = q.x - q.w * .32 + q.w * .64 * a / 40, y = sh - 3.4 + Math.sin(an) * 2.6;
+a ? c.lineTo(x, y) : c.moveTo(x, y);
+}
+c.stroke();
+c.save();
+const s = Math.min(q.w * .77, q.h * .6);
+c.globalAlpha = e.open ? (out ? .28 : 1) : .2;
+if (!(mine && now - buy.t0 > 500))
+try {
+drawSpacePet(c, pid, q.x + (mine ? Math.sin(now / 28) * 1.6 * k : 0), sh - s * .5 + (live && e.open && !out ? Math.sin(t * 2 + i * 1.7) * 1.1 : 0), s, 100, i * 7, e.sp, false, null, 1);
+}
+catch (error) { }
+c.restore();
+box(q.x - q.w / 2 + 4, sh + 8, 17, 11, 3, e.open ? "#ff5ec4" : "#5a3a6c");
+r116Text(c, "ABCDEFGH"[Math.floor(i / 3) % 8] + (i % 3 + 1), q.x - q.w / 2 + 12.5, sh + 13.8, 8, "#1d0618");
+r116Text(c, e.open ? e.name : pid === NEM ? "Nemesis" : "Level " + getPetStyleUnlockRank(pid, i), q.x + 9, sh + 13.8, 8.2, e.open ? "#f4e9ff" : "#a892bd", { w: 700, max: q.w - 26 });
+if (!e.open) {
+c.strokeStyle = "#cdb8e6";
+c.fillStyle = "#cdb8e6";
+c.lineWidth = 2;
+c.beginPath();
+c.arc(q.x, sh - s * .55, 4.4, Math.PI, 0);
+c.stroke();
+box(q.x - 6.5, sh - s * .55, 13, 10, 2, "#cdb8e6");
+}
+else {
+box(q.x + q.w / 2 - 23, q.y - q.h * .44, 20, 11.5, 5, out ? "#5c1f33" : "#2b1040", out ? "#ff8da5" : "#ffd76b", 1);
+r116Text(c, out ? "OUT" : "×" + e.n, q.x + q.w / 2 - 13, q.y - q.h * .44 + 6.3, 8, out ? "#ffb4c4" : "#ffeaa8", { max: 17 });
+}
+if (V && V.pick === i)
+box(q.x - q.w / 2 + 2, q.y - q.h / 2 + 2, q.w - 4, q.h - 4, 6, null, "#5ff3ff", 2);
+});
+if (buy && buy.sp && now - buy.t0 > 500 && now - buy.t0 < 1150) {
+const k = (now - buy.t0 - 500) / 650, q = C[buy.i] || { x: 110, y: 80 };
+c.save();
+c.beginPath();
+c.rect(12, 14, 200, 306);
+c.clip();
+try {
+drawSpacePet(c, pid, q.x, q.y + (330 - q.y) * k * k, 38, 100, buy.i * 7, buy.sp, false, null, 1);
+}
+catch (error) { }
+c.restore();
+}
+c.fillStyle = "rgba(255,255,255,.07)";
+c.beginPath();
+c.moveTo(40, 14);
+c.lineTo(78, 14);
+c.lineTo(30, 320);
+c.lineTo(12, 320);
+c.lineTo(12, 190);
+c.fill();
+box(222, 12, 68, 310, 8, "#1a0c2c", "#7a4fa8", 1.6);
+box(228, 19, 56, 32, 5, "#050a18", "#ffd76b", 1.4);
+r116Text(c, String(cost), 248, 36, 17, "#ffe58a", { gl: "#ffb020", max: 26 });
+r117Coin(c, 270, 35.5, 7);
+const hot = buy ? 1 : .5 + .5 * Math.sin(t * 3.4);
+const by = buy && now - buy.t0 < 180 ? 2.5 : 0;
+box(228, 63, 56, 52, 12, "#0a3a48");
+box(228, 59 + by, 56, 50, 12, can || buy ? "#5ff3ff" : "#5a6680", can ? "rgba(255,255,255," + (.4 + .5 * hot) + ")" : "#39435f", 2);
+r116Text(c, "BUY", 256, 77 + by, 17, can || buy ? "#04222c" : "#aab6cc");
+r116Text(c, "A PET", 256, 94 + by, 10.5, can || buy ? "#04222c" : "#aab6cc");
+box(249, 125, 14, 30, 5, "#04060e", "#aab6cf", 1.4);
+c.fillStyle = "#ffb52e";
+if (can) {
+c.globalAlpha = .4 + .6 * hot;
+c.fillRect(254.6, 130, 2.8, 20);
+c.globalAlpha = 1;
+}
+r116Text(c, "SURPRISE", 256, 170, 9, "#ff9de6", { max: 58 });
+r116Text(c, left + " LEFT", 256, 183, 9, "#f4e9ff", { max: 58 });
+c.fillStyle = "#7a4fa8";
+c.fillRect(230, 196, 52, 1.4);
+r116Text(c, "YOU HAVE", 256, 209, 7.6, "#b79fd0", { max: 56 });
+r116Text(c, String(getTotalAvailableCoins(pid)), 250, 224, 13, "#ffe58a", { max: 36 });
+r117Coin(c, 277, 223.5, 5);
+if (!can && !buy)
+r116Text(c, left ? "NEED MORE" : "SOLD OUT", 256, 242, 8.4, "#ff9ab0", { max: 58 });
+for (let i = 0; i < 9; i++) {
+const x = 231 + (i % 3) * 18, y = 254 + Math.floor(i / 3) * 20;
+box(x, y, 14, 15, 3, "#39235a", "#5e3f8a", 1);
+r116Text(c, String(i + 1), x + 7, y + 8, 8, "#cbb6ea");
+}
+box(12, 332, 278, 80, 9, "#170a28", "#7a4fa8", 2);
+box(24, 340, 254, 62, 6, "#04050e", "#2d1a48", 2);
+const open = buy && now - buy.t0 > 1000 ? Math.min(1, (now - buy.t0 - 1000) / 200) * (now - buy.t0 > 2300 ? Math.max(0, 1 - (now - buy.t0 - 2300) / 250) : 1) : 0;
+if (open > 0) {
+const g = c.createRadialGradient(151, 388, 4, 151, 372, 120);
+g.addColorStop(0, "rgba(255,240,190," + .8 * open + ")");
+g.addColorStop(1, "rgba(255,94,196,0)");
+box(24, 340, 254, 62, 6, g);
+}
+c.save();
+c.beginPath();
+c.rect(24, 340, 254, 62);
+c.clip();
+c.translate(0, -54 * open);
+box(26, 342, 250, 58, 5, "#4a2b6c", "#ff5ec4", 1.6);
+r116Text(c, "PUSH", 151, 372, 13, "#ff9de6", { gl: "#ff5ec4" });
+c.restore();
+}
+function r117FaceImg(pid, px, t) {
+const V = r117.vend, big = !!(V && V.e > 0), w = big ? Math.min(1100, Math.ceil(px)) : Math.max(48, Math.min(420, Math.ceil(px / 32) * 32)), now = performance.now(), F = r117.face, gap = big ? (V.buy || V.e < 1 ? 0 : 45) : r75.pen ? 260 : 1500;
+if (F && F.pid === pid && F.w === w && now - F.at < gap)
+return F.cv;
+const cv = F ? F.cv : document.createElement("canvas"), h = Math.ceil(w * R117_FH / R117_FW);
+if (cv.width !== w || cv.height !== h) {
+cv.width = w;
+cv.height = h;
+}
+const c = cv.getContext("2d");
+c.setTransform(w / R117_FW, 0, 0, h / R117_FH, 0, 0);
+c.clearRect(0, 0, R117_FW, R117_FH);
+r117Face(c, pid, t, big);
+r117.face = { pid, w, at: now, cv };
+return cv;
+}
+R63_MODELS["r72-vend"] = (s, o) => {
+const pid = selectedStartPlanet;
+r63Shadow(s, .44, .28, 0);
+s.g = 1;
+[[-.28, -.07], [.28, -.07], [-.28, .07], [.28, .07]].forEach(p => s.box(p[0] - .05, p[0] + .05, p[1] - .05, p[1] + .05, 0, .06, "#1a0f28"));
+const front = (c, w, h, t) => {
+const T = c.getTransform(), k = Math.hypot(T.a, T.b) * w;
+if (r75.pen) {
+const M = r72Canvas(), d = M && c.canvas === M ? M.width / (M.clientWidth || M.width) : 0;
+if (d) {
+const at = (x, y) => ({ x: (T.a * x + T.c * y + T.e) / d, y: (T.b * x + T.d * y + T.f) / d });
+r117.rect = { a: at(0, 0), b: at(w, 0), c: at(0, h), d: at(w, h), at: performance.now() };
+}
+}
+try {
+const im = r117FaceImg(pid, k, t);
+c.drawImage(im, 0, 0, w, h);
+c.globalCompositeOperation = "lighter";
+c.globalAlpha = .3;
+c.drawImage(im, 0, 0, w, h);
+c.globalAlpha = 1;
+c.globalCompositeOperation = "source-over";
+}
+catch (error) { }
+};
+s.g = 2;
+s.box(-.36, .36, -.12, .12, .06, 1.04, "#3b1d55", { front }, { cols: { top: "#5a1f58" } });
+s.g = 3;
+const sign = (c, w, h, t, px) => {
+c.fillStyle = "#1a0820";
+c.fillRect(0, 0, w, h);
+c.strokeStyle = "#ff5ec4";
+c.lineWidth = h * .07;
+c.strokeRect(h * .06, h * .06, w - h * .12, h * .88);
+const n = 11;
+for (let i = 0; i < n; i++)
+[.13, .87].forEach((q, j) => {
+c.fillStyle = (i + j + Math.floor(t * 4)) % 3 ? "#7a3a68" : "#ffe58a";
+c.beginPath();
+c.arc(w * (i + .7) / (n + .4), h * q, h * .05, 0, 7);
+c.fill();
+});
+c.save();
+c.font = "900 " + h * .4 + "px system-ui,sans-serif";
+const m = c.measureText("PET-O-MATIC").width, f = Math.min(1, w * .86 / m);
+c.translate(w / 2, h * .52);
+c.scale(f, 1);
+c.textAlign = "center";
+c.textBaseline = "middle";
+c.fillStyle = "#ffb8ea";
+c.shadowColor = "#ff5ec4";
+c.shadowBlur = Math.max(2, h * .3 * (Math.hypot(c.getTransform().a, c.getTransform().b)));
+c.fillText("PET-O-MATIC", 0, 0);
+c.restore();
+c.globalCompositeOperation = "lighter";
+c.fillStyle = "rgba(255,120,210,.16)";
+c.fillRect(0, 0, w, h);
+c.globalCompositeOperation = "source-over";
+c.beginPath();
+c.rect(0, 0, w, h);
+void px;
+};
+s.box(-.39, .39, -.115, .125, 1.05, 1.26, "#5a1f58", { front: sign }, { cols: { top: "#8a2f7c" } });
+s.g = 4;
+};
+function r34VendBubble(planetId, x, y) {
+if (roomState && roomState.id === "pet-pen" && r75.pen && r75On() && r75Raw() >= 1 && r117.rect && performance.now() - r117.rect.at < 1500) {
+if (!r117.vend) {
+const q = r117.rect;
+worldHideBubble();
+r117.vend = { room: roomState.key, pid: planetId, e: 0, to: 1, t: performance.now(), r: { x: Math.min(q.a.x, q.c.x), y: Math.min(q.a.y, q.b.y), w: Math.max(q.b.x, q.d.x) - Math.min(q.a.x, q.c.x), h: Math.max(q.c.y, q.d.y) - Math.min(q.a.y, q.b.y) } };
+sound("click");
+document.body.classList.add("r117-vend");
+}
+return;
+}
+return r34VendBubble__r117.apply(this, arguments);
+}
+function r117Away() {
+if (!r117.vend)
+return;
+r117.vend.to = 0;
+r117.vend.pick = null;
+r27HidePop();
+sound("click");
+}
+function r117VendOff() {
+r117.vend = null;
+document.body.classList.remove("r117-vend");
+r27HidePop();
+}
+function r117Buy(pid) {
+const V = r117.vend;
+if (!V || V.buy)
+return;
+const list = () => (planetSave.pets || {})[pid] || [], had = new Set(list().map(p => p.id));
+V.pick = null;
+r27HidePop();
+r117.hush = 1;
+try {
+worldRunAction({ "data-action": "buy-pet" });
+}
+finally {
+r117.hush = 0;
+}
+const pet = list().find(p => !had.has(p.id));
+if (!pet) {
+sound("click");
+return;
+}
+document.querySelectorAll(".ship-toast").forEach(e => e.remove());
+const i = Math.max(0, getPetRosterForPlanet(pid).indexOf(pet.species));
+V.buy = { t0: performance.now(), i, sp: pet.species, name: pet.species === "procedural" ? "a native" : "a " + (SPECIES_DISPLAY_NAMES[pet.species] || pet.species) };
+r57Buzz([12]);
+setTimeout(() => {
+try {
+sound("hit");
+r57Buzz([25]);
+}
+catch (error) { }
+}, 1130);
+setTimeout(() => {
+try {
+sound("arrival");
+}
+catch (error) { }
+}, 1380);
+}
+function r117Info(pid, e, x, y) {
+const V = r117.vend;
+if (!V)
+return;
+if (V.pick === e.i) {
+V.pick = null;
+r27HidePop();
+return;
+}
+V.pick = e.i;
+setTimeout(() => {
+r27HidePop();
+if (!r117.vend || r117.vend.pick !== e.i)
+return;
+const pop = document.createElement("div");
+pop.className = "pv-pop";
+pop.setAttribute("data-for", e.sp);
+pop.innerHTML = r27PetInfoHtml(pid, e.sp);
+document.body.appendChild(pop);
+const w = pop.offsetWidth, h = pop.offsetHeight, top = y - h > 8 ? y - h : Math.min(window.innerHeight - h - 8, y + 90);
+pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x - w / 2)) + "px";
+pop.style.top = top + "px";
+r27Pop = pop;
+}, 60);
+}
+function drawRoomScene(c, W0, H0, time) {
+const V = r117.vend;
+if (V && (!roomState || roomState.key !== V.room))
+r117VendOff();
+if (!r117.vend)
+return drawRoomScene__r117.apply(this, arguments);
+const now = performance.now(), dt = Math.min(.05, (now - V.t) / 1000);
+V.t = now;
+V.e = Math.max(0, Math.min(1, V.e + (V.to ? 1 : -1) * dt / .62));
+if (!V.to && V.e <= 0) {
+r117VendOff();
+return drawRoomScene__r117.apply(this, arguments);
+}
+if (V.buy && now - V.buy.t0 > 2700)
+V.buy = null;
+const k = V.e * V.e * (3 - 2 * V.e), r = V.r, top = r71SafeTop() + 78, bot = H0 - 96, z1 = Math.min(W0 * .95 / r.w, (bot - top) / r.h), z = Math.exp(Math.log(z1) * k);
+const cx = r.x + r.w / 2, cy = r.y + r.h / 2, tx = cx + (W0 / 2 - cx) * k, ty = cy + ((top + bot) / 2 - cy) * k, n0 = world.hits.length;
+c.save();
+c.translate(tx, ty);
+c.scale(z, z);
+c.translate(-cx, -cy);
+try {
+drawRoomScene__r117.apply(this, arguments);
+}
+finally {
+c.restore();
+}
+void n0;
+world.hits.length = 0;
+world.drops.length = 0;
+const S = z * r.w / R117_FW, SY = z * r.h / R117_FH, X = x => tx + (r.x - cx) * z + x * S, Y = y => ty + (r.y - cy) * z + y * SY;
+world.hits.push({ x: W0 / 2, y: H0 / 2, r: 2000, z: 0, onTap: () => r117Away() });
+if (V.e > .85 && V.to) {
+world.hits.push({ x: X(150), y: Y(212), r: 0, rect: 1, z: 1, onTap: () => { } });
+for (let yy = 30; yy < 420; yy += 44)
+for (let xx = 30; xx < 300; xx += 44)
+world.hits.push({ x: X(xx), y: Y(yy), r: 32 * S, z: 1, onTap: () => {
+V.pick = null;
+r27HidePop();
+} });
+const L = r117VendList(V.pid), C = r117Cells(L.length);
+L.forEach((e, i) => world.hits.push({ x: X(C[i].x), y: Y(C[i].y), r: Math.min(C[i].w, C[i].h) * .52 * S, z: 5, onTap: () => {
+sound("click");
+r117Info(V.pid, e, X(C[i].x), Y(C[i].y - C[i].h * .5));
+} }));
+world.hits.push({ x: X(256), y: Y(84), r: 36 * S, z: 8, onTap: () => r117Buy(V.pid) });
+r33Pill(c, W0 / 2, H0 - 52, "Step back", "#ff9de6", true, () => r117Away());
+}
+if (V.buy && now - V.buy.t0 > 1350) {
+const q = (now - V.buy.t0 - 1350) / 1350, a = Math.min(1, q * 6) * Math.min(1, (1 - q) * 5), e = 1 - Math.pow(1 - Math.min(1, q * 2.4), 3), px = W0 / 2, py = Y(372) + (Y(190) - Y(372)) * e - Math.abs(Math.sin(Math.min(1, q * 1.6) * Math.PI * 2)) * 22, s = S * (50 + 90 * e);
+c.save();
+c.globalAlpha = Math.max(0, a);
+const g = c.createRadialGradient(px, py, 4, px, py, s * 1.15);
+g.addColorStop(0, "rgba(255,246,214,.95)");
+g.addColorStop(.5, "rgba(255,140,214,.5)");
+g.addColorStop(1, "rgba(255,94,196,0)");
+c.fillStyle = g;
+c.beginPath();
+c.arc(px, py, s * 1.15, 0, 7);
+c.fill();
+for (let i = 0; i < 14; i++) {
+const an = i * .45 + q * 1.4, d = s * (.5 + .75 * q) * (1 + .25 * (i % 3));
+c.fillStyle = ["#ffe58a", "#5ff3ff", "#ff9de6"][i % 3];
+c.save();
+c.translate(px + Math.cos(an) * d, py + Math.sin(an) * d);
+c.rotate(an + q * 4);
+c.fillRect(-3, -3, 6, 6);
+c.restore();
+}
+try {
+drawSpacePet(c, V.pid, px, py, s, 100, now / 260, V.buy.sp, false, null, 1);
+}
+catch (error) { }
+r116Text(c, "It's " + V.buy.name + "!", px, py + s * .72, 22, "#ffffff", { gl: "#ff5ec4" });
+c.restore();
+}
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = "body.r117-vend #roamHint{opacity:0!important;}.pv-pop{z-index:9999;}";
+document.head.appendChild(st);
+})();
+const R117_IK = "item:";
+const r117IsItem = k => typeof k === "string" && k.startsWith(R117_IK);
+function addToMaterialBank(pid, key, n) {
+if (r117IsItem(key))
+return addItemStock(pid, key.slice(R117_IK.length), n);
+return addToMaterialBank__r117.apply(this, arguments);
+}
+function worldShipCargo(ship) {
+return worldShipCargo__r117.apply(this, arguments).map(d => d && d.k === "mat" && r117IsItem(d.r) ? { k: "item", r: d.r.slice(R117_IK.length), n: d.n } : d);
+}
+function worldPlacePut(pid, place, d) {
+if (place && d && place.t === "ship" && d.k === "item") {
+const ship = worldShip(pid, place.s);
+if (!ship || worldShipCargoRoom(ship) < (d.n || 1))
+return false;
+ship.materials = ship.materials || {};
+ship.materials[R117_IK + d.r] = (ship.materials[R117_IK + d.r] || 0) + (d.n || 1);
+return true;
+}
+return worldPlacePut__r117.apply(this, arguments);
+}
+function worldPlaceTake(pid, place, d) {
+if (place && d && place.t === "ship" && d.k === "item") {
+const ship = worldShip(pid, place.s), k = R117_IK + d.r, M = ship && ship.materials;
+if (!M || !(M[k] > 0))
+return null;
+if (!(--M[k] > 0))
+delete M[k];
+return { k: "item", r: d.r, n: 1 };
+}
+return worldPlaceTake__r117.apply(this, arguments);
+}
+function getMaterialIconHtml(id) {
+return r117IsItem(id) ? getItemIconHtml(id.slice(R117_IK.length)) : getMaterialIconHtml__r117.apply(this, arguments);
+}
+function r38MatName(k) {
+return r117IsItem(k) ? getItemInfo(k.slice(R117_IK.length)).name : r38MatName__r117.apply(this, arguments);
+}
+function r117InHold(ship, id) {
+return ship && ship.materials && ship.materials[R117_IK + id] || 0;
+}
+function r61CoreMenu(ship, x, y) {
+r117.core = ship;
+try {
+return r61CoreMenu__r117.apply(this, arguments);
+}
+finally {
+r117.core = null;
+}
+}
+function r61PowerStock(pid) {
+const L = r61PowerStock__r117.apply(this, arguments), s = r117.core;
+if (!s)
+return L;
+Object.keys(s.materials || {}).forEach(k => {
+if (!r117IsItem(k) || !(s.materials[k] > 0))
+return;
+const id = k.slice(R117_IK.length), e = L.find(q => q.id === id);
+if (e)
+e.n += s.materials[k];
+else if (id !== "emp")
+L.push({ id, n: s.materials[k], from: [] });
+});
+return L.sort((a, b) => (r117InHold(s, b.id) > 0) - (r117InHold(s, a.id) > 0));
+}
+function r61ItemRow(id, sub, act) {
+return r61ItemRow__r117.call(this, id, r117InHold(r117.core, id) ? "In this ship's hold" : sub, act);
+}
+function r61Equip(ship, it) {
+if (r117InHold(ship, it.id) && worldPlaceTake(selectedStartPlanet, { t: "ship", s: ship.id }, { k: "item", r: it.id, n: 1 }))
+addItemStock(selectedStartPlanet, it.id, 1);
+return r61Equip__r117.apply(this, arguments);
+}
+function showMilestoneFlourish() {
+if (!r117.hush)
+return showMilestoneFlourish__r117.apply(this, arguments);
+const a = arguments;
+setTimeout(() => showMilestoneFlourish__r117.apply(null, a), 2750);
 }
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
@@ -92819,7 +93802,7 @@ ship.coins = 0;
 savePlanetProgress();
 renderPlanetDetail(planetId);
 }
-function addToMaterialBank(planetId, materialId, amount) {
+function addToMaterialBank__r117(planetId, materialId, amount) {
 if (!planetSave.materialBanks ||
 typeof planetSave.materialBanks !==
 "object") {
@@ -119137,7 +120120,7 @@ renderRankDetail();
 requestAnimationFrame(() => detailEl.classList.add("show"));
 }
 }
-function showMilestoneFlourish(icon, title, subtitle) {
+function showMilestoneFlourish__r117(icon, title, subtitle) {
 let el = document.getElementById("milestoneFlourish");
 if (!el) {
 el =
