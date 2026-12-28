@@ -17548,13 +17548,14 @@ let spawn = Math.min(4, target - bg.rocks.length);
 while (spawn-- > 0) {
 const r = bgMakeRock(0, 0, "orbital");
 const sx = Math.random() * (W + 120) - 60, sy = Math.random() * (H + 120) - 60;
-r.x = sx - W / 2 + orbitalX * r.depth * .5;
-r.y = sy - H / 2 + orbitalY * r.depth * .5;
+const z_ = r120Z(), cx_ = z_ < 1 ? r38.cam.x : 0, cy_ = z_ < 1 ? r38.cam.y : 0;
+r.x = (sx - W / 2) / z_ + (orbitalX + cx_) * r.depth * .5;
+r.y = (sy - H / 2) / z_ + (orbitalY + cy_) * r.depth * .5;
 bg.rocks.push(r);
 }
 }
 }
-function bgScreen(r) {
+function bgScreen__r120(r) {
 if (bg.space !== "orbital")
 return { x: r.x, y: r.y };
 return { x: W / 2 + r.x - orbitalX * r.depth * .5, y: H / 2 + r.y - orbitalY * r.depth * .5 };
@@ -17565,13 +17566,19 @@ bgUpdate(now);
 if (!bg.rocks.length && !Object.keys(bg.peers).length)
 return;
 c.save();
+const z_ = r120Z();
 bg.rocks.forEach(r => {
 const s = bgScreen(r);
 c.save();
 c.translate(s.x, s.y);
 c.rotate(r.rot);
 c.globalAlpha = .18 + r.depth * .42;
-r21DrawRock(c, r.model || (r.model = r21Model(r.kind || r21BgKind(), r.seed || 1)), r.size, r.colour, {
+if (z_ * r.size < 1.1) {
+c.fillStyle = r.colour;
+c.fillRect(-.6, -.6, 1.2, 1.2);
+}
+else
+r21DrawRock(c, r.model || (r.model = r21Model(r.kind || r21BgKind(), r.seed || 1)), r.size * z_, r.colour, {
 lite: true,
 angle: r.rot,
 vx: r.drift ? r.drift.vx : 0,
@@ -30522,7 +30529,7 @@ return;
 }
 void w;
 }
-function r38WorldPayload() {
+function r38WorldPayload__r120() {
 const w = r38.world;
 return { rank: w.rank, patches: w.patches, sets: w.sets, mods: w.mods, ver: ++w.ver };
 }
@@ -32389,9 +32396,10 @@ const ix = clamp(W / 2 + Math.cos(a) * Math.max(W, H), 34, W - 34), iy = clamp(H
 c.translate((ix - W / 2) / r38.zoom + W / 2 + r38.cam.x, (iy - H / 2) / r38.zoom + H / 2 + r38.cam.y);
 c.scale(1 / r38.zoom, 1 / r38.zoom);
 c.rotate(a);
-c.globalAlpha = .8;
-c.fillStyle = "#d79dff";
-c.shadowBlur = 12;
+const sh_ = r120Shut();
+c.globalAlpha = sh_ ? .55 : .8;
+c.fillStyle = sh_ ? "#8b93ad" : "#d79dff";
+c.shadowBlur = sh_ ? 0 : 12;
 c.shadowColor = "#d79dff";
 c.beginPath();
 c.moveTo(14, 0);
@@ -32404,7 +32412,7 @@ c.rotate(-a);
 c.shadowBlur = 0;
 c.font = "800 8px system-ui";
 c.textAlign = "center";
-c.fillText("CANNON", 0, -14);
+c.fillText(sh_ ? "CLOSED" : "CANNON", 0, -14);
 c.restore();
 }
 }
@@ -32424,6 +32432,7 @@ c.fillText = ft;
 function r38DrawCannon__r40(c, x, y, t) {
 const R = 250;
 const g = r38.cannon;
+const shut_ = r120Shut();
 let gate = null;
 if (g) {
 const t0 = g.t0 + R38_HOLD_MS - R36_HOLD_MS;
@@ -32439,8 +32448,8 @@ c.moveTo(x + Math.cos(a) * 60, y + Math.sin(a) * 60 * .55);
 c.lineTo(x + Math.cos(a) * R * 1.18, y + Math.sin(a) * R * 1.18 * .55);
 c.stroke();
 const cx = x + Math.cos(a) * R * 1.18, cy = y + Math.sin(a) * R * 1.18 * .55;
-c.fillStyle = (Math.floor(t * 2 + k) % 2) ? "#ff4d6a" : "#ffe9a8";
-c.shadowBlur = 10;
+c.fillStyle = shut_ ? (Math.floor(t + k) % 3 ? "#4a1c28" : "#c2364e") : (Math.floor(t * 2 + k) % 2) ? "#ff4d6a" : "#ffe9a8";
+c.shadowBlur = shut_ ? 0 : 10;
 c.shadowColor = c.fillStyle;
 c.beginPath();
 c.arc(cx, cy, 5, 0, Math.PI * 2);
@@ -32448,15 +32457,19 @@ c.fill();
 c.shadowBlur = 0;
 }
 c.restore();
-r38Gyro(c, x, y, R, t * .6, gate);
+c.save();
+if (shut_)
+c.globalAlpha = .3;
+r38Gyro(c, x, y, R, shut_ ? 0 : t * .6, gate);
+c.restore();
 const hr = 66;
 const hg = c.createRadialGradient(x - hr * .35, y - hr * .4, hr * .1, x, y, hr);
-hg.addColorStop(0, "#f2f6ff");
-hg.addColorStop(.45, "#9aa8c8");
-hg.addColorStop(1, "#2a3150");
+hg.addColorStop(0, shut_ ? "#59617c" : "#f2f6ff");
+hg.addColorStop(.45, shut_ ? "#333a54" : "#9aa8c8");
+hg.addColorStop(1, shut_ ? "#12162a" : "#2a3150");
 c.save();
 c.fillStyle = hg;
-c.shadowBlur = 30;
+c.shadowBlur = shut_ ? 0 : 30;
 c.shadowColor = "#b98cff";
 c.beginPath();
 c.arc(x, y, hr, 0, Math.PI * 2);
@@ -32469,6 +32482,7 @@ c.beginPath();
 c.ellipse(x, y + k * hr * .38, hr * Math.sqrt(1 - Math.pow(k * .38, 2)), hr * .18, 0, 0, Math.PI * 2);
 c.stroke();
 }
+if (!shut_) {
 const pulse = .6 + .4 * Math.sin(t * 3);
 const cg = c.createRadialGradient(x, y - hr * .15, 0, x, y - hr * .15, hr * .6);
 cg.addColorStop(0, "rgba(255,255,255," + (.9 * pulse) + ")");
@@ -32478,6 +32492,9 @@ c.fillStyle = cg;
 c.beginPath();
 c.arc(x, y - hr * .15, hr * .6, 0, Math.PI * 2);
 c.fill();
+}
+else
+r120Iris(c, x, y - hr * .1, hr * .56);
 c.fillStyle = "#e7d6ff";
 c.font = "900 13px system-ui";
 c.textAlign = "center";
@@ -32485,7 +32502,9 @@ c.globalAlpha = .85;
 c.fillText("THE NEXUS", x, y + hr + R * .55);
 c.font = "700 9px system-ui";
 c.globalAlpha = .6;
-c.fillText("FLY IN TO BE FIRED HOME", x, y + hr + R * .55 + 13);
+if (shut_)
+c.fillStyle = "#ff9db0";
+c.fillText(shut_ ? "CLOSED · OPENS WHEN A STATION REACHES ×" + r38Target((r38.world && r38.world.rank) || 0) : "FLY IN TO BE FIRED HOME", x, y + hr + R * .55 + 13);
 c.restore();
 }
 const r38ShapeCache = {};
@@ -35365,7 +35384,7 @@ return -1;
 const m = r38.world.mods[mid];
 return Math.min((m.size || 1) - 1, (m.parked || []).length);
 }
-function r38Landable(set, mid) {
+function r38Landable__r120(set, mid) {
 if (!set || !set.mods.includes(mid))
 return false;
 const m = r38.world.mods[mid];
@@ -37213,10 +37232,12 @@ c.save();
 c.shadowBlur = opts.noGlow ? 0 : 24 * s;
 c.shadowColor = r38Hex(tint, .45);
 const g = c.createRadialGradient(cx - R * s * .38, cy - R * s * .45, R * s * .08, cx, cy, R * s);
+if (!r120Skin(g, m)) {
 g.addColorStop(0, "#ffffff");
 g.addColorStop(.35, "#dfe6f0");
 g.addColorStop(.78, "#93a1b8");
 g.addColorStop(1, "#4b5874");
+}
 c.fillStyle = g;
 c.beginPath();
 c.arc(cx, cy, R * s, 0, Math.PI * 2);
@@ -37228,6 +37249,7 @@ c.arc(cx, cy, R * s, 0, Math.PI * 2);
 c.clip();
 try {
 r42HullSkin(c, m, P, R, s, t, cx, cy);
+r120Shine(c, m, cx, cy, R * s);
 }
 catch (error) { }
 const line = (pts, col, w) => {
@@ -41163,7 +41185,7 @@ if (s.r44pt)
 r44.seen[s.id] = true;
 });
 }
-function updateOrbital(dt) {
+function updateOrbital__r120(dt) {
 try {
 r44TowerSatCheck();
 r44TowerSatTick();
@@ -46028,7 +46050,7 @@ catch (error) { }
 });
 return cv.toDataURL();
 }
-function r36ShowBubble() {
+function r36ShowBubble__r120() {
 const L = r36Landed;
 const ship = (getShips(L.planetId) || []).find(s => s.id === L.shipId);
 if (!ship) {
@@ -48136,7 +48158,7 @@ return { x: pd.X, y: pd.Y - 14 * sc, e: 0 };
 const tx = v.cx, ty = v.cy / .6 * .5;
 return { x: pd.X + (tx - pd.X) * e, y: pd.Y - 14 * sc + (ty - (pd.Y - 14 * sc)) * e, e };
 }
-function r39LandOn(setId, mid, riding, viewMid) {
+function r39LandOn__r120(setId, mid, riding, viewMid) {
 r60Arrive = { pending: true, mid };
 return r39LandOn__r60(setId, mid, riding, viewMid);
 }
@@ -53950,7 +53972,7 @@ r65TripFrom = currentPlanetId;
 catch (error) { }
 return enterInterplanetary__r65.apply(this, arguments);
 }
-function enterPlanetPhase(skipApproach) {
+function enterPlanetPhase__r120(skipApproach) {
 let arrived = null;
 try {
 if (planetPhasePending && r65TripFrom && currentPlanetId && currentPlanetId !== r65TripFrom)
@@ -73670,7 +73692,7 @@ fee = r54LicenceFee(pid);
 catch (error) { }
 return { role, hasTraining, licensed: !!pet.pilotLicensed, fee };
 }
-function r97Pop(kind) {
+function r97Pop__r120(kind) {
 const pet = r97PetNow();
 const el = document.getElementById("r97Pet");
 if (!pet || !el)
@@ -84363,7 +84385,7 @@ function selectStartPlanet() {
 r109Drop();
 return selectStartPlanet__r109.apply(this, arguments);
 }
-function startGame() {
+function startGame__r120() {
 r109Drop();
 return startGame__r109.apply(this, arguments);
 }
@@ -85499,7 +85521,7 @@ e.pid = b;
 }));
 });
 }
-function r38ApplyState(ws) {
+function r38ApplyState__r120(ws) {
 const net = r38.net, L = net && net.late;
 if (L && ws && ws.sets) {
 if (!L.until)
@@ -87474,7 +87496,7 @@ const q = clamp(Math.pow(2, Math.ceil(Math.log2(Math.max(.03, a)) * 2) / 2), .06
 let S = r115.spr.get(m.id), key = S && S.key;
 if (!S || S.q !== q || r115.frame >= S.look) {
 const parked = r39ParkedNow(m), claim = set.claim, dent = Math.min(1, m.dmg || 0);
-key = [m.size, m.rot.toFixed(2), claim ? claim.colour : "", r38UsedPorts(set, m.id).join(""), r39CoreToken(m) || "", r39CoreStruct(m) || "", r39HasShopCore(m) ? 1 : 0,
+key = [m.size, m.col || "", m.rot.toFixed(2), claim ? claim.colour : "", r38UsedPorts(set, m.id).join(""), r39CoreToken(m) || "", r39CoreStruct(m) || "", r39HasShopCore(m) ? 1 : 0,
 (m.towers || []).map(w => w ? (w.sat ? w.sat.type : 1) : 0).join(), parked.map(p => p.id + ":" + r115Raw(p.raw)).join(), Math.round(dent * 8)].join("|");
 if (S)
 S.look = r115.frame + 5 + (m.id.charCodeAt(m.id.length - 1) % 3);
@@ -89073,7 +89095,7 @@ function r38HatchOffset(m) {
 const R = r38ModR(m);
 return { x: -R * .36, y: R * .6 };
 }
-function r116Hatch(c, m, P, R, s, t, opts) {
+function r116Hatch__r120(c, m, P, R, s, t, opts) {
 const o = r38HatchOffset(m), z = Math.sqrt(Math.max(0, R * R - o.x * o.x - o.y * o.y)), n = [o.x / R, o.y / R, z / R], p = P(o.x, o.y, z);
 if (p.D < R * .04)
 return p;
@@ -89667,7 +89689,7 @@ r41.yawT = Math.round(r41.yaw / (Math.PI * 2)) * Math.PI * 2;
 sound("click");
 renderPlanetFocus();
 }
-function r41Hint(c, w, h, wk, inside) {
+function r41Hint__r120(c, w, h, wk, inside) {
 if (wk && wk.ghost)
 return;
 if (wk && wk.peek) {
@@ -90529,7 +90551,7 @@ return;
 catch (error) { }
 return r;
 }
-function r38OnData(from, d) {
+function r38OnData__r120(from, d) {
 if (d && d.k === "r117fx") {
 if (worldState === "orbital")
 r117Impact(+d.x || 0, +d.y || 0, +d.a || 0, clamp(+d.s || 1, .3, 8), true);
@@ -90921,7 +90943,12 @@ c.arc(x, y, r * .58, 0, 7);
 c.stroke();
 }
 function r117Face(c, pid, t, live) {
-const L = r117VendList(pid), C = r117Cells(L.length), V = r117.vend, buy = V && V.buy, now = performance.now(), cost = computePetCost(pid), left = L.reduce((s, e) => s + (e.open ? e.n : 0), 0), can = left > 0 && getTotalAvailableCoins(pid) >= cost;
+const L = r117VendList(pid), C = r117Cells(L.length), V = r117.vend, buy = V && V.buy, now = performance.now(), lit = live ? r120Lit(V, now) : null, wheel = buy && now < buy.t0, cost = computePetCost(pid), left = L.reduce((s, e) => s + (e.open ? e.n : 0), 0), can = left > 0 && getTotalAvailableCoins(pid) >= cost;
+if (wheel)
+L.forEach(e => {
+if (e.i === buy.i)
+e.n++;
+});
 const box = (x, y, w, h, r, f, s, lw) => {
 c.beginPath();
 c.roundRect(x, y, w, h, r);
@@ -90947,7 +90974,14 @@ gl.addColorStop(.5, "rgba(120,140,255,.08)");
 gl.addColorStop(1, "rgba(255,94,196,.12)");
 box(12, 14, 200, 306, 7, gl);
 L.forEach((e, i) => {
-const q = C[i], out = e.open && e.n <= 0, sh = q.y + q.h * .27, mine = buy && buy.i === i, k = mine ? Math.min(1, (now - buy.t0) / 500) : 0;
+const q = C[i], out = e.open && e.n <= 0, sh = q.y + q.h * .27, mine = buy && buy.i === i, k = mine ? clamp((now - buy.t0) / 500, 0, 1) : 0, hi = lit && lit.i === i && lit.on;
+if (hi) {
+const hg = c.createRadialGradient(q.x, q.y, 2, q.x, q.y, q.w * .72);
+hg.addColorStop(0, lit.done ? "#fff6c9" : "#ffe9ff");
+hg.addColorStop(.55, lit.done ? "rgba(255,205,70,.85)" : "rgba(255,94,196,.7)");
+hg.addColorStop(1, "rgba(255,94,196,.12)");
+box(q.x - q.w / 2 + 2, q.y - q.h / 2 + 2, q.w - 4, q.h - 4, 6, hg, lit.done ? "#ffd76b" : "#ffffff", 3);
+}
 c.fillStyle = "#3a2358";
 c.fillRect(q.x - q.w / 2 + 2, sh, q.w - 4, 5);
 c.fillStyle = "#7a4fa8";
@@ -90986,6 +91020,10 @@ else {
 box(q.x + q.w / 2 - 23, q.y - q.h * .44, 20, 11.5, 5, out ? "#5c1f33" : "#2b1040", out ? "#ff8da5" : "#ffd76b", 1);
 r116Text(c, out ? "OUT" : "×" + e.n, q.x + q.w / 2 - 13, q.y - q.h * .44 + 6.3, 8, out ? "#ffb4c4" : "#ffeaa8", { max: 17 });
 }
+if (lit && !hi)
+box(q.x - q.w / 2 + 2, q.y - q.h / 2 + 2, q.w - 4, q.h - 4, 6, "rgba(12,5,26,.6)");
+if (hi)
+box(q.x - q.w / 2 + 2, q.y - q.h / 2 + 2, q.w - 4, q.h - 4, 6, null, lit.done ? "#ffd76b" : "#ffffff", 3);
 if (V && V.pick === i)
 box(q.x - q.w / 2 + 2, q.y - q.h / 2 + 2, q.w - 4, q.h - 4, 6, null, "#5ff3ff", 2);
 });
@@ -91014,11 +91052,11 @@ box(228, 19, 56, 32, 5, "#050a18", "#ffd76b", 1.4);
 r116Text(c, String(cost), 248, 36, 17, "#ffe58a", { gl: "#ffb020", max: 26 });
 r117Coin(c, 270, 35.5, 7);
 const hot = buy ? 1 : .5 + .5 * Math.sin(t * 3.4);
-const by = buy && now - buy.t0 < 180 ? 2.5 : 0;
+const by = buy && now - (buy.spin ? buy.spin.t0 : buy.t0) < 180 ? 2.5 : 0;
 box(228, 63, 56, 52, 12, "#0a3a48");
 box(228, 59 + by, 56, 50, 12, can || buy ? "#5ff3ff" : "#5a6680", can ? "rgba(255,255,255," + (.4 + .5 * hot) + ")" : "#39435f", 2);
 r116Text(c, "BUY", 256, 77 + by, 17, can || buy ? "#04222c" : "#aab6cc");
-r116Text(c, "A PET", 256, 94 + by, 10.5, can || buy ? "#04222c" : "#aab6cc");
+r116Text(c, "RANDOM", 256, 94 + by, 10.5, can || buy ? "#04222c" : "#aab6cc");
 box(249, 125, 14, 30, 5, "#04060e", "#aab6cf", 1.4);
 c.fillStyle = "#ffb52e";
 if (can) {
@@ -91026,7 +91064,7 @@ c.globalAlpha = .4 + .6 * hot;
 c.fillRect(254.6, 130, 2.8, 20);
 c.globalAlpha = 1;
 }
-r116Text(c, "SURPRISE", 256, 170, 9, "#ff9de6", { max: 58 });
+r116Text(c, wheel ? "CHOOSING…" : "LUCKY DIP", 256, 170, 9, wheel && Math.floor(t * 6) % 2 ? "#ffe58a" : "#ff9de6", { max: 58 });
 r116Text(c, left + " LEFT", 256, 183, 9, "#f4e9ff", { max: 58 });
 c.fillStyle = "#7a4fa8";
 c.fillRect(230, 196, 52, 1.4);
@@ -91165,7 +91203,7 @@ r117.vend = null;
 document.body.classList.remove("r117-vend");
 r27HidePop();
 }
-function r117Buy(pid) {
+function r117Buy__r120(pid) {
 const V = r117.vend;
 if (!V || V.buy)
 return;
@@ -91379,7 +91417,7 @@ if (r117InHold(ship, it.id) && worldPlaceTake(selectedStartPlanet, { t: "ship", 
 addItemStock(selectedStartPlanet, it.id, 1);
 return r61Equip__r117.apply(this, arguments);
 }
-function showMilestoneFlourish() {
+function showMilestoneFlourish__r120() {
 if (!r117.hush)
 return showMilestoneFlourish__r117.apply(this, arguments);
 const a = arguments;
@@ -91591,7 +91629,7 @@ return a;
 recs.forEach(r => add(rec, r));
 return rec;
 }
-function r118Merge(set, ids) {
+function r118Merge__r120(set, ids) {
 const w = r38.world, parts = ids.map(id => w.mods[id]).filter(Boolean);
 if (parts.length !== ids.length || ids.some(id => !set.mods.includes(id)))
 return null;
@@ -91636,7 +91674,7 @@ y *= lim / d;
 return Object.assign({}, q, { x, y, z: Math.sqrt(Math.max(0, R * R - x * x - y * y)) });
 })));
 f.born = Date.now();
-f.from = parts.map((p, i) => [Math.round(was[i].x - c.x), Math.round(was[i].y - c.y), Math.round(r38ModR(p))]);
+f.from = parts.map((p, i) => [Math.round(was[i].x - c.x), Math.round(was[i].y - c.y), Math.round(r38ModR(p)), i]);
 f.was = [].concat(ids, ...parts.map(p => (p.was || []).slice(0, 8))).slice(0, 60);
 const seen = {};
 set.links = set.links.map(l => {
@@ -91864,9 +91902,10 @@ const e = Math.pow(a / .5, 2.2);
 c.save();
 (m.from || []).forEach(p => {
 const px = x + p[0] * k * (1 - e * .8), py = y + p[1] * k * flat * (1 - e * .8), r = p[2] * k, g = c.createRadialGradient(px - r * .3, py - r * .35, r * .1, px, py, r);
+const tc = (m.fromCol || [])[p[3]];
 g.addColorStop(0, "#ffffff");
-g.addColorStop(.6, e > .5 ? "#f0dcff" : "#dfe7f6");
-g.addColorStop(1, e > .5 ? "#c98bff" : "#8794b5");
+g.addColorStop(.6, e > .5 && !tc ? "#f0dcff" : tc || "#dfe7f6");
+g.addColorStop(1, e > .5 ? "#c98bff" : tc ? r120Shade(tc, -.45) : "#8794b5");
 c.fillStyle = g;
 c.shadowColor = "#d79dff";
 c.shadowBlur = Math.min(60, 40 * e);
@@ -91909,7 +91948,7 @@ c.stroke();
 c.restore();
 }
 }
-function r115Hull(c, set, m, x, y, t) {
+function r115Hull__r120(c, set, m, x, y, t) {
 if (!m.born)
 return r115Hull__r118.apply(this, arguments);
 r115Tubes(c);
@@ -93174,6 +93213,704 @@ r101UpgradeShip(ship);
 function r56Lock(c, x, y, r, col) {
 if (r > 3)
 return r56Lock__r119.call(this, c, x, y, Math.max(5, r), col);
+}
+var r120 = { left: 180000, at: 0, n: 0, seen: {}, shut: null, touch: performance.now(), launch: 0, hint: null, mod: {} };
+const R120_EVERY = 180000;
+const R120_METAL = [{ id: "gold", col: "#ffc233", name: "GOLD" }, { id: "silver", col: "#b9c9dd", name: "SILVER" }, { id: "bronze", col: "#d9854a", name: "BRONZE" }];
+function r120Shut() {
+const w = r38.world;
+if (!w || w.kind !== "nexus" || !r38.nexus || r38.cannon || r115.win)
+return false;
+if (r38Players().length < 2)
+return false;
+const goal = r38Target(w.rank || 0);
+return !Object.values(w.sets).some(s => s.claim && r38SetSize(s) >= goal);
+}
+function r120Bounce() {
+const lim = R38_CANNON_R + (r38.ride ? 70 : 24), d = Math.hypot(orbitalX, orbitalY) || 1;
+if (d >= lim)
+return;
+const ux = orbitalX / d, uy = orbitalY / d;
+r38MoveMe(ux * (lim + 3) - orbitalX, uy * (lim + 3) - orbitalY);
+if (r38.ride) {
+const v = r115.v, q = v.x * ux + v.y * uy;
+if (q < 0) {
+v.x -= 1.6 * q * ux;
+v.y -= 1.6 * q * uy;
+}
+r38FollowRide(0);
+}
+else {
+const hx = Math.cos(orbitalHeading), hy = Math.sin(orbitalHeading), q = hx * ux + hy * uy;
+if (q < 0)
+orbitalHeading = Math.atan2(hy - 1.8 * q * uy, hx - 1.8 * q * ux);
+}
+const now = performance.now();
+if (now - (r120.bump || 0) > 1100) {
+r120.bump = now;
+shake = Math.max(shake || 0, 5);
+r108Snd("hit");
+r38Toast("Cannon closed — opens when a station reaches ×" + r38Target((r38.world && r38.world.rank) || 0), "#ffd0d8", "r120shut", 3500);
+}
+}
+function updateOrbital() {
+if (r38.nexus && r38.world && !r38.cannon && r120Shut())
+r120Bounce();
+return updateOrbital__r120.apply(this, arguments);
+}
+function r38WorldPayload() {
+const r = r38WorldPayload__r120.apply(this, arguments);
+r.prize = [Math.round(r120.left), r120.n];
+return r;
+}
+function r38ApplyState(ws) {
+if (ws && ws.prize) {
+r120.left = clamp(+ws.prize[0] || 0, 0, R120_EVERY);
+r120.n = +ws.prize[1] || 0;
+r120.at = performance.now();
+}
+return r38ApplyState__r120.apply(this, arguments);
+}
+function r120Mix(parts) {
+if (!parts.some(p => p.col))
+return null;
+let n = 0, R = 0, G = 0, B = 0, k = 0;
+parts.forEach(p => {
+const s = p.size || 1, h = parseInt(String(p.col || "#dfe6f0").slice(1), 16);
+n += s;
+R += s * ((h >> 16) & 255);
+G += s * ((h >> 8) & 255);
+B += s * (h & 255);
+k += s * (p.col ? p.metal == null ? 1 : p.metal : 0);
+});
+return { col: "#" + [R, G, B].map(v => Math.round(v / n).toString(16).padStart(2, "0")).join(""), metal: Math.round(k / n * 100) / 100 };
+}
+function r118Merge(set, ids) {
+const parts = ids.map(id => r38.world.mods[id]).filter(Boolean).map(p => ({ col: p.col, metal: p.metal, size: p.size || 1 })), f = r118Merge__r120.apply(this, arguments);
+const mix = f && r120Mix(parts);
+if (mix) {
+f.col = mix.col;
+f.metal = mix.metal;
+}
+if (f && f.from)
+f.fromCol = parts.map(p => p.col || 0);
+return f;
+}
+function r120Fill(m, place) {
+const rec = r39Rec(m), big = Math.min(4, Math.sqrt(m.size || 1)), mats = Object.keys(MATERIALS).filter(k => !r39MatTok(k)), pick = L => L[Math.floor(Math.random() * L.length)], Q = [[8, 4, 3], [5, 3, 2], [4, 2, 1]][place];
+for (let i = 0; i < Q[0]; i++) {
+const k = pick(mats);
+rec.materialBanks[k] = (rec.materialBanks[k] || 0) + Math.round((Q[1] + Math.floor(Math.random() * 3)) * big);
+}
+const items = Object.keys(SHOP_ITEMS).filter(k => SHOP_ITEMS[k].cost > 0).sort((a, b) => SHOP_ITEMS[b].cost - SHOP_ITEMS[a].cost), top = items.slice(0, Math.max(2, Math.ceil(items.length * [.4, .7, 1][place])));
+for (let i = 0; i < Q[2]; i++) {
+const k = pick(top);
+rec.itemStock[k] = (rec.itemStock[k] || 0) + 1;
+}
+if (place === 0 || place === 1 && Math.random() < .5) {
+const T = Object.keys(MATERIALS).filter(k => r39MatTok(k) && !/fuse/.test(String(r39MatTok(k)) + k));
+if (T.length) {
+const k = pick(T);
+rec.materialBanks[k] = (rec.materialBanks[k] || 0) + 1;
+}
+}
+rec.banks = (+rec.banks || 0) + Math.round([150, 80, 40][place] * (1 + Math.random() * .5) * big);
+rec.snackStock = (rec.snackStock || 0) + [4, 3, 2][place];
+}
+function r120Spot(p, R) {
+const w = r38.world, G = r108GateR() - R108_BAND - R - 40, ride = p.ride && w.sets[p.ride], ext = ride ? r119Span(ride) * .5 + R + 110 : 0;
+for (let i = 0; i < 40; i++) {
+const a = p.h + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .32, d = (ride ? ext : clamp(Math.min(175 / Math.max(.05, Math.abs(Math.cos(a))), 250 / Math.max(.05, Math.abs(Math.sin(a)))), R + 95, R + 190)) + Math.floor(i / 14) * R * 1.3;
+const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d, c = Math.hypot(x, y);
+if (c > G || c < R38_CANNON_R + R + 90)
+continue;
+if (Object.values(w.sets).some(s => s.mods.some(id => {
+const q = r38ModWorld(s, id);
+return w.mods[id] && Math.hypot(q.x - x, q.y - y) < r38ModR(w.mods[id]) + R + 16;
+})))
+continue;
+return { x, y };
+}
+return null;
+}
+function r120Where(pid) {
+const w = r38.world;
+if (pid === r38MyId()) {
+if (worldState === "orbital" && running)
+return { x: orbitalX, y: orbitalY, h: r38.ride && Math.hypot(r115.v.x, r115.v.y) > 8 ? Math.atan2(r115.v.y, r115.v.x) : orbitalHeading, ride: r38.ride && r38.ride.setId };
+}
+else {
+const q = r38.net && r38.net.peers[pid], p = q && q.p;
+if (p && r38Now() - (q.at || 0) < 6000)
+return { x: +p.x || 0, y: +p.y || 0, h: +p.h || 0, ride: p.ride || null };
+}
+const s = Object.values(w.sets).find(q => q.claim && q.claim.pid === pid);
+return s ? { x: s.x, y: s.y, h: Math.atan2(s.y, s.x), ride: s.id } : null;
+}
+function r120Prize() {
+const w = r38.world, rank = w.rank || 0, size = rank >= 4 ? 28 : rank === 3 ? 4 : 1;
+const rows = r62ScoreBoard().rows.filter(r => (r.s || 0) > 0).slice(0, 3);
+if (!rows.length)
+return false;
+let made = 0;
+rows.forEach((r, i) => {
+if (Object.values(w.sets).filter(s => !s.claim && s.prize && s.prize.pid === r.pid).length > 1)
+return;
+const p = r120Where(r.pid), R = R38_MOD_R * Math.sqrt(size), at = p && r120Spot(p, R);
+if (!at)
+return;
+const set = r38SpawnModule__r115(size), m = w.mods[set.mods[0]];
+set.x = at.x;
+set.y = at.y;
+set.vx = set.vy = 0;
+set.spawn = null;
+set.prize = { pid: r.pid, i };
+m.col = R120_METAL[i].col;
+m.metal = 1;
+m.puff = Date.now();
+r120Fill(m, i);
+made++;
+const msg = { k: "r120win", pid: r.pid, name: r.pid === r38MyId() ? r38MyName() : r.name, i, x: Math.round(at.x), y: Math.round(at.y) };
+r38Send(msg);
+r120Won(msg);
+});
+w.lastSpawnAt = r38Now() + (made ? 12000 : 0);
+r38Dirty();
+return true;
+}
+function r120Won(d) {
+const T = R120_METAL[clamp(d.i | 0, 0, 2)], place = r62Ord((d.i | 0) + 1);
+if (d.pid === r38MyId()) {
+if (worldState === "orbital" && running)
+floatingText(place.toUpperCase() + " · " + T.name + " MODULE!", W / 2, H * .3, T.col);
+else
+showShipToast("You came " + place + " — a " + T.name.toLowerCase() + " module is waiting beside your station");
+sound("arrival");
+r57Buzz([20, 50, 20, 50, 60]);
+}
+else
+r38Toast(String(d.name || "Somebody") + " is " + place + " — " + T.name.toLowerCase() + " module", T.col, "r120" + d.pid, 3500);
+}
+function r38OnData(from, d) {
+if (d && d.k === "r120win") {
+if (r38.net && from === r38.net.hostId)
+r120Won(d);
+return;
+}
+return r38OnData__r120.apply(this, arguments);
+}
+setInterval(() => {
+try {
+const w = r38.world, now = performance.now(), dt = Math.min(1500, now - (r120.at || now)), nx = !!(w && w.kind === "nexus");
+r120.at = now;
+if (!nx) {
+r120.left = R120_EVERY;
+r120.w = null;
+r120.shut = null;
+r120Glow(false);
+return;
+}
+if (r120.w !== w) {
+r120.w = w;
+if (r38IsHost())
+r120.left = R120_EVERY;
+r120.shut = null;
+}
+const alone = r38Players().length < 2, still = alone && (paused || !running && !r39.landed);
+if (!still && !r115.win)
+r120.left = Math.max(0, r120.left - dt);
+if (r120.left <= 0 && r38IsHost()) {
+const scored = r120Prize();
+r120.left = R120_EVERY;
+r120.n++;
+if (!scored)
+r38Dirty();
+}
+r120Glow(running && !gameOver && worldState === "orbital");
+const shut = r120Shut();
+if (r120.shut !== null && shut !== r120.shut && worldState === "orbital" && running && !r38.cannon && !r115.win)
+r38Toast(shut ? "The cannon has closed" : "The cannon is open", shut ? "#ff9db0" : "#9dffc8", "r120gate", 3500);
+r120.shut = shut;
+}
+catch (error) { }
+}, 200);
+function r120Glow(on) {
+const f = document.getElementById("scoreProgressFill"), el = document.getElementById("scorePanel");
+if (!f || !el)
+return;
+if (!on) {
+if (r120.glow) {
+r120.glow = 0;
+f.style.stroke = f.style.filter = "";
+el.classList.remove("r120-hot");
+el.style.removeProperty("--r120");
+scoreOutlineFieldBase = null;
+}
+return;
+}
+const b = r62ScoreBoard(), i = b.pos - 1, me = b.rows.find(r => r.me), col = me && me.s > 0 && i < 3 ? R120_METAL[i].col : "#6f86b8";
+r120.glow = 1;
+f.style.strokeDashoffset = String(clamp(r120.left / R120_EVERY * 100, 0, 100));
+f.style.stroke = col;
+f.style.filter = "drop-shadow(0 0 5px " + col + ")";
+el.style.setProperty("--r120", col);
+el.classList.toggle("r120-hot", r120.left < 10000);
+const d = r62Drop.kind === "score" && r62Drop.el;
+if (d && d.classList.contains("on")) {
+let n = d.querySelector(".r120-t");
+if (!n) {
+n = document.createElement("div");
+n.className = "r120-t";
+d.appendChild(n);
+}
+const s = Math.ceil(r120.left / 1000);
+n.innerHTML = R120_METAL.map(q => '<i style="background:radial-gradient(circle at 34% 30%,#fff,' + q.col + ' 45%,#3a2a20)"></i>').join("") + "<b>Prizes in " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + "</b>";
+}
+}
+function r120Shade(col, k) {
+const h = parseInt(String(col).slice(1), 16), f = v => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k));
+return "rgb(" + [16, 8, 0].map(s => f((h >> s) & 255)).join() + ")";
+}
+function r120Skin(g, m) {
+if (!m.col)
+return false;
+[[0, .94], [.22, .55], [.42, .05], [.62, -.16], [.82, -.42], [1, -.72]].forEach(q => g.addColorStop(q[0], r120Shade(m.col, q[1])));
+return true;
+}
+function r120Shine(c, m, cx, cy, R) {
+if (!m.col)
+return;
+const k = m.metal == null ? 1 : m.metal;
+c.save();
+c.globalCompositeOperation = "source-atop";
+if (r39CoreStruct(m) === "bio-dome") {
+c.globalAlpha = .4 * k;
+c.fillStyle = m.col;
+c.fillRect(cx - R, cy - R, R * 2, R * 2);
+}
+const g = c.createLinearGradient(cx - R * .8, cy - R * .9, cx + R * .75, cy + R * .9);
+[[0, 0], [.2, 0], [.29, .62], [.33, .75], [.37, .2], [.42, 0], [.68, 0], [.76, .26], [.82, 0], [1, 0]].forEach(q => g.addColorStop(q[0], "rgba(255,255,255," + q[1] * k + ")"));
+c.globalAlpha = 1;
+c.fillStyle = g;
+c.fillRect(cx - R, cy - R, R * 2, R * 2);
+c.restore();
+}
+function r120Puff(m) {
+if (!m || !m.puff)
+return 9;
+let t = r120.seen[m.id];
+if (t === undefined)
+t = r120.seen[m.id] = Date.now() - m.puff < 15000 ? performance.now() : -1e9;
+return (performance.now() - t) / 1000;
+}
+function r120Inflate(c, m, x, y, k, draw) {
+const a = r120Puff(m), R = r38ModR(m) * k, T = 2.3;
+if (a >= T + 1.2)
+return draw();
+const p = Math.min(1, a / T), n = 4, i = Math.min(n - 1, Math.floor(p * n)), f = p * n - i, e = 1 - Math.pow(1 - Math.min(1, f * 1.6), 3), lv = [.1, .34, .56, .78, 1], s0 = p >= 1 ? 1 : lv[i] + (lv[i + 1] - lv[i]) * e, q = a - T;
+const s = q > 0 ? 1 + Math.exp(-5 * q) * Math.sin(q * 19) * .16 : s0 * (1 + Math.sin(f * Math.PI) * .05), flat = 1 - (1 - s0) * .55, w = Math.sin(a * 23) * .05 * (1 - s0);
+c.save();
+c.translate(x, y + R * (1 - s0) * .35);
+c.scale(s * (1 + (1 - flat) * .5) + w, s * flat - w);
+c.translate(-x, -y);
+try {
+draw();
+}
+finally {
+c.restore();
+}
+c.save();
+c.globalCompositeOperation = "lighter";
+if (p < 1) {
+c.lineCap = "round";
+c.strokeStyle = m.col || "#ffffff";
+for (let j = 0; j < 16; j++) {
+const an = j * 2.4 + Math.floor(a * 3) * .7, u = (a * 2.2 + j * .37) % 1, r1 = R * (2.1 - 1.2 * u);
+c.globalAlpha = .75 * Math.sin(u * Math.PI);
+c.lineWidth = Math.max(1.4, R * .022);
+c.beginPath();
+c.moveTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1);
+c.lineTo(x + Math.cos(an) * (r1 - R * .28), y + Math.sin(an) * (r1 - R * .28));
+c.stroke();
+}
+}
+else {
+const o = Math.max(0, 1 - q / 1.1);
+for (let j = 0; j < 2; j++) {
+c.globalAlpha = o;
+c.strokeStyle = j ? "#ffffff" : m.col || "#ffffff";
+c.lineWidth = R * .09 * o;
+c.beginPath();
+c.arc(x, y, R * (1.02 + (1 - o) * (j ? .95 : .6)), 0, 7);
+c.stroke();
+}
+for (let j = 0; j < 18; j++) {
+const an = j * 2.399, r1 = R * (1.05 + (1 - o) * (.5 + .5 * ((j * 37) % 10) / 10)), z = R * .075 * o * (1 + (j % 3) * .5);
+c.globalAlpha = o;
+c.fillStyle = j % 2 ? "#ffffff" : m.col || "#ffffff";
+c.save();
+c.translate(x + Math.cos(an) * r1, y + Math.sin(an) * r1);
+c.beginPath();
+c.moveTo(0, -z * 1.8);
+c.quadraticCurveTo(0, 0, z * 1.8, 0);
+c.quadraticCurveTo(0, 0, 0, z * 1.8);
+c.quadraticCurveTo(0, 0, -z * 1.8, 0);
+c.quadraticCurveTo(0, 0, 0, -z * 1.8);
+c.fill();
+c.restore();
+}
+}
+c.restore();
+}
+function r115Hull(c, set, m, x, y, t) {
+if (!m.puff)
+return r115Hull__r120.apply(this, arguments);
+r115Tubes(c);
+return r120Inflate(c, m, x, y, 1, () => r115Hull__r120(c, set, m, x, y, t));
+}
+function r108Known() {
+return !!planetSave;
+}
+setInterval(() => {
+try {
+if (!planetSave || activePlanetOwnerId || running || flyingShipOwnerId)
+return;
+const nx = r108Nx();
+let ch = false;
+planetSave.visitedPlanets = planetSave.visitedPlanets || {};
+if (!planetSave.visitedPlanets[R38_NEXUS]) {
+planetSave.visitedPlanets[R38_NEXUS] = true;
+ch = true;
+}
+if (!nx.gift && selectedStartPlanet === R38_NEXUS) {
+nx.gift = 1;
+ch = true;
+r108Ready();
+if (!(getShips(R38_NEXUS) || []).length && !getBuildQueue(R38_NEXUS).length) {
+r109Fit(createShip(R38_NEXUS, 0, 0, "space-hook", 1, 3), true);
+renderPlanetFocus();
+}
+}
+if (ch)
+savePlanetProgress();
+}
+catch (error) { }
+}, 350);
+function r120Z() {
+return bg.space === "orbital" && r38.world && (r38.ride || r38.cannon || r38.zoom < .995) ? Math.max(.02, r38.zoom) : 1;
+}
+function bgScreen(r) {
+if (bg.space !== "orbital")
+return bgScreen__r120.apply(this, arguments);
+const z = r120Z(), k = r.depth * .5;
+return { x: W / 2 + (r.x - (orbitalX + (z < 1 ? r38.cam.x : 0)) * k) * z, y: H / 2 + (r.y - (orbitalY + (z < 1 ? r38.cam.y : 0)) * k) * z };
+}
+(function () {
+const st = document.createElement("style");
+st.textContent = "#r120Swipe{position:fixed;left:50%;top:50%;width:120px;height:250px;margin-left:-60px;z-index:79;pointer-events:none;opacity:0;transition:opacity .35s;filter:drop-shadow(0 0 10px rgba(190,235,255,.55));}#r120Swipe.on{opacity:1;}" +
+"#r120Swipe.up{margin-top:-262px;}#r120Swipe.down{margin-top:12px;transform:scaleY(-1);}#r120Swipe.down .hand{transform-box:fill-box;}" +
+"#r120Swipe .arrow{clip-path:inset(100% 0 0 0);}#r120Swipe.on .arrow{animation:r120A 2.1s cubic-bezier(.4,0,.2,1) infinite;}#r120Swipe.on .move{animation:r120M 2.1s cubic-bezier(.4,0,.2,1) infinite;}#r120Swipe.on .tap{animation:r120T 2.1s ease-out infinite;transform-origin:60px 214px;}" +
+"@keyframes r120A{0%,16%{clip-path:inset(100% 0 0 0);opacity:1;}62%{clip-path:inset(0 0 0 0);opacity:1;}80%{clip-path:inset(0 0 0 0);opacity:.9;}96%,100%{clip-path:inset(0 0 0 0);opacity:0;}}" +
+"@keyframes r120M{0%{transform:translateY(14px);opacity:0;}10%,18%{transform:none;opacity:1;}62%{transform:translateY(-168px);opacity:1;}78%{transform:translateY(-182px);opacity:0;}100%{transform:translateY(-182px);opacity:0;}}" +
+"@keyframes r120T{0%,8%{transform:scale(.2);opacity:0;}14%{opacity:.95;}34%{transform:scale(1.5);opacity:0;}100%{transform:scale(1.5);opacity:0;}}" +
+"#scorePanel.r120-hot{animation:r120H .7s ease-in-out infinite alternate;}@keyframes r120H{to{box-shadow:0 0 20px var(--r120);}}" +
+".r120-t{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.14);font:800 12px system-ui,sans-serif;color:#fff;}.r120-t i{width:15px;height:15px;border-radius:50%;}.r120-t b{margin-left:5px;}" +
+".r120-f{position:relative;height:150px;margin:4px 0 8px;}.r120-f>*{position:absolute;}.r120-f .it{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(95,243,255,.22),rgba(95,243,255,.05));border:1.5px solid rgba(95,243,255,.6);font-size:32px;}.r120-f .it img,.r120-f .it svg{max-width:40px;max-height:40px;}" +
+".r120-f .a{left:0;top:2px;}.r120-f .b{left:0;bottom:8px;}.r120-f .o{right:0;top:42px;width:66px;height:66px;font-size:40px;border-color:#ffb347;background:radial-gradient(circle,rgba(255,179,71,.4),rgba(255,120,40,.06));animation:r120O 2.4s ease-in-out infinite;}.r120-f .o img,.r120-f .o svg{max-width:50px;max-height:50px;}" +
+".r120-f .fg{left:50%;top:50%;width:112px;height:124px;margin:-64px 0 0 -58px;object-fit:contain;filter:drop-shadow(0 0 12px rgba(255,130,50,.6));}.r120-f svg.ar{left:0;top:0;width:100%;height:100%;overflow:visible;}.r120-f .ar path{stroke-dasharray:7 7;animation:r120D 1s linear infinite;}" +
+"@keyframes r120D{to{stroke-dashoffset:-14;}}@keyframes r120O{0%,60%,100%{transform:scale(1);box-shadow:0 0 8px rgba(255,150,60,.35);}72%{transform:scale(1.13);box-shadow:0 0 26px rgba(255,190,90,.95);}}" +
+".r57-vault img.r120-mod{width:66px;height:66px;object-fit:contain;}";
+document.head.appendChild(st);
+["pointerdown", "touchstart", "keydown"].forEach(t => window.addEventListener(t, () => {
+r120.touch = performance.now();
+const el = document.getElementById("r120Swipe");
+if (el)
+el.classList.remove("on");
+}, { capture: true, passive: true }));
+})();
+function r120Swipe(dir) {
+let el = document.getElementById("r120Swipe");
+if (!dir) {
+if (el)
+el.classList.remove("on");
+return;
+}
+if (!el) {
+el = document.createElement("div");
+el.id = "r120Swipe";
+el.innerHTML = '<svg viewBox="0 0 120 250" width="120" height="250"><defs><linearGradient id="r120g" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity=".78"/></linearGradient></defs>' +
+'<g class="arrow"><path d="M47 222 L50 74 L24 74 L60 20 L96 74 L70 74 L73 222 Z" fill="url(#r120g)" stroke="#fff" stroke-opacity=".5" stroke-width="1.6" stroke-linejoin="round"/></g>' +
+'<circle class="tap" cx="60" cy="214" r="20" fill="none" stroke="#fff" stroke-width="3"/>' +
+'<g class="move"><circle cx="60" cy="214" r="13" fill="#fff" fill-opacity=".5"/><g class="hand" stroke="#1b2c4c" stroke-width="2.2" stroke-linejoin="round" fill="#fff"></g></g></svg>';
+document.body.appendChild(el);
+}
+const up = dir === "up";
+if (el.dataset.dir !== dir) {
+el.dataset.dir = dir;
+el.classList.toggle("up", up);
+el.classList.toggle("down", !up);
+el.querySelector(".hand").innerHTML = '<path transform="' + (up ? "translate(60 214)" : "translate(60 214) scale(1 -1)") + '" d="M-5 0 C-5 -7 5 -7 5 0 L5 15 C8 12 13 13 13 17 C16 14 21 16 20 20 C24 18 27 21 26 25 L24 38 C23 45 19 49 12 49 L4 49 C-3 49 -6 45 -9 39 L-16 27 C-18 22 -13 19 -9 23 L-5 28 Z"/>';
+}
+el.classList.add("on");
+}
+function startGame() {
+r120.launch = performance.now();
+r120.dir = "up";
+return startGame__r120.apply(this, arguments);
+}
+function enterPlanetPhase() {
+r120.dir = planetPhasePending || performance.now() - r120.launch > 4000 ? "down" : "up";
+return enterPlanetPhase__r120.apply(this, arguments);
+}
+setInterval(() => {
+try {
+const now = performance.now(), E = r120;
+let dir = null;
+if (running && !gameOver && !paused && !deathSeq && !document.querySelector("#r97Pet,#r119Ship,.r92-ov")) {
+const on = id => {
+const e = document.getElementById(id);
+return !!(e && e.classList.contains("on"));
+};
+const u = on("r35Swipe_up"), d = on("r35Swipe_down");
+if (u || d)
+dir = u && d ? (E.dir === "up" || now - E.launch < 12000 && E.dir !== "down" ? "up" : "down") : u ? "up" : "down";
+else if (worldState === "orbital" && on("r38Swipe_up"))
+dir = "up";
+}
+if (dir !== E.want) {
+E.want = dir;
+E.since = now;
+}
+const idle = now - Math.max(E.touch, E.since || 0);
+const first = 2600, cycle = 4200 + 7000, k = idle - first;
+r120Swipe(dir && k >= 0 && k % cycle < 4200 ? dir : null);
+}
+catch (error) { }
+}, 150);
+function r39LandOn() {
+r120.dir = "down";
+return r39LandOn__r120.apply(this, arguments);
+}
+function r41Hint(c, w, h, wk) {
+const r = r41Hint__r120.apply(this, arguments);
+try {
+const now = performance.now();
+if (wk || r61Peek || roomState || running || r41.joy && r41.joy.moved || world.drag && world.drag.active || !r41On() || document.querySelector(".world-bubble:not(.hidden),#r97Pet,.r92-ov"))
+r120.home = now;
+const idle = now - Math.max(r120.touch, r120.home || 0);
+if (idle < 7000)
+return r;
+const set = r41Set(), mid = r39Mid(selectedStartPlanet), m = r38.world.mods[mid], v = r41.view, p = set && set.pos[mid];
+if (!m || !v || !p || v.cut)
+return r;
+const q = r120.hatch && r120.hatch[mid];
+if (!q || now - q.at > 400)
+return r;
+const e = Math.min(1, (idle - 7000) / 500), t = now / 1000, k = .5 + .5 * Math.sin(t * 4.4), side = q.X < w * .4 ? 1 : -1, rr = 20 * v.s * (m.size > 1 ? 1.3 : 1);
+c.save();
+c.globalAlpha = e;
+c.strokeStyle = "#6dffa8";
+c.shadowColor = "#3dff8f";
+c.shadowBlur = 18;
+for (let i = 0; i < 2; i++) {
+const u = (t * .8 + i * .5) % 1;
+c.globalAlpha = e * (1 - u) * .9;
+c.lineWidth = 3;
+c.beginPath();
+c.ellipse(q.X, q.Y, rr * (1 + u * .8), rr * (1 + u * .8) * .86, 0, 0, 7);
+c.stroke();
+}
+c.globalAlpha = e * (.82 + .18 * k);
+c.translate(q.X + side * (rr * .8 + 6 + 9 * k), q.Y - (rr * .8 + 6 + 9 * k));
+c.rotate(side > 0 ? Math.PI * .75 : Math.PI * .25);
+c.scale(1.3, 1.3);
+const g = c.createLinearGradient(-58, 0, 0, 0);
+g.addColorStop(0, "rgba(61,255,143,.15)");
+g.addColorStop(.5, "#3dff8f");
+g.addColorStop(1, "#d8ffe6");
+c.fillStyle = g;
+c.beginPath();
+c.moveTo(0, 0);
+c.lineTo(-25, -19);
+c.lineTo(-25, -8);
+c.lineTo(-60, -8);
+c.lineTo(-60, 8);
+c.lineTo(-25, 8);
+c.lineTo(-25, 19);
+c.closePath();
+c.fill();
+c.restore();
+}
+catch (error) { }
+return r;
+}
+function r116Hatch(c, m, P, R, s, t, opts) {
+const q = r116Hatch__r120.apply(this, arguments);
+if (q && opts && opts.hits)
+(r120.hatch = r120.hatch || {})[m.id] = { X: q.X, Y: q.Y, at: performance.now() };
+return q;
+}
+function r120ModImg(pid) {
+const m = r39Mod(pid), set = m && r38SetOf(m.id);
+if (!m)
+return "";
+const key = [m.id, m.size, m.col || "", m.cores.join(), (m.towers || []).map(w => w ? 1 : 0).join("")].join("|");
+if (r120.mod.key === key)
+return r120.mod.src;
+const cv = document.createElement("canvas"), q = 176, R = r38ModR(m), s = q * .37 / R;
+cv.width = cv.height = q;
+const born = m.born, puff = m.puff, down = m.down;
+try {
+m.born = m.puff = 0;
+m.down = false;
+r41DrawHull(cv.getContext("2d"), set, m, q / 2, q * .56, s, R41_TILT_ORBIT, 0, 1, {});
+}
+finally {
+m.born = born;
+m.puff = puff;
+m.down = down;
+}
+r120.mod = { key, src: cv.toDataURL() };
+return r120.mod.src;
+}
+function r36ShowBubble() {
+const L = r36Landed, r = r36ShowBubble__r120.apply(this, arguments);
+try {
+const el = L && r39IsStn(L.planetId) && document.querySelector("#worldBubble .r57-mod"), src = el && r120ModImg(L.planetId);
+if (src) {
+const im = new Image();
+im.className = "r120-mod";
+im.alt = "";
+im.src = src;
+el.replaceWith(im);
+}
+}
+catch (error) { }
+return r;
+}
+function r97Pop(kind) {
+const r = r97Pop__r120.apply(this, arguments);
+if (kind !== "forge")
+return r;
+try {
+const el = document.querySelector("#r97Pet .r97-pop"), pet = r97PetNow(), rec = el && pet && forgeRecipeFor(pet), row = rec && el.querySelector(".row");
+if (!row)
+return r;
+const d = document.createElement("div");
+d.className = "r120-f";
+d.innerHTML = '<svg class="ar" viewBox="0 0 260 150" preserveAspectRatio="none"><g fill="none" stroke="#5ff3ff" stroke-width="3" stroke-linecap="round"><path d="M60 32 C82 34 84 52 94 58"/><path d="M60 114 C80 112 84 98 94 92"/></g><path d="M166 75 L184 75" stroke="#ffb347" stroke-width="3.4" stroke-linecap="round" fill="none"/>' +
+'<g fill="#5ff3ff"><polygon points="100,63 86,60 95,50"/><polygon points="100,87 95,100 86,90"/></g><polygon points="193,75 181,67 181,83" fill="#ffb347"/></svg>' +
+'<span class="it a">' + getItemIconHtml(rec[0]) + '</span><span class="it b">' + getItemIconHtml(rec[1]) + '</span><img class="fg" src="' + r53StructImgSrc("powerup-forge") + '" alt="Powerup Forge"><span class="it o">' + forgedIconHtml(forgedItemId(rec[0], rec[1])) + '</span>';
+row.replaceWith(d);
+}
+catch (error) { }
+return r;
+}
+const R120_SPIN = 2700;
+function r120Reel(pid, i) {
+const L = r117VendList(pid).filter(e => e.open && (e.n > 0 || e.i === i)).map(e => e.i), steps = [], n = L.length;
+if (n < 2)
+return [[0, i], [260, -1], [520, i], [780, -1], [1040, i]];
+const N = 17, gap = k => 62 + 250 * Math.pow(k / N, 2.6);
+let t = 0, last = -1;
+for (let k = 0; k < N; k++) {
+let q;
+if (k === N - 1)
+q = i;
+else {
+const P = L.filter(e => e !== last && !(k === N - 2 && e === i));
+q = P[Math.floor(Math.random() * P.length)];
+}
+steps.push([t, q]);
+last = q;
+t += gap(k);
+}
+const end = steps[N - 1][0], f = (R120_SPIN - 650) / end;
+steps.forEach(s => s[0] *= f);
+return steps;
+}
+function r117Buy(pid) {
+const V = r117.vend;
+if (!V || V.buy)
+return;
+const st = window.setTimeout;
+window.setTimeout = function (f, ms) {
+return st.call(window, f, (ms || 0) + (ms === 1130 || ms === 1380 ? R120_SPIN : 0), ...[].slice.call(arguments, 2));
+};
+r120.buying = 1;
+try {
+r117Buy__r120.apply(this, arguments);
+}
+finally {
+window.setTimeout = st;
+r120.buying = 0;
+}
+const b = V.buy;
+if (!b)
+return;
+b.t0 += R120_SPIN;
+b.spin = { t0: performance.now(), L: r120Reel(pid, b.i), at: -1 };
+}
+function r120Lit(V, now) {
+const b = V && V.buy, s = b && b.spin;
+if (!s)
+return null;
+const u = now - s.t0;
+if (u > R120_SPIN + 500)
+return null;
+let k = -1;
+while (k < s.L.length - 1 && s.L[k + 1][0] <= u)
+k++;
+if (k !== s.at) {
+s.at = k;
+const end = k === s.L.length - 1;
+try {
+sound("click", end ? 2 : .85 + .6 * k / s.L.length);
+if (end)
+sound("combo");
+r57Buzz([end ? 30 : 5]);
+}
+catch (error) { }
+}
+const done = k === s.L.length - 1, since = u - (s.L[Math.max(0, k)] || [0])[0];
+return { i: k < 0 ? -1 : s.L[k][1], done, since, on: done ? Math.floor(since / 110) % 2 === 0 || since > 650 : true };
+}
+function r120Iris(c, x, y, r) {
+c.save();
+c.translate(x, y);
+for (let i = 0; i < 8; i++) {
+c.save();
+c.rotate(i * Math.PI / 4 + .2);
+c.fillStyle = i % 2 ? "#272d45" : "#1c2136";
+c.strokeStyle = "#46506f";
+c.lineWidth = 1.4;
+c.beginPath();
+c.moveTo(0, 0);
+c.lineTo(r, 0);
+c.arc(0, 0, r, 0, Math.PI / 4 + .14);
+c.closePath();
+c.fill();
+c.stroke();
+c.restore();
+}
+c.strokeStyle = "#5a2436";
+c.lineWidth = 3;
+c.beginPath();
+c.arc(0, 0, r, 0, 7);
+c.stroke();
+c.restore();
+}
+function r38Landable(set, mid) {
+const m = mid && r38.world && r38.world.mods[mid];
+if (m && m.puff && r120Puff(m) < 2.4)
+return false;
+return r38Landable__r120.apply(this, arguments);
+}
+function showMilestoneFlourish() {
+if (!r120.buying)
+return showMilestoneFlourish__r120.apply(this, arguments);
+const a = arguments;
+setTimeout(() => showMilestoneFlourish__r120.apply(null, a), R120_SPIN + 2650);
 }
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
