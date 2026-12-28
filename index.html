@@ -6409,9 +6409,9 @@ planetId: "nemesis",
 name: "Nebula Net",
 icon: "🕸",
 cost: 3,
-description: "Casts a shimmering net round your ship: every rock " +
-"inside it turns straight into coins, and any enemy, " +
-"ship or satellite caught in it is snared. Only sold " +
+description: "Hangs a shimmering web round your ship. It stays put " +
+"and holds a rock on every knot; break the rock for a " +
+"coin and that knot snaps. Enemies inside are snared. Only sold " +
 "on a freed Nemesis."
 }
 };
@@ -9237,7 +9237,7 @@ const SAT_POWER_TEXT = {
 "solar-blade": "spinning blades that cut anything close",
 "nova-burst": "pulls in nearby coins",
 "singularity": "a small black hole at its target",
-"nebula-net": "a net that turns nearby rocks to coins and snares enemies"
+"nebula-net": "a web that stays and holds a rock on every knot, and snares enemies"
 };
 function satPowerText(type) {
 return powerupParts(type).map(p => SAT_POWER_TEXT[p] || "its power").join(", plus ");
@@ -13736,7 +13736,7 @@ empUses = 0;
 }
 updateHUD();
 }
-function bossNebulaBurst(x, y, R) {
+function bossNebulaBurst__r121(x, y, R) {
 let n = 0;
 for (let i = asteroids.length - 1; i >= 0; i--) {
 const a = asteroids[i];
@@ -82284,13 +82284,13 @@ r108DrawHooks(ctx, r108.remote.tows, r108.remote.shot);
 catch (error) { }
 return r;
 }
-function mpFieldVisuals() {
+function mpFieldVisuals__r121() {
 const v = mpFieldVisuals__r108.apply(this, arguments);
 if (r108.tows.length || r108.shot)
 v.hook = { s: r108.shot && { x: r108.shot.x, y: r108.shot.y, ux: r108.shot.ux, uy: r108.shot.uy, back: r108.shot.back }, t: r108.tows.map(q => [q.a.x, q.a.y, q.a.size, q.a.typeId, q.a.special || null]) };
 return v;
 }
-function mpApplyFieldVisuals(v) {
+function mpApplyFieldVisuals__r121(v) {
 const r = mpApplyFieldVisuals__r108.apply(this, arguments);
 try {
 const h = v && v.hook, old = (r108.remote && r108.remote.tows) || [];
@@ -82563,7 +82563,7 @@ explosions.push(new Explosion(a.x, a.y, .45));
 }
 }
 }
-function r38HostSpawn(dt) {
+function r38HostSpawn__r121(dt) {
 const n = asteroids.length, r = r38HostSpawn__r108.apply(this, arguments);
 if (r38.nexus)
 for (let i = asteroids.length - 1; i >= n; i--) {
@@ -90380,7 +90380,7 @@ r116Arrows(ctx);
 catch (error) { }
 return r;
 }
-function update(dt) {
+function update__r121(dt) {
 const r = update__r116.apply(this, arguments);
 try {
 if (!paused && running)
@@ -93391,7 +93391,7 @@ r57Buzz([20, 50, 20, 50, 60]);
 else
 r38Toast(String(d.name || "Somebody") + " is " + place + " — " + T.name.toLowerCase() + " module", T.col, "r120" + d.pid, 3500);
 }
-function r38OnData(from, d) {
+function r38OnData__r121(from, d) {
 if (d && d.k === "r120win") {
 if (r38.net && from === r38.net.hostId)
 r120Won(d);
@@ -93653,7 +93653,7 @@ el.querySelector(".hand").innerHTML = '<path transform="' + (up ? "translate(60 
 }
 el.classList.add("on");
 }
-function startGame() {
+function startGame__r121() {
 r120.launch = performance.now();
 r120.dir = "up";
 return startGame__r120.apply(this, arguments);
@@ -93681,8 +93681,10 @@ if (dir !== E.want) {
 E.want = dir;
 E.since = now;
 }
+if (r121Busy())
+E.touch = now;
 const idle = now - Math.max(E.touch, E.since || 0);
-const first = 2600, cycle = 4200 + 7000, k = idle - first;
+const first = 7000, cycle = 4200 + 12000, k = idle - first;
 r120Swipe(dir && k >= 0 && k % cycle < 4200 ? dir : null);
 }
 catch (error) { }
@@ -93911,6 +93913,738 @@ if (!r120.buying)
 return showMilestoneFlourish__r120.apply(this, arguments);
 const a = arguments;
 setTimeout(() => showMilestoneFlourish__r120.apply(null, a), R120_SPIN + 2650);
+}
+var r121 = { nets: [], n: 0, sent: 0, sat: null, last: null, gain: 0, most: 1, round: null, w: null, seat: {}, down: new Map(), at: null, cons: 0 };
+const R121_EASE = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+function r121Key() {
+return worldState !== "orbital" ? "field" : r38.nexus ? "nx" : "o:" + getOrbitalLocaleKey();
+}
+function r121Runs() {
+if (worldState !== "orbital")
+return true;
+return r38.nexus ? r38IsHost() : mpIsOrbitalAuthority();
+}
+function r121Rid(a) {
+if (!r38.nexus || worldState !== "orbital")
+return a.id;
+if (!a.nid)
+a.nid = (r38.net && r38.net.id ? String(r38.net.id).slice(-4) : "h") + (r38NextNid++);
+return a.nid;
+}
+function r121Send(d) {
+d.key = r121Key();
+if (worldState !== "orbital")
+return;
+if (r38.nexus)
+r38Send(Object.assign({ k: "r121net" }, d));
+else if (typeof mp !== "undefined" && mp.connected && mpOrbitalPeers().length)
+mpSend({ type: "fieldEvent", event: Object.assign({ kind: "r121net" }, d) });
+}
+function r121Me() {
+return r38.nexus && worldState === "orbital" ? r38MyId() : (typeof mp !== "undefined" && mp.myId) || "me";
+}
+function r121Nodes(R) {
+const out = Math.max(7, Math.round(Math.PI * 2 * R / 116)), inn = Math.max(4, Math.round(Math.PI * 2 * R * .54 / 104)), L = [];
+for (let i = 0; i < out; i++)
+L.push({ a: i / out * Math.PI * 2 - Math.PI / 2, r: 1, s: 0 });
+for (let i = 0; i < inn; i++)
+L.push({ a: (i + .5) / inn * Math.PI * 2 - Math.PI / 2, r: .54, s: 0 });
+return { L, out, inn };
+}
+function r121Links(N) {
+const L = [];
+for (let i = 0; i < N.out; i++)
+L.push([i, (i + 1) % N.out]);
+for (let i = 0; i < N.inn; i++)
+L.push([N.out + i, N.out + (i + 1) % N.inn]);
+for (let i = 0; i < N.out; i++) {
+const by = [];
+for (let j = 0; j < N.inn; j++) {
+let d = Math.abs(N.nodes[i].a - N.nodes[N.out + j].a) % (Math.PI * 2);
+by.push([Math.min(d, Math.PI * 2 - d), N.out + j]);
+}
+by.sort((x, y) => x[0] - y[0]);
+L.push([i, by[0][1]]);
+if (by[1] && by[1][0] < by[0][0] * 1.6 + .05)
+L.push([i, by[1][1]]);
+}
+return L;
+}
+function r121Make(o) {
+const g = r121Nodes(o.R), N = { id: o.id, own: o.own, x: o.x, y: o.y, R: o.R, c: o.c || "#e78bff", key: o.key, out: g.out, inn: g.inn, nodes: g.L, t0: performance.now() };
+N.links = r121Links(N);
+return N;
+}
+function r121At(N, q) {
+const e = R121_EASE((performance.now() - N.t0) / 480), t = performance.now() / 1000;
+const w = q.s === 1 ? 0 : Math.sin(t * 1.5 + q.a * 3) * 2.5, p = bossToScreen(N.x + Math.cos(q.a) * (N.R * q.r * e + w), N.y + Math.sin(q.a) * (N.R * q.r * e + w));
+return p;
+}
+function r121Cast(sx, sy, R, tag) {
+const p = bossToPlane(sx, sy), me = r121Me(), key = r121Key(), id = me + ":" + tag + ":" + (++r121.n) + Math.floor(Math.random() * 999);
+const other = tag === "ship" ? powerupParts(currentShipEquipment).find(x => x !== "nebula-net") : null;
+const mine = r121.nets.filter(N => N.own === me && N.tag === tag && N.key === key);
+const near = mine.find(N => Math.hypot(N.x - p.x, N.y - p.y) < N.R * .6);
+if (near) {
+if (r121Runs())
+r121Mend(near);
+else
+r121Send({ mend: near.id });
+return near;
+}
+const o = { id, own: me, x: p.x, y: p.y, R: Math.round(R), c: (other && POWERUP_COLOURS[other]) || "#e78bff", key }, N = r121Make(o);
+N.tag = tag;
+r121.nets.push(N);
+if (mine.length >= (tag === "ship" ? 2 : 1)) {
+if (r121Runs())
+r121Drop(mine[0]);
+else
+r121Send({ drop: mine[0].id });
+}
+if (r121Runs()) {
+r121Catch(N, true);
+r121State(N);
+}
+else {
+N.wait = performance.now();
+r121Send({ cast: o });
+}
+return N;
+}
+function r121Mend(N) {
+N.nodes.forEach(q => {
+if (q.s === 2) {
+q.s = 0;
+q.t = 0;
+q.m = performance.now();
+}
+});
+N.gone = 0;
+r121Catch(N, true);
+r121State(N);
+}
+function r121Free(N) {
+N.nodes.forEach(q => {
+if (q.s === 1 && q.o) {
+const a = q.o;
+a.r121 = null;
+a.vx = Math.cos(q.a) * 34;
+a.vy = Math.sin(q.a) * 34;
+}
+q.o = null;
+if (q.s === 1)
+q.s = 0;
+});
+}
+function r121Drop(N, quiet) {
+r121Free(N);
+N.out_ = performance.now();
+if (!quiet)
+r121Send({ gone: N.id });
+}
+function r121State(N) {
+N.said = performance.now();
+r121Send({ net: { id: N.id, own: N.own, x: Math.round(N.x), y: Math.round(N.y), R: N.R, c: N.c, n: N.nodes.map(q => q.s === 1 ? [1, q.rid] : q.s) } });
+}
+function r121Catch(N, wide) {
+const now = performance.now();
+let got = 0;
+const rocks = asteroids.filter(a => !a.r121 && !(a.r121Off > now));
+rocks.forEach(a => {
+let best = null, bd = 1e9;
+N.nodes.forEach(q => {
+if (q.s !== 0)
+return;
+const s = bossToScreen(N.x + Math.cos(q.a) * N.R * q.r, N.y + Math.sin(q.a) * N.R * q.r), d = Math.hypot(a.x - s.x, a.y - s.y);
+if (d < bd) {
+bd = d;
+best = q;
+}
+});
+if (!best)
+return;
+const c = bossToScreen(N.x, N.y), inside = Math.hypot(a.x - c.x, a.y - c.y) < N.R + a.radius;
+if (bd > (wide && inside ? N.R : a.radius + 30))
+return;
+best.s = 1;
+best.o = a;
+best.rid = r121Rid(a);
+best.t = now;
+a.r121 = N.id;
+if (a.stuckTo) {
+a.stuckTo.stuckTo = null;
+a.stuckTo = null;
+}
+got++;
+if (!wide)
+r121Snd("catch", a);
+});
+return got;
+}
+function r121Snap(N, q, at) {
+q.s = 2;
+q.t = performance.now();
+q.o = null;
+const p = at || r121At(N, q);
+if (bossOnscreen(p, 60)) {
+shockwaves.push(new Shockwave(p.x, p.y, 34));
+r121Snd("snap", p);
+}
+if (N.own === r121Me())
+coinPickups.push(new CoinPickup(p.x, p.y, 1));
+if (N.nodes.every(z => z.s === 2))
+N.gone = N.gone || performance.now();
+}
+function r121Tick(dt) {
+const now = performance.now(), key = r121Key();
+if (!running || gameOver) {
+r121.nets = [];
+return;
+}
+if (!r121.nets.length)
+return;
+const runs = r121Runs();
+r121.nets = r121.nets.filter(N => {
+if (N.key !== key || N.out_ && now - N.out_ > 600 || N.gone && now - N.gone > 900)
+return false;
+return !(N.wait && now - N.wait > 4000);
+});
+if (!runs)
+return;
+if (pendingFieldExit) {
+r121.nets.forEach(N => !N.out_ && r121Drop(N));
+return;
+}
+let ids = null;
+r121.nets.forEach(N => {
+if (N.out_)
+return;
+N.wait = 0;
+let changed = false;
+N.nodes.forEach(q => {
+if (q.s !== 1)
+return;
+let a = q.o;
+if (!a) {
+ids = ids || new Map(asteroids.map(x => [r121Rid(x), x]));
+a = q.o = ids.get(q.rid) || null;
+}
+if (!a || !asteroids.includes(a)) {
+r121Snap(N, q, a && Number.isFinite(a.x) ? { x: a.x, y: a.y } : null);
+asteroids.forEach(b => {
+if (!b.r121 && a && Math.hypot(b.x - a.x, b.y - a.y) < a.radius * 1.6)
+b.r121Off = now + 650;
+});
+changed = true;
+return;
+}
+a.r121 = N.id;
+const s = bossToScreen(N.x + Math.cos(q.a) * N.R * q.r, N.y + Math.sin(q.a) * N.R * q.r), k = 1 - Math.exp(-dt * 11);
+a.x += (s.x - a.x) * k;
+a.y += (s.y - a.y) * k;
+a.vx = a.vy = 0;
+a.exited = false;
+a.cloakVisible = true;
+});
+if (now - N.t0 > 200 && r121Catch(N))
+changed = true;
+if (changed || now - (N.said || 0) > 2000)
+r121State(N);
+if (worldState === "orbital" && !N.gone) {
+const me = bossMyPlane(), near = [me].concat(r38.nexus ? (r38.views || []) : mpOrbitalPeers().map(p => p.presence)).some(v => v && Math.hypot(v.x - N.x, v.y - N.y) < 2400);
+if (!near)
+r121Drop(N);
+}
+});
+}
+function r121Net(from, d) {
+if (!d || !running || d.key !== r121Key())
+return;
+const runs = r121Runs(), find = id => r121.nets.find(N => N.id === id);
+if (runs) {
+if (d.cast && !find(d.cast.id)) {
+const c = d.cast, N = r121Make({ id: String(c.id), own: String(c.own), x: +c.x || 0, y: +c.y || 0, R: clamp(+c.R || 160, 80, 280), c: /^#[0-9a-f]{6}$/i.test(c.c) ? c.c : "#e78bff", key: r121Key() });
+if (r121.nets.length > 11)
+return;
+r121.nets.push(N);
+r121Catch(N, true);
+r121State(N);
+}
+const N = find(d.mend || d.drop);
+if (N && d.mend)
+r121Mend(N);
+else if (N)
+r121Drop(N);
+return;
+}
+if (d.gone) {
+const N = find(d.gone);
+if (N)
+N.out_ = performance.now();
+}
+else if (d.net) {
+const e = d.net;
+let N = find(e.id);
+if (!N) {
+N = r121Make({ id: String(e.id), own: String(e.own), x: +e.x || 0, y: +e.y || 0, R: clamp(+e.R || 160, 80, 280), c: /^#[0-9a-f]{6}$/i.test(e.c) ? e.c : "#e78bff", key: r121Key() });
+r121.nets.push(N);
+}
+N.wait = 0;
+(e.n || []).forEach((v, i) => {
+const q = N.nodes[i], s = Array.isArray(v) ? 1 : v;
+if (!q)
+return;
+if (s === 2 && q.s !== 2)
+r121Snap(N, q);
+else if (s === 1 && q.s !== 1) {
+q.s = 1;
+q.t = performance.now();
+}
+else if (s === 0 && q.s !== 0) {
+q.s = 0;
+q.m = performance.now();
+N.gone = 0;
+}
+q.rid = s === 1 ? v[1] : null;
+});
+}
+}
+function mpHandleRemoteFieldEvent(message) {
+const e = message && message.event;
+if (e && e.kind === "r121net") {
+try {
+if (worldState === "orbital" && !r38.nexus)
+r121Net(message.id, e);
+}
+catch (error) { }
+return;
+}
+return mpHandleRemoteFieldEvent__r121.apply(this, arguments);
+}
+function r38OnData(from, d) {
+if (d && d.k === "r121net") {
+try {
+r121Net(from, d);
+}
+catch (error) { }
+return;
+}
+return r38OnData__r121.apply(this, arguments);
+}
+function update(dt) {
+const r = update__r121.apply(this, arguments);
+try {
+if (!paused)
+r121Tick(Math.min(dt, .05));
+}
+catch (error) { }
+return r;
+}
+function startGame() {
+r121.nets = [];
+return startGame__r121.apply(this, arguments);
+}
+function r38HostSpawn(dt) {
+const held = r121.nets.length ? asteroids.filter(a => a.r121) : [];
+if (!held.length)
+return r38HostSpawn__r121.apply(this, arguments);
+asteroids = asteroids.filter(a => !a.r121);
+try {
+return r38HostSpawn__r121.apply(this, arguments);
+}
+finally {
+asteroids = held.concat(asteroids);
+}
+}
+setTimeout(() => {
+try {
+const U = Asteroid.prototype.update;
+Asteroid.prototype.update = function (dt) {
+const r = U.call(this, dt);
+if (this.r121)
+this.exited = false;
+return r;
+};
+}
+catch (error) { }
+}, 0);
+function mpFieldVisuals() {
+const v = mpFieldVisuals__r121.apply(this, arguments);
+if (r121.nets.length && worldState === "field")
+v.web = r121.nets.map(N => [N.id, Math.round(N.x), Math.round(N.y), N.R, N.c, N.nodes.map(q => q.s).join(""), N.out_ ? 1 : 0]);
+return v;
+}
+function mpApplyFieldVisuals(v) {
+const r = mpApplyFieldVisuals__r121.apply(this, arguments);
+try {
+const old = r121.nets, L = (v && v.web) || [];
+r121.nets = L.map(e => {
+const N = old.find(q => q.id === e[0]) || r121Make({ id: e[0], own: "", x: e[1], y: e[2], R: e[3], c: e[4], key: r121Key() });
+N.nodes.forEach((q, i) => {
+const s = +e[5][i] || 0;
+if (s !== q.s) {
+q.s = s;
+q.t = performance.now();
+}
+});
+if (e[6] && !N.out_)
+N.out_ = performance.now();
+return N;
+});
+}
+catch (error) { }
+return r;
+}
+function bossNebulaBurst(x, y, R) {
+const sat = bossSatFiring, z = worldState === "orbital" ? clamp(r38.zoom || 1, .3, 1) : 1;
+const size = sat ? Math.min(R, 112) : clamp(Math.min(W, H) * .42 / z, 120, 250);
+const N = r121Cast(x, y, size, sat ? "sat" + sat.id : "ship"), n = N.nodes.filter(q => q.s === 1).length;
+floatingText(n ? "NEBULA NET · " + n + " CAUGHT" : "NEBULA NET", x, y - 60, "#e78bff");
+shockwaves.push(new Shockwave(x, y, size));
+try {
+playPowerUpSound("nova-burst");
+}
+catch (error) { }
+bossPowerHit({ x, y, r: Math.max(size, R) + 30 }, { dmg: 2, stun: 3000, sat: 1, planet: 30, pvp: "stun", key: "net" });
+}
+function r121Snd(kind, at) {
+try {
+const ac = audioContext;
+if (!ac || ac.state !== "running" || performance.now() - (r121["s" + kind] || 0) < 55)
+return;
+r121["s" + kind] = performance.now();
+const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), up = kind === "catch";
+o.type = "triangle";
+o.frequency.setValueAtTime(up ? 420 : 760, t);
+o.frequency.exponentialRampToValueAtTime(up ? 700 : 170, t + (up ? .09 : .16));
+g.gain.setValueAtTime(.0008, t);
+g.gain.linearRampToValueAtTime(up ? .05 : .075, t + .008);
+g.gain.exponentialRampToValueAtTime(.0008, t + .2);
+o.connect(g);
+g.connect(r66Out());
+o.start(t);
+o.stop(t + .22);
+}
+catch (error) { }
+}
+function r121Draw(c) {
+if (!r121.nets.length || worldState !== "field" && worldState !== "orbital")
+return;
+const now = performance.now(), t = now / 1000, key = r121Key();
+r121.nets.forEach(N => {
+if (N.key !== key)
+return;
+const mid = bossToScreen(N.x, N.y), z = worldState === "orbital" ? Math.max(.12, r38.zoom || 1) : 1;
+if (!bossOnscreen(mid, N.R + 80 + Math.max(W, H) * (1 / z - 1)))
+return;
+const fade = N.out_ ? Math.max(0, 1 - (now - N.out_) / 600) : 1, open = clamp((now - N.t0) / 480, 0, 1), P = N.nodes.map(q => r121At(N, q));
+const lw = Math.max(1, .8 / z);
+c.save();
+try {
+c.lineCap = "round";
+const line = (p, q, sag) => {
+const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, dx = mx - mid.x, dy = my - mid.y, d = Math.hypot(dx, dy) || 1;
+c.moveTo(p.x, p.y);
+c.quadraticCurveTo(mx - dx / d * sag, my - dy / d * sag, q.x, q.y);
+};
+const whole = N.links.filter(l => N.nodes[l[0]].s !== 2 && N.nodes[l[1]].s !== 2);
+for (const [w, col, al] of [[5 * lw, N.c, .16], [1.7 * lw, "#f6d9ff", .62 + .12 * Math.sin(t * 2.2)]]) {
+c.globalAlpha = al * fade * open;
+c.strokeStyle = col;
+c.lineWidth = w;
+c.beginPath();
+whole.forEach(l => line(P[l[0]], P[l[1]], 9 + 3 * Math.sin(t * 1.3 + l[0])));
+c.stroke();
+}
+c.fillStyle = "#ffffff";
+whole.forEach((l, i) => {
+const k = (t * .42 + i * .37) % 1, p = P[l[0]], q = P[l[1]], mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, dx = mx - mid.x, dy = my - mid.y, d = Math.hypot(dx, dy) || 1, sg = 9;
+const x = (1 - k) * (1 - k) * p.x + 2 * k * (1 - k) * (mx - dx / d * sg) + k * k * q.x, y = (1 - k) * (1 - k) * p.y + 2 * k * (1 - k) * (my - dy / d * sg) + k * k * q.y;
+c.globalAlpha = .75 * Math.sin(k * Math.PI) * fade * open;
+c.beginPath();
+c.arc(x, y, 1.5 * lw, 0, Math.PI * 2);
+c.fill();
+});
+c.strokeStyle = N.c;
+N.links.forEach(l => {
+const a = N.nodes[l[0]], b = N.nodes[l[1]];
+if ((a.s === 2) === (b.s === 2) && a.s !== 2)
+return;
+for (const [h, f] of [[0, 1], [1, 0]]) {
+const A = N.nodes[l[h]], B = N.nodes[l[f]];
+if (B.s !== 2)
+continue;
+const age = (now - (B.t || 0)) / 1000;
+if (A.s === 2 && age > .7)
+continue;
+const p = P[l[h]], q = P[l[f]], len = A.s === 2 ? Math.max(0, .45 * (1 - age / .7)) : .2 + .42 * Math.exp(-age * 4), an = Math.atan2(q.y - p.y, q.x - p.x) + Math.sin(t * 2.4 + l[f]) * .22 + Math.sin(age * 26) * .9 * Math.exp(-age * 5), L = Math.hypot(q.x - p.x, q.y - p.y) * len;
+c.globalAlpha = (A.s === 2 ? 1 - age / .7 : .5) * fade;
+c.lineWidth = 1.5 * lw;
+c.beginPath();
+c.moveTo(p.x, p.y);
+c.quadraticCurveTo(p.x + Math.cos(an) * L * .6, p.y + Math.sin(an) * L * .6, p.x + Math.cos(an + .6 * Math.sin(t * 1.7 + l[h])) * L, p.y + Math.sin(an + .6 * Math.sin(t * 1.7 + l[h])) * L);
+c.stroke();
+}
+});
+N.nodes.forEach((q, i) => {
+const p = P[i];
+if (q.s === 0) {
+const b = q.m ? 1 + 1.6 * Math.exp(-(now - q.m) / 160) : 1, r = (4.2 + .8 * Math.sin(t * 3 + i)) * lw * b;
+c.globalAlpha = .3 * fade * open;
+c.fillStyle = N.c;
+c.beginPath();
+c.arc(p.x, p.y, r * 2.5, 0, Math.PI * 2);
+c.fill();
+c.globalAlpha = .95 * fade * open;
+c.fillStyle = "#fff2ff";
+c.beginPath();
+c.moveTo(p.x, p.y - r * 1.25);
+c.lineTo(p.x + r, p.y);
+c.lineTo(p.x, p.y + r * 1.25);
+c.lineTo(p.x - r, p.y);
+c.closePath();
+c.fill();
+}
+else if (q.s === 2 && now - q.t < 380) {
+const k = (now - q.t) / 380;
+c.globalAlpha = (1 - k) * fade;
+c.strokeStyle = "#ffffff";
+c.lineWidth = 2 * lw * (1 - k) + .4;
+c.beginPath();
+for (let j = 0; j < 7; j++) {
+const an = j / 7 * Math.PI * 2 + i;
+c.moveTo(p.x + Math.cos(an) * (8 + k * 22), p.y + Math.sin(an) * (8 + k * 22));
+c.lineTo(p.x + Math.cos(an) * (15 + k * 34), p.y + Math.sin(an) * (15 + k * 34));
+}
+c.stroke();
+c.strokeStyle = N.c;
+}
+});
+}
+finally {
+c.restore();
+}
+});
+}
+function r121Wrap(c) {
+if (!r121.nets.length)
+return;
+const now = performance.now(), t = now / 1000, key = r121Key(), by = new Map();
+asteroids.forEach(a => by.set(r38.nexus && worldState === "orbital" ? a.nid : a.id, a));
+c.save();
+try {
+c.lineCap = "round";
+r121.nets.forEach(N => {
+if (N.key !== key || N.out_)
+return;
+N.nodes.forEach((q, i) => {
+if (q.s !== 1)
+return;
+let a = q.o || by.get(q.rid);
+const p = r121At(N, q);
+if (!a)
+a = asteroids.find(b => Math.hypot(b.x - p.x, b.y - p.y) < 14);
+if (!a || !bossOnscreen(a, (r38.zoom || 1) < 1 ? 3000 : 60))
+return;
+const r = a.radius * 1.04, e = clamp((now - q.t) / 260, 0, 1), an = q.a + Math.sin(t * 1.1 + i) * .1;
+if (e < 1) {
+c.globalAlpha = 1 - e;
+c.strokeStyle = "#ffffff";
+c.lineWidth = 2.4;
+c.beginPath();
+c.arc(a.x, a.y, r + 4 + 22 * (1 - e), 0, Math.PI * 2);
+c.stroke();
+}
+c.save();
+c.translate(a.x, a.y);
+c.rotate(an);
+for (const [w, col, al] of [[4, N.c, .22], [1.5, "#f9e2ff", .85]]) {
+c.globalAlpha = al * e;
+c.strokeStyle = col;
+c.lineWidth = w;
+c.beginPath();
+for (const k of [-.52, 0, .52]) {
+const h = Math.sqrt(1 - k * k) * r;
+c.moveTo(-h, k * r);
+c.quadraticCurveTo(0, k * r + k * r * .42, h, k * r);
+c.moveTo(k * r, -h);
+c.quadraticCurveTo(k * r + k * r * .42, 0, k * r, h);
+}
+c.stroke();
+c.beginPath();
+c.arc(0, 0, r + 1, 0, Math.PI * 2);
+c.stroke();
+}
+c.restore();
+});
+});
+}
+finally {
+c.restore();
+}
+}
+function r121Reward(gain, players) {
+return Math.max(1, Math.round(gain * .2 * Math.max(1, players)));
+}
+function r121Round() {
+const gain = Math.round(r121.gain), n = Math.max(1, r121.most);
+r121.gain = 0;
+r121.most = r38Players().length;
+if (gain <= 0)
+return;
+const pts = r121Reward(gain, n);
+let from = 0, to = 0;
+withMySave(() => {
+from = r112Total();
+addRankPoints(pts, "Nexus round");
+to = r112Total();
+getRankInfo();
+});
+r121Pop(from, to, pts, gain, n);
+}
+setInterval(() => {
+try {
+const w = r38.world, nx = !!(w && w.kind === "nexus");
+if (!nx) {
+r121.round = r121.last = null;
+r121.gain = 0;
+r121.most = 1;
+return;
+}
+r121.most = Math.max(r121.most, r38Players().length);
+if (running && !gameOver && worldState === "orbital") {
+if (r121.last !== null && score > r121.last)
+r121.gain += score - r121.last;
+r121.last = score;
+}
+else
+r121.last = null;
+if (r121.round === null || r120.n < r121.round) {
+r121.round = r120.n;
+return;
+}
+if (r120.n > r121.round) {
+r121.round = r120.n;
+r121Round();
+}
+}
+catch (error) { }
+}, 200);
+(function () {
+const st = document.createElement("style");
+st.textContent = "#r121Pop{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));width:min(372px,calc(100vw - 20px));box-sizing:border-box;transform:translate(-50%,-140%);z-index:2147483000;pointer-events:none;display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px;border-radius:20px;color:#fff;font-family:system-ui,sans-serif;" +
+"background:linear-gradient(170deg,rgba(24,44,92,.74),rgba(10,18,44,.7));border:1px solid rgba(190,225,255,.42);box-shadow:0 12px 34px rgba(0,8,30,.5),inset 0 1px 0 rgba(255,255,255,.28);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);transition:transform .5s cubic-bezier(.2,1.25,.4,1);}#r121Pop.on{transform:translate(-50%,0);}" +
+"#r121Pop .lv{position:relative;flex:none;width:54px;height:54px;}#r121Pop .lv svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}#r121Pop .lv b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 22px system-ui,sans-serif;}#r121Pop.up .lv{animation:r121U .7s cubic-bezier(.2,1.6,.4,1);}@keyframes r121U{0%{transform:scale(1);}35%{transform:scale(1.35) rotate(-6deg);}100%{transform:none;}}" +
+"#r121Pop .bd{flex:1;min-width:0;}#r121Pop .tp{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font:800 14px system-ui,sans-serif;}#r121Pop .tp b{font:900 18px system-ui,sans-serif;color:#ffe39a;font-variant-numeric:tabular-nums;white-space:nowrap;}" +
+"#r121Pop .br{height:8px;margin:6px 0 5px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden;}#r121Pop .br i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#5fe3ff,#c79bff);box-shadow:0 0 10px rgba(140,200,255,.9);}" +
+"#r121Pop .sb{display:flex;align-items:center;gap:4px;font:700 12px system-ui,sans-serif;color:#cfe2ff;white-space:nowrap;}#r121Pop .sb svg{width:12px;height:12px;flex:none;}" +
+"#pauseScreen{background:linear-gradient(180deg,rgba(120,180,255,.08),rgba(20,50,110,.2))!important;backdrop-filter:blur(2.5px) saturate(1.15)!important;-webkit-backdrop-filter:blur(2.5px) saturate(1.15)!important;}" +
+".r66-ov,.r64-ov{background:linear-gradient(180deg,rgba(120,180,255,.08),rgba(20,50,110,.2))!important;backdrop-filter:blur(2.5px)!important;-webkit-backdrop-filter:blur(2.5px)!important;}" +
+"#pauseScreen>.card,.r66-ov-card,.r64-card{background:linear-gradient(170deg,rgba(30,58,112,.5),rgba(10,22,54,.44) 45%,rgba(16,34,78,.48))!important;border:1px solid rgba(205,232,255,.42)!important;box-shadow:0 20px 60px rgba(0,10,30,.4),inset 0 1px 0 rgba(255,255,255,.35)!important;backdrop-filter:blur(16px) saturate(1.35)!important;-webkit-backdrop-filter:blur(16px) saturate(1.35)!important;text-shadow:0 1px 3px rgba(0,12,36,.7);}" +
+"#pauseScreen .r66-cvwrap,.r66-ov .r66-cvwrap{background:rgba(4,8,24,.42)!important;}#pauseScreen .r66-node,.r66-ov .r66-node{background:rgba(10,22,52,.6);}.r64-top{background:linear-gradient(180deg,rgba(60,96,180,.34),rgba(20,40,90,.2))!important;}.r66-ov-card>.r66-x{background:rgba(16,34,70,.75)!important;}" +
+"#pauseScreen .r66-sub,#pauseScreen .r66-note,#pauseScreen .r66-legend,#pauseScreen .r66-colh,#pauseScreen .r66-colh small,.r66-ov .r66-sub,.r66-ov .r66-note,.r66-ov .r66-legend,.r66-ov .r66-colh,.r66-ov .r66-colh small{color:#c3d6f3;}";
+document.head.appendChild(st);
+})();
+function r121Pop(from, to, pts, gain, players) {
+let el = document.getElementById("r121Pop");
+if (!el) {
+el = document.createElement("div");
+el.id = "r121Pop";
+document.body.appendChild(el);
+}
+const A = r112Level(from), man = '<svg viewBox="0 0 12 12"><circle cx="6" cy="3.4" r="2.6" fill="#9fe8ff"/><path d="M1 12a5 5 0 0 1 10 0z" fill="#9fe8ff"/></svg>';
+el.innerHTML = '<div class="lv"><svg viewBox="0 0 54 54"><path d="M27 2 L49 14.5 V39.5 L27 52 L5 39.5 V14.5 Z" fill="rgba(95,227,255,.16)" stroke="#8fe6ff" stroke-width="2.4" stroke-linejoin="round"/></svg><b>' + A.n + '</b></div>' +
+'<div class="bd"><div class="tp"><span>Level ' + A.n + '</span><b>+0</b></div><div class="br"><i></i></div><div class="sb">Round score ' + gain.toLocaleString() + (players > 1 ? ' &nbsp;×&nbsp; ' + (players <= 5 ? man.repeat(players) : players + " " + man) + ' ' + players + ' players' : '') + '</div></div>';
+el.classList.remove("up");
+void el.offsetWidth;
+el.classList.add("on");
+const b = el.querySelector(".tp b"), nm = el.querySelector(".tp span"), num = el.querySelector(".lv b"), bar = el.querySelector(".br i"), t0 = performance.now();
+let was = A.n;
+bar.style.width = (A.k * 100).toFixed(1) + "%";
+clearInterval(r121.pop);
+r121.pop = setInterval(() => {
+const t = (performance.now() - t0) / 1000, k = R121_EASE((t - .55) / 1.7), L = r112Level(from + (to - from) * k);
+b.textContent = "+" + Math.round(pts * k).toLocaleString();
+bar.style.width = (L.k * 100).toFixed(1) + "%";
+if (L.n !== was) {
+was = L.n;
+num.textContent = L.n;
+nm.textContent = "Level " + L.n + "!";
+el.classList.remove("up");
+void el.offsetWidth;
+el.classList.add("up");
+sound("arrival");
+}
+if (t > 5.2) {
+clearInterval(r121.pop);
+el.classList.remove("on");
+}
+}, 33);
+sound("click");
+}
+function r121Seats() {
+if (running || !planetSave || activePlanetOwnerId)
+return;
+const now = Date.now(), ships = (planetSave.ships || {})[R38_NEXUS] || [], pets = (planetSave.pets || {})[R38_NEXUS] || [];
+const empty = ships.filter(s => s && !r109IsNx(s) && !s.pendingPilot && !s.inFlightBy);
+const on = {};
+empty.forEach(s => {
+on[s.id] = 1;
+});
+Object.keys(r121.seat).forEach(id => {
+if (!on[id])
+delete r121.seat[id];
+});
+const out = pets.filter(p => p && !p.dead && !r108Bot(p) && !p.workingAt).length;
+empty.slice(0, Math.max(0, empty.length - out)).forEach(s => {
+if (roomState && roomState.kind === "ship" && roomState.id === s.id)
+return;
+const t = r121.seat[s.id] || (r121.seat[s.id] = now);
+if (now - t < 2500)
+return;
+const i = pets.findIndex(p => p && p.species === "nexus-pilot" && p.nxShip === s.id && !p.dead);
+if (i >= 0 && roamingActive && roamingPetId === pets[i].id)
+return;
+const p = i >= 0 ? pets.splice(i, 1)[0] : r108NewBot("nexus-pilot");
+p.role = "pilot";
+p.nxShip = s.id;
+s.pendingPilot = p;
+delete r121.seat[s.id];
+savePlanetProgress();
+if (selectedStartPlanet === R38_NEXUS) {
+showShipToast(i >= 0 ? "The Nexus Pilot is back in its seat" : "A Nexus Pilot has taken the empty ship");
+renderPlanetFocus();
+}
+});
+}
+setInterval(() => {
+try {
+r121Seats();
+}
+catch (error) { }
+}, 500);
+["pointerdown", "pointermove", "pointerup", "pointercancel", "touchstart", "touchmove", "touchend", "touchcancel", "keydown", "keyup", "wheel"].forEach(t => window.addEventListener(t, e => {
+if (t === "pointerdown")
+r121.down.set(e.pointerId, 1);
+else if (t === "pointerup" || t === "pointercancel")
+r121.down.delete(e.pointerId);
+if (t === "pointermove" && !r121.down.has(e.pointerId))
+return;
+r120.touch = performance.now();
+const el = document.getElementById("r120Swipe");
+if (el)
+el.classList.remove("on");
+}, { capture: true, passive: true }));
+function r121Busy() {
+if (r121.down.size)
+return true;
+if (worldState !== "orbital" || !r38.ride) {
+r121.at = null;
+return false;
+}
+const now = performance.now(), q = r121.at;
+r121.at = { x: orbitalX, y: orbitalY, t: now };
+return !!(q && now > q.t && Math.hypot(orbitalX - q.x, orbitalY - q.y) / ((now - q.t) / 1000) > 22);
 }
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
@@ -94405,7 +95139,7 @@ if (typeof updateHUD ===
 updateHUD();
 }
 }
-function mpHandleRemoteFieldEvent(message) {
+function mpHandleRemoteFieldEvent__r121(message) {
 const event = message.event || {};
 if (typeof bossOnNet === "function" && bossOnNet(message.id, event))
 return;
@@ -119031,9 +119765,17 @@ ctx.stroke();
 for (const s of shockwaves) {
 s.draw();
 }
+try {
+r121Draw(ctx);
+}
+catch (error) { }
 for (const a of asteroids) {
 a.draw();
 }
+try {
+r121Wrap(ctx);
+}
+catch (error) { }
 for (const c of coinPickups) {
 c.draw(ctx);
 }
