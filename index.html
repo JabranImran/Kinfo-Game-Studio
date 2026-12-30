@@ -35637,7 +35637,7 @@ let changed = false;
 Object.values(w.mods).forEach(m => {
 if (!m.dmg)
 return;
-m.dmg = Math.max(0, m.dmg - 1 / (m.down ? m.airT || 20 : 45));
+m.dmg = Math.max(0, m.dmg - 1 / (m.down ? Math.min(20, m.airT || 20) : 45));
 if (m.down && m.dmg <= .001)
 m.down = false;
 if (!m.dmg)
@@ -80719,7 +80719,7 @@ renderPlanetFocus();
 function r105Foot(at) {
 return r53LL(0, -.13, at.lat, at.lon);
 }
-function enterRoom(kind, id) {
+function enterRoom__r122(kind, id) {
 const r = enterRoom__r105.apply(this, arguments);
 try {
 if (kind === "ship" && roamingActive && roomState && roomState.kind === "ship") {
@@ -80760,7 +80760,7 @@ function roamFromShip(ship) {
 r105Step = ship && ship.at && ship.pendingPilot ? { id: ship.id, pet: ship.pendingPilot.id, at: Date.now() } : null;
 return roamFromShip__r105.apply(this, arguments);
 }
-function startRoamingPet(petId) {
+function startRoamingPet__r122(petId) {
 const viaShip = roomState && roomState.kind === "ship" && roomState.viewOnly ? roomState.id : null;
 const st = r105Step && r105Step.pet === petId && Date.now() - r105Step.at < 6000 ? r105Step.id : null;
 r105Step = null;
@@ -88204,6 +88204,66 @@ function r59BackAngle() {
 return -Math.PI / 2;
 }
 const R116_FOOT = { shelf: [61, 9], tokshelf: [46, 9], ladder: [13, 11], core: [14, 12], atm: [11, 9], console: [30, 7], tower: [30, 7], furnace: [19, 13], beam: [21, 16], bed: [13, 8], cradle: [20, 16], hangar: [21, 9], pod: [13, 11], slip: [34, 26] };
+function r122Rows(m) {
+const n = m.size || 1;
+return n >= 28 ? 5 : n >= 9 ? 4 : n >= 4 ? 3 : 2;
+}
+function r122Shelves(m, ports, RF, shop) {
+const rows = r122Rows(m), out = {}, put = [];
+(shop ? [["shelf", -1], ["tokshelf", 1]] : [["shelf", 0]]).forEach(([k, side]) => {
+let best = null;
+const home = side * Math.max(54, Math.min(66, RF * .45));
+for (let cols = k === "tokshelf" || shop && RF < 130 ? 3 : (m.size || 1) >= 4 ? 5 : 4; cols >= 2 && !best; cols--) {
+const w = (cols * 29 + 6) / 2 + 2;
+let bc = 1e9;
+for (let px = -RF; px <= RF; px += 3) {
+if (Math.abs(px) + w > RF * .93)
+continue;
+const py = -Math.min(RF - (RF > 130 ? 22 : 34), Math.sqrt(RF * RF - Math.pow(Math.abs(px) + w, 2)) - 13);
+if (py > -RF * .38 || put.some(q => Math.abs(q[0] - px) < q[1] + w + 8))
+continue;
+if (ports.some(a => Math.sin(a) * RF < py + 24 && Math.abs(Math.cos(a) * RF - px) < w + 17))
+continue;
+const c = Math.abs(px - home) + (side && px * side < 0 ? 60 : 0);
+if (c < bc) {
+bc = c;
+best = { x: px, y: py, w, cols, rows };
+}
+}
+}
+for (let cols = 3; cols >= 1 && !best; cols--) {
+const w = (cols * 29 + 6) / 2 + 2;
+let bc = 1e9;
+for (let py = -RF * .6; py <= RF * .3; py += 6)
+for (let px = -RF; px <= RF; px += 4) {
+if (Math.hypot(Math.abs(px) + w, Math.abs(py) + 10) > RF - 3 || Math.abs(px) < w + 20 && py > -RF * .45)
+continue;
+if (put.some(q => Math.abs(q[0] - px) < q[1] + w + 8 && Math.abs(q[2] - py) < rows * 34 + 26))
+continue;
+if (ports.some(a => {
+const X = Math.cos(a) * RF, Y = Math.sin(a) * RF;
+if (Y < py + 24 && Y > py - rows * 34 - 20 && Math.abs(X - px) < w + 14)
+return true;
+for (let t = .3; t < 1; t += .1)
+if (Math.abs(X * t - px) < w + 10 && Math.abs(Y * t - py) < 18)
+return true;
+return false;
+}))
+continue;
+const c = Math.abs(px - home) * .4 + (side && px * side < 0 ? 30 : 0) + (py + RF * .6);
+if (c < bc) {
+bc = c;
+best = { x: px, y: py, w, cols, rows };
+}
+}
+}
+if (!best)
+best = { x: side * 56, y: -RF * .52, w: 34, cols: 2, rows };
+put.push([best.x, best.w, best.y]);
+out[k] = best;
+});
+return out;
+}
 function r41DeckThings(m) {
 if ((m.size || 1) > 1 || r119Plated(m))
 return r118Things(m);
@@ -88214,13 +88274,16 @@ let pods = 0;
 let L = r116.lay.get(m.id);
 if (!L || L.key !== key) {
 const ports = used.map(k => r38PortAngle(m, k)), tok = raw.some(o => o.kind === "tokshelf");
-const rear = ports.some(a => Math.sin(a) < -.86), narrow = tok || rear, put = [], R = 116;
-const want = { shelf: narrow ? [-55, -60] : [0, -66], tokshelf: [55, -60], ladder: [-88, 46], atm: [92, 18], console: [-40, 60], tower: [44, 70], furnace: [62, 2], beam: [62, 18], bed: [8, 86], cradle: [60, 14], hangar: [-48, 44], pod: [46, -4], slip: [56, 34], core: [0, 6] };
+const sh = r122Shelves(m, ports, 122, tok), put = [], R = 116;
+const want = { shelf: [0, -66], tokshelf: [55, -60], ladder: tok ? [-70, 70] : [-88, 46], atm: [92, 18], console: [-40, 60], tower: [44, 70], furnace: [62, 2], beam: [62, 18], bed: [8, 86], cradle: [60, 14], hangar: [-48, 44], pod: [46, -4], slip: [56, 34], core: [0, 6] };
 const order = ["core", "shelf", "tokshelf", "slip", "furnace", "cradle", "beam", "ladder", "atm", "console", "hangar", "tower", "pod", "bed"];
 raw.map((o, i) => i).sort((a, b) => order.indexOf(raw[a].kind) - order.indexOf(raw[b].kind)).forEach(i => {
 const o = raw[i], f = (R116_FOOT[o.kind] || [14, 12]).slice();
-if (o.kind === "shelf" && narrow)
-f[0] = 47;
+if (sh[o.kind]) {
+f[0] = sh[o.kind].w;
+put.push({ x: sh[o.kind].x, y: sh[o.kind].y, f, k: o.kind, i });
+return;
+}
 let t = want[o.kind] || [60, 30];
 if (o.kind === "pod")
 t = [[42, -8], [90, 2], [62, 42]][pods++ % 3];
@@ -88233,6 +88296,8 @@ continue;
 let c = Math.hypot(px - t[0], py - t[1]);
 if (put.some(q => Math.abs(q.x - px) < q.f[0] + f[0] + 5 && Math.abs(q.y - py) < q.f[1] + f[1] + (py > q.y && /shelf/.test(q.k) ? 12 : 7)))
 c += 900;
+if (put.some(q => /shelf/.test(q.k) && py > q.y && py - q.y < 74 && Math.abs(q.x - px) < q.f[0] + f[0]))
+c += 70;
 ports.forEach(a => {
 const k = Math.max(0, Math.min(118, px * Math.cos(a) + py * Math.sin(a))), dx = Math.abs(px - Math.cos(a) * k), dy = Math.abs(py - Math.sin(a) * k);
 if (k > 16 && dx < f[0] + 13 && dy < f[1] + 11)
@@ -88246,7 +88311,7 @@ best = [px, py];
 best = best || t;
 put.push({ x: best[0], y: best[1], f, k: o.kind, i });
 });
-L = { key, at: raw.map((o, i) => put.find(q => q.i === i)), cols: narrow ? 3 : 4 };
+L = { key, at: raw.map((o, i) => put.find(q => q.i === i)), sh };
 if (r116.lay.size > 300)
 r116.lay.clear();
 r116.lay.set(m.id, L);
@@ -88257,7 +88322,10 @@ o.ly = L.at[i].y;
 o.x = o.lx * K;
 o.y = o.ly * K;
 o.a = Math.atan2(o.y, o.x);
-o.cols = o.kind === "tokshelf" ? 3 : L.cols;
+if (L.sh[o.kind]) {
+o.cols = L.sh[o.kind].cols;
+o.rows = L.sh[o.kind].rows;
+}
 });
 return raw;
 }
@@ -88713,8 +88781,8 @@ worldShowBubble({ x, y, iconHtml: i.iconHtml || "", title: i.name || "Item", tex
 }
 function r116Shelf(G, set, m, o, t, pid, opts) {
 const c = G.c, shop = o.kind === "tokshelf", cols = o.cols, cw = shop ? 29 : 29, rh = shop ? 37 : 32, x = o.lx, y = o.ly, W0 = cols * cw + 6;
-const all = shop ? r39ShopItems(m) : worldVaultContents(pid), max = 5 * cols, pages = Math.max(1, Math.ceil(all.length / max)), pk = m.id + o.kind, pg = (r116.page[pk] || 0) % pages;
-const items = all.slice(pg * max, pg * max + max), rows = Math.max(shop ? 3 : 3, Math.min(5, Math.ceil(items.length / cols))), H0 = rows * rh + 7;
+const all = shop ? r39ShopItems(m) : worldVaultContents(pid), rm = o.rows || 5, max = rm * cols, pages = Math.max(1, Math.ceil(all.length / max)), pk = m.id + o.kind, pg = (r116.page[pk] || 0) % pages;
+const items = all.slice(pg * max, pg * max + max), rows = rm < 3 ? rm : Math.max(rm < 4 ? 2 : 3, Math.min(rm, Math.ceil(items.length / cols))), H0 = rows * rh + 7;
 const C = shop ? { back: "#4a2c1c", post: "#7a4c2a", plank: "#a26c3c", top: "#d2a066" } : { back: "#3a4257", post: "#8d98ad", plank: "#9aa5ba", top: "#cdd6e6" };
 r116Box(G, x, y - 7, W0, 2, 0, H0, C.back);
 for (let r = 0; r < rows; r++)
@@ -89801,9 +89869,15 @@ o.ly = best[1];
 list.push(o);
 };
 const back = -(RF - 56);
-add({ kind: "shelf", label: "STORAGE", cols: r119Plated(m) && !shop ? 5 : 4 }, shop ? -66 : 0, back + (shop ? 8 : 0), 1, true);
-if (shop)
-add({ kind: "tokshelf", label: "TOKENS FOR SALE", cols: 3 }, 66, back + 8, 1, true);
+const sh = r122Shelves(m, ports, RF - 4, shop);
+["shelf", "tokshelf"].forEach(k => {
+const q = sh[k];
+if (!q)
+return;
+const o = { kind: k, label: k === "shelf" ? "STORAGE" : "TOKENS FOR SALE", cols: q.cols, rows: q.rows, lx: q.x, ly: q.y };
+put.push({ x: q.x, y: q.y, f: [q.w, 9], k });
+list.push(o);
+});
 B.forEach((b, i) => add({ kind: "core", label: "POWER CORE", ci: i }, b[0], b[1], 1, true));
 const near = { furnace: [52, -22], beam: [54, 16], bed: [-6, 46], cradle: [54, 8], hangar: [-52, 20], pod: [40, -26], slip: [60, 20], console: [-54, 18] };
 B.forEach((b, i) => {
@@ -91814,7 +91888,7 @@ return true;
 const w = r38.world, m = d && d.k === "dmg" && w && w.mods[d.mid], was = m && { down: !!m.down, dmg: m.dmg || 0, t: m.airT || 0 };
 const r = r39HostOp__r118.apply(this, arguments);
 if (m && w.mods[d.mid] === m) {
-const t = clamp(+d.t || 20, 6, 50);
+const t = clamp(+d.t || 10, 4, 20);
 m.hitT = Math.max(t, was.dmg > 0 ? m.hitT || 0 : 0);
 if (m.down && !was.down) {
 m.dmg = 1;
@@ -91822,7 +91896,7 @@ m.airT = m.hitT;
 }
 else if (m.down) {
 m.dmg = Math.min(1, was.dmg + .25 * t / 20);
-m.airT = Math.max(was.t, t);
+m.airT = Math.min(20, Math.max(was.t, t));
 }
 }
 return r;
@@ -92044,7 +92118,7 @@ c.restore();
 }
 function r118Time(speed, max, hi) {
 const k = clamp(speed / Math.max(1, max), 0, 1);
-return Math.round(7 + Math.pow(k, 1.7) * ((hi || 30) - 7));
+return Math.round(5 + Math.pow(k, 1.7) * 15);
 }
 function r39CoreToken(m) {
 if (r118.ci !== null && r118.cm === m)
@@ -93314,6 +93388,13 @@ const k = pick(T);
 rec.materialBanks[k] = (rec.materialBanks[k] || 0) + 1;
 }
 }
+if (place < 2) {
+if (!Array.isArray(rec.satStock))
+rec.satStock = [];
+const T = Object.keys(SAT_POWER_TEXT), n = place === 0 ? 2 + Math.floor(Math.random() * 2) : 1 + (Math.random() < .35 ? 1 : 0);
+for (let i = 0; i < n; i++)
+rec.satStock.push({ id: satNewId(), type: pick(T), mode: place === 0 && !i || Math.random() < .4 ? "auto" : "manual" });
+}
 rec.banks = (+rec.banks || 0) + Math.round([150, 80, 40][place] * (1 + Math.random() * .5) * big);
 rec.snackStock = (rec.snackStock || 0) + [4, 3, 2][place];
 }
@@ -94487,8 +94568,12 @@ function r121Reward(gain, players) {
 return Math.max(1, Math.round(gain * .2 * Math.max(1, players)));
 }
 function r121Round() {
-const gain = Math.round(r121.gain), n = Math.max(1, r121.most);
+const gain = Math.round(r121.gain), n = Math.max(1, r121.most), air = r121.air || 0, pos = r62ScoreBoard().pos;
 r121.gain = 0;
+r121.air = 0;
+r121.warned = false;
+if (r122Risk(pos) && air >= 60000)
+return r122Lose(pos);
 r121.most = r38Players().length;
 if (gain <= 0)
 return;
@@ -94508,6 +94593,8 @@ const w = r38.world, nx = !!(w && w.kind === "nexus");
 if (!nx) {
 r121.round = r121.last = null;
 r121.gain = 0;
+r121.air = 0;
+r121.warned = false;
 r121.most = 1;
 return;
 }
@@ -94516,6 +94603,12 @@ if (running && !gameOver && worldState === "orbital") {
 if (r121.last !== null && score > r121.last)
 r121.gain += score - r121.last;
 r121.last = score;
+if (!paused)
+r121.air = (r121.air || 0) + 200;
+if (r120.left < 30000 && r120.left > 5000 && !r121.warned && r121.air >= 30000 && r122Risk(r62ScoreBoard().pos)) {
+r121.warned = true;
+r38Toast("You're " + r62Ord(r62ScoreBoard().pos) + " — get into the top 5 or lose level points", "#ff9db0", "r122", 4500);
+}
 }
 else
 r121.last = null;
@@ -94537,7 +94630,7 @@ st.textContent = "#r121Pop{position:fixed;left:50%;top:max(10px,env(safe-area-in
 "#r121Pop .lv{position:relative;flex:none;width:54px;height:54px;}#r121Pop .lv svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}#r121Pop .lv b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 22px system-ui,sans-serif;}#r121Pop.up .lv{animation:r121U .7s cubic-bezier(.2,1.6,.4,1);}@keyframes r121U{0%{transform:scale(1);}35%{transform:scale(1.35) rotate(-6deg);}100%{transform:none;}}" +
 "#r121Pop .bd{flex:1;min-width:0;}#r121Pop .tp{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font:800 14px system-ui,sans-serif;}#r121Pop .tp b{font:900 18px system-ui,sans-serif;color:#ffe39a;font-variant-numeric:tabular-nums;white-space:nowrap;}" +
 "#r121Pop .br{height:8px;margin:6px 0 5px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden;}#r121Pop .br i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#5fe3ff,#c79bff);box-shadow:0 0 10px rgba(140,200,255,.9);}" +
-"#r121Pop .sb{display:flex;align-items:center;gap:4px;font:700 12px system-ui,sans-serif;color:#cfe2ff;white-space:nowrap;}#r121Pop .sb svg{width:12px;height:12px;flex:none;}" +
+"#r121Pop.lose{border-color:rgba(255,150,170,.55);background:linear-gradient(170deg,rgba(92,26,52,.76),rgba(36,10,30,.72));}#r121Pop.lose .tp b{color:#ff9db0;}#r121Pop.lose .br i{background:linear-gradient(90deg,#ff6f91,#ffb08f);box-shadow:0 0 10px rgba(255,120,140,.9);}#r121Pop.lose .sb{color:#ffd5dd;}#r121Pop .sb{display:flex;align-items:center;gap:4px;font:700 12px system-ui,sans-serif;color:#cfe2ff;white-space:nowrap;}#r121Pop .sb svg{width:12px;height:12px;flex:none;}" +
 "#pauseScreen{background:linear-gradient(180deg,rgba(120,180,255,.08),rgba(20,50,110,.2))!important;backdrop-filter:blur(2.5px) saturate(1.15)!important;-webkit-backdrop-filter:blur(2.5px) saturate(1.15)!important;}" +
 ".r66-ov,.r64-ov{background:linear-gradient(180deg,rgba(120,180,255,.08),rgba(20,50,110,.2))!important;backdrop-filter:blur(2.5px)!important;-webkit-backdrop-filter:blur(2.5px)!important;}" +
 "#pauseScreen>.card,.r66-ov-card,.r64-card{background:linear-gradient(170deg,rgba(30,58,112,.5),rgba(10,22,54,.44) 45%,rgba(16,34,78,.48))!important;border:1px solid rgba(205,232,255,.42)!important;box-shadow:0 20px 60px rgba(0,10,30,.4),inset 0 1px 0 rgba(255,255,255,.35)!important;backdrop-filter:blur(16px) saturate(1.35)!important;-webkit-backdrop-filter:blur(16px) saturate(1.35)!important;text-shadow:0 1px 3px rgba(0,12,36,.7);}" +
@@ -94545,7 +94638,27 @@ st.textContent = "#r121Pop{position:fixed;left:50%;top:max(10px,env(safe-area-in
 "#pauseScreen .r66-sub,#pauseScreen .r66-note,#pauseScreen .r66-legend,#pauseScreen .r66-colh,#pauseScreen .r66-colh small,.r66-ov .r66-sub,.r66-ov .r66-note,.r66-ov .r66-legend,.r66-ov .r66-colh,.r66-ov .r66-colh small{color:#c3d6f3;}";
 document.head.appendChild(st);
 })();
-function r121Pop(from, to, pts, gain, players) {
+function r122Risk(pos) {
+let lv = 0;
+withMySave(() => lv = getRankInfo().tierIndex + 1);
+return pos > 5 && lv > 16;
+}
+function r122Loss(lv, gap) {
+return Math.round(gap * Math.min(.15, .03 + .01 * (lv - 16)));
+}
+function r122Lose(pos) {
+let from = 0, to = 0, loss = 0;
+withMySave(() => {
+const q = getRankInfo(), gap = (q.nextTier ? q.nextTier.threshold : q.tier.threshold + 40000) - q.tier.threshold;
+from = r112Total();
+loss = Math.min(r122Loss(q.tierIndex + 1, gap), Math.max(0, Math.floor(from - q.tier.threshold)));
+if (loss > 0)
+addRankPoints(-loss, "Nexus round");
+to = r112Total();
+});
+r121Pop(from, to, -loss, 0, 1, pos);
+}
+function r121Pop(from, to, pts, gain, players, pos) {
 let el = document.getElementById("r121Pop");
 if (!el) {
 el = document.createElement("div");
@@ -94555,6 +94668,9 @@ document.body.appendChild(el);
 const A = r112Level(from), man = '<svg viewBox="0 0 12 12"><circle cx="6" cy="3.4" r="2.6" fill="#9fe8ff"/><path d="M1 12a5 5 0 0 1 10 0z" fill="#9fe8ff"/></svg>';
 el.innerHTML = '<div class="lv"><svg viewBox="0 0 54 54"><path d="M27 2 L49 14.5 V39.5 L27 52 L5 39.5 V14.5 Z" fill="rgba(95,227,255,.16)" stroke="#8fe6ff" stroke-width="2.4" stroke-linejoin="round"/></svg><b>' + A.n + '</b></div>' +
 '<div class="bd"><div class="tp"><span>Level ' + A.n + '</span><b>+0</b></div><div class="br"><i></i></div><div class="sb">Round score ' + gain.toLocaleString() + (players > 1 ? ' &nbsp;×&nbsp; ' + (players <= 5 ? man.repeat(players) : players + " " + man) + ' ' + players + ' players' : '') + '</div></div>';
+el.classList.toggle("lose", !!pos);
+if (pos)
+el.querySelector(".sb").textContent = r62Ord(pos) + " place · " + (pts ? "the top 5 gain points" : "already at the start of Level " + A.n);
 el.classList.remove("up");
 void el.offsetWidth;
 el.classList.add("on");
@@ -94564,9 +94680,9 @@ bar.style.width = (A.k * 100).toFixed(1) + "%";
 clearInterval(r121.pop);
 r121.pop = setInterval(() => {
 const t = (performance.now() - t0) / 1000, k = R121_EASE((t - .55) / 1.7), L = r112Level(from + (to - from) * k);
-b.textContent = "+" + Math.round(pts * k).toLocaleString();
+b.textContent = (pos ? (pts ? "\u2212" : "") : "+") + Math.abs(Math.round(pts * k)).toLocaleString();
 bar.style.width = (L.k * 100).toFixed(1) + "%";
-if (L.n !== was) {
+if (L.n > was) {
 was = L.n;
 num.textContent = L.n;
 nm.textContent = "Level " + L.n + "!";
@@ -94645,6 +94761,16 @@ return false;
 const now = performance.now(), q = r121.at;
 r121.at = { x: orbitalX, y: orbitalY, t: now };
 return !!(q && now > q.t && Math.hypot(orbitalX - q.x, orbitalY - q.y) / ((now - q.t) / 1000) > 22);
+}
+function startRoamingPet(petId) {
+if (selectedStartPlanet === R38_NEXUS && !activePlanetOwnerId)
+r95From = r100PenFrom = null;
+return startRoamingPet__r122.apply(this, arguments);
+}
+function enterRoom(kind, id) {
+if (kind !== "ship" && selectedStartPlanet === R38_NEXUS && !activePlanetOwnerId)
+return;
+return enterRoom__r122.apply(this, arguments);
 }
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
