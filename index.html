@@ -94848,21 +94848,26 @@ out.push({ q, z: dp / q.length, l: Math.max(0, Math.min(1, .34 - nx * .38 - ny *
 }
 this.dots.forEach(d => {
 const q = T(d.p);
-out.push({ dot: d, q, z: q[2] + .25 });
+out.push({ dot: d, q, z: q[2] + (d.b === undefined ? .25 : d.b) });
 });
 out.sort((a, b) => a.z - b.z);
 c.save();
+const ga = c.globalAlpha;
 c.translate(x, y);
 c.lineJoin = "round";
 for (const o of out) {
+if (o.dot && o.dot.draw) {
+o.dot.draw(c, o.q[0], o.q[1], S);
+continue;
+}
 if (o.dot) {
 const r = o.dot.r * S;
 c.fillStyle = o.dot.col;
-c.globalAlpha = .3;
+c.globalAlpha = .3 * ga;
 c.beginPath();
 c.arc(o.q[0], o.q[1], r * 2, 0, Math.PI * 2);
 c.fill();
-c.globalAlpha = 1;
+c.globalAlpha = ga;
 c.beginPath();
 c.arc(o.q[0], o.q[1], r, 0, Math.PI * 2);
 c.fill();
@@ -94875,10 +94880,10 @@ o.q.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]));
 c.closePath();
 c.fill();
 c.strokeStyle = P[2];
-c.globalAlpha = o.f.edge;
+c.globalAlpha = o.f.edge * ga;
 c.lineWidth = Math.max(.5, S * (this.lw || .045));
 c.stroke();
-c.globalAlpha = 1;
+c.globalAlpha = ga;
 if (o.f.seam) {
 c.lineWidth = Math.max(1, S * (this.lw || .045) * 1.67);
 c.beginPath();
@@ -94896,16 +94901,16 @@ i ? c.lineTo(X, Y) : c.moveTo(X, Y);
 c.closePath();
 c.fillStyle = "rgba(2,8,24,.45)";
 c.fill();
-c.globalAlpha = .4;
+c.globalAlpha = .4 * ga;
 c.stroke();
-c.globalAlpha = 1;
+c.globalAlpha = ga;
 }
 }
 c.restore();
 };
 const R123_PAL = {
 drone: { rock: [[4, 11, 30], [38, 98, 168], "#54e6ff"], joint: [[10, 20, 40], [52, 80, 130], "#2c86b8"], soft: [[18, 10, 46], [92, 60, 170], "#8a6cff"], eye: "#8ff6ff" },
-queen: { rock: [[36, 8, 44], [172, 62, 150], "#ff8bf0"], joint: [[34, 14, 44], [120, 60, 120], "#c04fae"], soft: [[60, 28, 8], [230, 140, 50], "#ffcf5c"], eye: "#ffe08a" }
+queen: { rock: [[36, 8, 44], [172, 62, 150], "#ff8bf0"], joint: [[34, 14, 44], [120, 60, 120], "#c04fae"], soft: [[60, 28, 8], [230, 140, 50], "#ffcf5c"], gold: [[122, 70, 6], [255, 214, 84], "#fff3b0"], eye: "#ffe08a" }
 };
 function r123Mix(q) {
 if (!(q > 0))
@@ -94973,6 +94978,10 @@ G.dots.push({ p: Y, r: .105 * e * (o.blink ? .4 : 1), col: o.angry ? "#ff5c7a" :
 const N0 = q([.72, 0, -.06], [.3, 0, -.05]), N1 = q([1.24, 0, -.1], [.3, 0, -.05]);
 G.limb(N0, N1, [[0, .36 * e], [.55, .34 * e], [1, .15 * e]], "rock", .5, seed + 29, 6);
 }
+if (o.q >= 1)
+r125Crown(G, k);
+if (o.item && k < .45)
+G.dots.push({ p: [2.02, 0, .36], b: .06, draw: (c, x, y, S) => drawWorldItem(c, o.item, x, y, S * (o.item.k === "corpse" ? 1.45 : 1.05), {}) });
 return G;
 }
 function r123Rot(yaw, roll) {
@@ -95683,7 +95692,7 @@ c.stroke();
 c.restore();
 }
 const j = e.wob ? Math.sin(now / 18) * 3 * e.wob : 0;
-r123Draw(c, s.x + j, s.y, e.r * (1 - .12 * (1 - e.k)), { k: e.k, yaw: e.yaw, roll: e.k > .02 ? e.roll * e.k : 0, walk: now / 420 + e.seed, moving: 0, float: 1, strike: e.strike, rear: e.rear || 0, tilt: 1.05, seed: e.seed, t: now / 1000, angry: e.angry > 0 || e.wind > 0, flash: e.flash, stun: e.stun > .1 });
+r123Draw(c, s.x + j, s.y, e.r * (1 - .12 * (1 - e.k)), { k: e.k, yaw: e.yaw, roll: e.k > .02 ? e.roll * e.k : 0, walk: now / 420 + e.seed, moving: 0, float: 1, hold: !!e.item, item: e.item ? { k: "item", r: e.item, n: 1 } : null, strike: e.strike, rear: e.rear || 0, tilt: 1.05, seed: e.seed, t: now / 1000, angry: e.angry > 0 || e.wind > 0, flash: e.flash, stun: e.stun > .1 });
 if (e.ward > now) {
 c.save();
 c.strokeStyle = "rgba(210,245,255,.8)";
@@ -95693,8 +95702,6 @@ c.arc(s.x, s.y, e.r * 1.7, 0, Math.PI * 2);
 c.stroke();
 c.restore();
 }
-if (e.item && e.k < .5)
-bossDrawPowerTag(c, s.x, s.y + e.r + 18, e.item);
 if (e.k < .5 || e.en < 100)
 r123Bar(c, s.x, s.y - e.r * 1.75, 34, e.en);
 });
@@ -95791,7 +95798,7 @@ return;
 }
 return mpHandleRemoteFieldEvent__r123.apply(this, arguments);
 }
-const R123_D = 150, R123_R = 64, R123_CAP = 14, R123_CELLS = 13, R123_SHELF = 8;
+const R123_D = 220, R123_R = 96, R125_K = 220 / 150, R125_PORCH = 46, R123_CAP = 14, R123_CELLS = 13, R123_SHELF = 8;
 var r123G = { guest: null, map: {}, fx: [], ent: null, at: {}, spr: {}, scene: null, seen: {}, hear: 0 };
 function r123P(pid, make) {
 if (activePlanetOwnerId) {
@@ -95803,7 +95810,9 @@ if (!S)
 return null;
 let P = S.p[pid];
 if (!P && make)
-P = S.p[pid] = { al: [], nest: null, bush: [], tw: [], eggs: [], thrown: 0, fed: 0, at: Date.now(), rob: 0, sab: 0, v124: 1 };
+P = S.p[pid] = { al: [], nest: null, bush: [], tw: [], eggs: [], thrown: 0, fed: 0, at: Date.now(), rob: 0, sab: 0, v124: 1, v125: 1 };
+if (P && !P.v125)
+r125Move(pid, P);
 return P || null;
 }
 function r123Thrown() {
@@ -95853,7 +95862,7 @@ const P = r123P(pid, true);
 if (!P || P.al.length >= R123_CAP)
 return;
 const at = r123Clear(pid, [.5, 1.1], .16);
-P.al.push({ id: r123Id(), lat: at.lat, lon: at.lon, en: o && o.en || 60, k: 1, shut: 1, t: 20 + Math.random() * 25, taps: 0, pow: o && o.pow || null, seed: o && o.seed || Math.floor(Math.random() * 97), land: 1, yaw: Math.random() * 6, ls: (i || 0) * .7 });
+P.al.push({ id: r123Id(), lat: at.lat, lon: at.lon, en: o && o.en || 60, k: 1, shut: 1, t: 20 + Math.random() * 25, taps: 0, carry: o && o.pow ? { k: "item", r: o.pow, n: 1 } : null, seed: o && o.seed || Math.floor(Math.random() * 97), land: 1, yaw: Math.random() * 6, ls: (i || 0) * .7 });
 savePlanetProgress();
 });
 }
@@ -95888,7 +95897,7 @@ function r123Stairs(N, f) {
 const k = R123_STAIR + "," + f;
 return N.cells[k] && N.cells[k].prog >= 1 ? k : null;
 }
-const R123_STEP = { x: 0, y: -42 };
+const R123_STEP = { x: 0, y: -66 };
 function r123Built(N) {
 return Object.keys(N.cells).filter(k => N.cells[k].prog >= 1);
 }
@@ -96008,7 +96017,7 @@ return null;
 }
 function r123ShelfAt(N, k) {
 const p = r123Pos(k);
-const s = r123Cut(k)[2], up = k === R123_STAIR + "," + r123Cut(k)[3], q = s ? up ? { sx: p.x - 39, sy: p.y + 10, cols: 2 } : { sx: p.x, sy: p.y - 42, cols: 4 } : { sx: p.x - 41, sy: p.y - 26, cols: 2 };
+const s = r123Cut(k)[2], up = k === R123_STAIR + "," + r123Cut(k)[3], q = s ? up ? { sx: p.x - 62, sy: p.y + 14, cols: 2 } : { sx: p.x, sy: p.y - 68, cols: 4 } : { sx: p.x - 62, sy: p.y - 36, cols: 2 };
 return Object.assign(q, { x: q.sx + 4, y: q.sy + 17 });
 }
 function r123Fx(pid, k, o) {
@@ -96041,8 +96050,6 @@ r123SceneLoot(a, n);
 else {
 if (n)
 worldPlacePut(pid, { t: "ground", at: { t: "planet", lat: e.lat, lon: e.lon } }, { k: "mat", r: R123_BLOOD, n });
-if (a.pow)
-worldPlacePut(pid, { t: "ground", at: { t: "planet", lat: e.lat - .02 * R53C, lon: e.lon + .04 * R53C } }, { k: "item", r: a.pow, n: 1 });
 }
 r123Say("die");
 addRankPoints(a.id === P.queen ? 250 : 25, a.id === P.queen ? R123_NAME + " Queen defeated" : R123_NAME + " defeated");
@@ -96052,7 +96059,7 @@ r123Rouse(P, 25);
 }
 r123Fx(pid, "die", { lat: e.lat, lon: e.lon });
 }
-if (a.carry)
+if (a.carry && !(a.in && r123IsPow(a.carry) && !quiet))
 r123Drop(pid, a, e.lat + .03 * R53C, e.lon - .03 * R53C, a.carry);
 if (a.id === P.queen) {
 P.queen = null;
@@ -96061,6 +96068,10 @@ P.fed = 0;
 savePlanetProgress();
 }
 function r123Wound(pid, P, a, n, stun, from) {
+if (a.ward > 0) {
+a.flash = 1;
+return;
+}
 n *= (a.k > .6 ? .6 : 1) * (a.id === P.queen ? .3 : 1);
 a.en -= n;
 a.flash = 1;
@@ -96109,8 +96120,11 @@ const c = k || B.sort((a, b) => {
 const A = r123Pos(a), Z = r123Pos(b);
 return (r123Cut(b)[3] * 400 + Math.hypot(Z.x, Z.y)) - (r123Cut(a)[3] * 400 + Math.hypot(A.x, A.y));
 })[0];
+if (!N.cells[c])
+return;
 N.cells[c].hp -= n;
-N.hurt = Date.now();
+N.cells[c].hu = N.hurt = Date.now();
+r123Fx(pid, "hit", r125CellAt(N, c));
 r123Rouse(P, 16);
 if (N.cells[c].hp <= 0)
 r123Raze(pid, P, c);
@@ -96185,13 +96199,13 @@ if (!a.in) {
 const d = r123Doorstep(P), l = r29Step(a, d, .062 * sp, dt);
 a.yaw = Math.atan2(-(a.dLat || 0), a.dLon || .001);
 if (l < .02 * R53C)
-a.in = { k: R123_BASE, x: 0, y: R123_R - 8 };
+a.in = { k: R123_BASE, x: 0, y: R123_R + R125_PORCH - 12 };
 return false;
 }
 const path = r123Path(N, a.in.k, to.c);
 if (!path)
 return null;
-let T, left = 62 * sp * dt;
+let T, left = 80 * sp * dt;
 for (let g = 0; g < 4 && left > 0; g++) {
 const L = r123Path(N, a.in.k, to.c);
 if (L.length > 1) {
@@ -96227,7 +96241,7 @@ if (!N) {
 a.in = null;
 return false;
 }
-const r = r123Go(P, a, { c: R123_BASE, x: 0, y: R123_R - 6 }, dt, sp);
+const r = r123Go(P, a, { c: R123_BASE, x: 0, y: R123_R + R125_PORCH - 10 }, dt, sp);
 if (r) {
 const d = r123Doorstep(P);
 a.in = null;
@@ -96272,11 +96286,13 @@ return G("hunt");
 if (kin.length > Math.max(5, 3 + Math.floor(Object.keys(N ? N.cells : {}).length * .55)) && Math.random() < .4)
 return G("throw", { c: R123_BASE, x: 0, y: -4 });
 if (P.fed >= 3 && P.al.length + P.eggs.length < R123_CAP - 1)
-return G("lay", { c: R123_BASE, x: (Math.random() - .5) * 50, y: 20 + Math.random() * 24 });
+return G("lay", { c: R123_BASE, x: (Math.random() - .5) * 84, y: 34 + Math.random() * 34 });
 return G(Math.random() < .5 ? "sleep" : "idle", { c: R123_BASE, x: 0, y: -6 });
 }
-if (a.angry > 0 && a.en > 14 && r123Intruder(pid, a))
-return G("hunt");
+if (a.angry > 0 && a.en > 14 && r123Intruder(pid, a)) {
+const s = !c && a.in && Math.random() < .4 && r123Stored(N, d => r123IsPow(d) && r125Kind(d.r));
+return s ? G("fetch", Object.assign({ c: s.k, want: s.i, arm: 1 }, r123ShelfAt(N, s.k))) : G("hunt");
+}
 if (c) {
 if (r123IsFood(c)) {
 if (a.en < 62)
@@ -96286,8 +96302,8 @@ return G("feed", { who: queen.id });
 if (N && lar.length)
 return G("feed", { who: lar[0].id });
 }
-if (r123IsPow(c) && !a.pow)
-return G("arm");
+if (r123IsPow(c))
+return r125Mind(pid, P, a, Q, G);
 if (r123IsTok(c) && N && P.tw.length < 4)
 return G("tower", Object.assign({ reach: .03 }, (() => {
 const z = (P.tw.length + Math.random() * .4) * 1.7 + .5, r = r124Rd() * (1.2 + .42 * Math.sqrt(Object.keys(N.cells).length));
@@ -96299,10 +96315,10 @@ if (t)
 return G("arm-tower", { id: t.id, lat: t.lat - .03 * R53C, lon: t.lon, reach: .04 });
 }
 if (c.k === "extra" && c.r === "berryseed") {
-const g = N && r123Built(N).find(k => N.cells[k].type === "garden" && (N.cells[k].plants || []).length < 3);
+const g = N && r123Built(N).find(k => N.cells[k].type === "garden" && (N.cells[k].plants || []).length < 4);
 if (g) {
 const p = r123Pos(g), i = (N.cells[g].plants || []).length, z = i * 2.1 + .6;
-return G("sow", { c: g, x: p.x + Math.cos(z) * 30, y: p.y + Math.sin(z) * 24 });
+return G("sow", { c: g, x: p.x + Math.cos(z) * 50, y: p.y + Math.sin(z) * 42 });
 }
 if (P.bush.length < 8) {
 const o = N ? { lat: N.lat, lon: N.lon } : a, z = Math.random() * 6.28, r = N ? r124Rd() * (1.1 + .45 * Math.sqrt(Object.keys(N.cells).length) + Math.random() * .6) : (.3 + Math.random() * .25) * R53C;
@@ -96402,12 +96418,12 @@ return G("build", { k: w, lat: N.lat - r124Rd() * .72, lon: N.lon + (Math.random
 const under = r123Cut(w)[3] > 0 ? r123Key(...r123Cut(w).slice(0, 3), r123Cut(w)[3] - 1) : null, b = under || near;
 if (b) {
 const z = r123Pos(b), d = Math.hypot(p.x - z.x, p.y - z.y);
-return G("build", { k: w, c: b, x: z.x + (d ? (p.x - z.x) / d * 40 : -6), y: z.y + (d ? (p.y - z.y) / d * 40 : 10), fi: d ? { x: p.x, y: p.y } : { x: z.x, y: z.y - 50 } });
+return G("build", { k: w, c: b, x: z.x + (d ? (p.x - z.x) / d * 66 : -8), y: z.y + (d ? (p.y - z.y) / d * 66 : 14), fi: d ? { x: p.x, y: p.y } : { x: z.x, y: z.y - 50 } });
 }
 }
 }
 if (a.en > 40 && N) {
-const s = r123Stored(N, d => r123IsPow(d) && !a.pow || d.k === "sat" && P.tw.some(t => !t.sat) || r123IsTok(d) && P.tw.length < 4 || d.k === "extra" && d.r === "berryseed");
+const s = r123Stored(N, d => r123IsPow(d) && Math.random() < .2 || d.k === "sat" && P.tw.some(t => !t.sat) || r123IsTok(d) && P.tw.length < 4 || d.k === "extra" && d.r === "berryseed");
 if (s && Math.random() < .5)
 return G("fetch", Object.assign({ c: s.k, want: s.i }, r123ShelfAt(N, s.k)));
 const L = worldGroundList(pid).filter(g => g.at && g.at.t === "planet" && r29Dist(g.at, a.in ? N : a) < 1.1 * R53C).map(g => ({ lat: g.at.lat, lon: g.at.lon, g: g.id })), b = r123Closest(a, L, P);
@@ -96415,7 +96431,7 @@ if (b && Math.random() < .5)
 return G("grab", { lat: b.lat, lon: b.lon, g: b.g, reach: .03 });
 }
 if (!Q && a.en > 55 && now - P.sab > 170000 / r123Diff() && Math.random() < .25) {
-const ids = Object.keys(STRUCTURES).filter(id => hasStructure(pid, id) && S[id] && r29Damageable(id)), id = ids[Math.floor(Math.random() * ids.length)];
+const id = r125Target(pid);
 if (id) {
 P.sab = now;
 return G("smash", { lat: S[id].lat - .05 * R53C, lon: S[id].lon, id, n: 0, reach: .03, fc: { lat: S[id].lat, lon: S[id].lon } });
@@ -96438,11 +96454,11 @@ function r123Bed(P, a) {
 if (!P.nest || !P.nest.cells[R123_BASE] || P.nest.cells[R123_BASE].prog < 1)
 return { lat: a.lat, lon: a.lon, reach: .05 };
 const N = P.nest, B = r123Built(N).filter(k => /rest|hall/.test(N.cells[k].type) && !(k === R123_BASE && N.cells[k].m)), L = B.length ? B : [R123_BASE], i = P.al.indexOf(a), k = L[i % L.length], p = r123Pos(k), z = i * 2.4;
-return { c: k, x: p.x + Math.cos(z) * 30, y: p.y + Math.sin(z) * 24 };
+return { c: k, x: p.x + Math.cos(z) * 50, y: p.y + Math.sin(z) * 42 };
 }
 function r123EggSpot(P) {
 const N = P.nest, k = r123Built(N).find(z => N.cells[z].type === "nursery") || R123_BASE, p = r123Pos(k), i = P.eggs.filter(e => e.c === k).length, z = i * 2.2 + .5;
-return { c: k, x: p.x + Math.cos(z) * (14 + i * 4), y: p.y + Math.sin(z) * (11 + i * 3) };
+return { c: k, x: p.x + Math.cos(z) * (24 + i * 6), y: p.y + Math.sin(z) * (20 + i * 5) };
 }
 function r123Intruder(pid, a) {
 const L = r123Foes(pid).filter(w => !a || !!w.in === !!a.in);
@@ -96481,6 +96497,8 @@ if (!w || !(a.angry > 0))
 return done();
 a.cd = (a.cd || 0) - dt;
 const big = a.id === P.queen;
+if (r125Held(a))
+return r125Hunt(P, a, w, dt, done);
 if (w.in) {
 const S = w.in, near = Math.hypot(S.x - a.in.x, S.y - a.in.y);
 if (near > (big ? 52 : 28) || r123Cut(S.k)[3] !== r123Cut(a.in.k)[3]) {
@@ -96593,11 +96611,6 @@ P.fed += big ? 2 : 1;
 done();
 }
 return;
-}
-if (g.t === "arm") {
-a.pow = a.carry.r;
-a.carry = null;
-return done();
 }
 if (g.t === "drop") {
 if (a.in) {
@@ -96712,6 +96725,16 @@ return done();
 }
 case "rob":
 case "smash": {
+if (r125Held(a)) {
+const k = r125Kind(r125Held(a));
+if (!k || g.n >= 2 && a.pcd > 0)
+return done();
+if (a.pcd > 0)
+return;
+g.n++;
+a.aim = { k, s: "line", t: 0, d: 1.2, lat: g.fc.lat, lon: g.fc.lon, id: g.id };
+return;
+}
 a.cd = (a.cd || 0) - dt;
 if (a.cd > 0)
 return;
@@ -96864,7 +96887,7 @@ a.strike = Math.max(0, (a.strike || 0) - dt * 3);
 a.angry = Math.max(0, (a.angry || 0) - dt);
 a.k = clamp((a.k === undefined ? 1 : a.k) + (a.shut ? 1 : -1) * dt * 2, 0, 1);
 a.mv = 0;
-if (a.land)
+if (a.land || r125Tick(pid, P, a, dt, Q))
 return;
 if (a.stun > 0) {
 a.stun -= dt;
@@ -96880,7 +96903,7 @@ a.t -= dt;
 if (a.t <= 0 || !a.g) {
 const p = r123Pos(a.in.k);
 a.t = 2 + Math.random() * 4;
-a.g = { c: a.in.k, x: p.x + (Math.random() - .5) * 60, y: p.y + (Math.random() - .5) * 50 };
+a.g = { c: a.in.k, x: p.x + (Math.random() - .5) * 110, y: p.y + (Math.random() - .5) * 95 };
 }
 if (a.g && r123Go(P, a, a.g, dt) === null)
 a.g = null;
@@ -96907,7 +96930,7 @@ a.t = 60;
 return;
 }
 if (a.g) {
-if (a.angry > 0 && a.g.t !== "hunt" && a.en > 14 && !a.carry && r123Intruder(pid, a))
+if (a.angry > 0 && a.g.t !== "hunt" && !a.g.arm && a.en > 14 && (!a.carry || r125Held(a)) && r123Intruder(pid, a))
 a.g = { t: "hunt" };
 return r123Act(pid, P, a, dt, Q);
 }
@@ -97098,6 +97121,8 @@ return;
 }
 if (key === "nest")
 return void (n && r123HitNest(pid, P, n * 2.6));
+if (String(key).indexOf("cell:") === 0)
+return void (n && r123HitNest(pid, P, n * 2.6, String(key).slice(5)));
 const b = P.bush.find(z => z.id === key);
 if (b) {
 b.en -= n * 2;
@@ -97124,31 +97149,6 @@ return r123Poke(pid, P, a);
 r123Wound(pid, P, a, n || 0, stun);
 }
 const R123_NPAL = { rock: [[5, 13, 34], [44, 96, 158], "#54e6ff"], roof: [[8, 20, 48], [66, 128, 190], "#8ff1ff"], hole: [[2, 4, 14], [10, 14, 40], "#ff8bf0"], glow: [[90, 40, 130], [220, 120, 240], "#ffd0fb"], soil: [[30, 18, 30], [110, 74, 86], "#a86bd0"], leaf: [[6, 44, 34], [52, 190, 120], "#8dffb8"], berry: [[60, 60, 200], [170, 190, 255], "#ffffff"], metal: [[20, 28, 54], [110, 140, 196], "#a9d6ff"], wood: [[44, 28, 18], [170, 116, 70], "#ffd79a"], egg: [[8, 28, 70], [60, 140, 220], "#8ff6ff"] };
-function r123Bush(c, x, y, S, b, tilt) {
-const k = .35 + .65 * Math.min(1, b.en / 70), key = [Math.round(k * 8), b.en >= 45 ? Math.min(3, Math.floor((b.en - 13) / 32)) : 0, b.seed, Math.round(S)].join("|"), C = r123G.spr.bush = r123G.spr.bush || {};
-let q = C[key];
-if (!q) {
-if (Object.keys(C).length > 40)
-r123G.spr.bush = {};
-const cv = document.createElement("canvas"), d = 2;
-cv.width = cv.height = Math.ceil(S * 3 * d);
-const g = cv.getContext("2d"), G = new R123Geo(), n = b.en < 30 ? 2 : 5;
-g.scale(d, d);
-G.limb([0, 0, 0], [0, 0, .35 * k], [[0, .07], [1, .05]], "wood", .4, b.seed, 5);
-for (let i = 0; i < n; i++) {
-const a = i * 1.257 + b.seed, r = i ? .34 * k : 0, z = (i ? .3 : .52) * k;
-G.limb([Math.cos(a) * r, Math.sin(a) * r, z - .2 * k], [Math.cos(a) * r, Math.sin(a) * r, z + .3 * k], [[0, .16 * k], [.4, .33 * k], [.8, .24 * k], [1, .08 * k]], "leaf", .4, b.seed + i * 3, 7);
-}
-if (b.en >= 45)
-for (let i = 0; i < 4 + Math.floor((b.en - 45) / 9); i++) {
-const a = i * 2.4 + b.seed, r = .44 * k;
-G.dots.push({ p: [Math.cos(a) * r, Math.abs(Math.sin(a)) * r, .28 + .38 * r123Hash(i + b.seed)], r: .075, col: i % 3 ? "#a9b8ff" : "#d9c8ff" });
-}
-G.paint(g, S * 1.5, S * 2.1, S, [1, 0, 0, 0, 1, 0, 0, 0, 1], tilt || .55, 0, R123_NPAL, 0);
-q = r123G.spr.bush[key] = cv;
-}
-c.drawImage(q, x - S * 1.5, y - S * 2.1, S * 3, S * 3);
-}
 function r123Egg(c, x, y, S, t, seed) {
 const G = new R123Geo(), w = t > 150 ? Math.sin(performance.now() / 60) * .07 : 0;
 G.limb([0, 0, 0], [w, 0, 1.25], [[0, .32], [.3, .52], [.65, .44], [.9, .22], [1, .05]], "egg", .7, seed || 2, 8);
@@ -97247,11 +97247,9 @@ const N = P.nest;
 if (N) {
 const q = r124Stand(queue, p, "rb:" + pid + ":" + R124_NEST, N.lat, N.lon, r124Rd(), r124NestModel(N)), D = q ? q.unit : 0;
 if (q) {
-const hp = Math.min(...Object.values(N.cells).map(z => z.hp)), n = Object.keys(N.cells).length;
-if (hp < 99)
-queue.push({ z: p.groundDepthAt(q.x, q.y) + 1, alpha: 1, draw: () => r123Bar(c, q.x, q.y - D * 1.25, D * .7, hp, 1) });
+const n = Object.keys(N.cells).length;
+r125Cells(c, queue, p, N, q, D);
 tap(q.x, q.y - D * .15, D * (.4 + .09 * Math.sqrt(n)), 7, () => r123NestBubble(pid, P, q.x, q.y - D * 1.1));
-r123G.spots.push({ key: "nest", x: q.x, y: q.y - D * .12, r: D * (.42 + .16 * Math.sqrt(n)), nest: 1 });
 if (N.cells[R123_BASE] && N.cells[R123_BASE].prog >= 1) {
 const e = at(r123Doorstep(P).lat, N.lon);
 r124Door(R124_NEST, { x: e.x, y: e.y }, D * .3, me);
@@ -97263,7 +97261,7 @@ const q = at(b.lat, b.lon);
 if (!q.visible)
 return;
 const s = U * .42;
-put(q, () => r123Bush(c, q.x, q.y, s, b));
+r124Stand(queue, p, "rb:bush:" + b.id, b.lat, b.lon, .085 * R53C, r125BushModel(b));
 tap(q.x, q.y - s * .4, s * .7, 8, () => r123BushBubble(pid, P, b, q.x, q.y - s * 1.4));
 r123G.spots.push({ key: b.id, x: q.x, y: q.y - s * .3, r: s * .5 });
 if (!activePlanetOwnerId) {
@@ -97374,11 +97372,8 @@ c.restore();
 }, -4);
 const j = a.wob ? Math.sin(now / 18) * 3 * a.wob : 0;
 put(q, () => {
-r123Draw(c, q.x + j, q.y, R, { k: s.k, yaw: s.yaw, roll: s.k > .02 ? (a.seed * .1) * s.k : 0, walk: s.walk, moving: a.mv || a.work, rear: a.work ? .35 + .35 * Math.sin(now / 90) : a.rear || 0, strike: a.strike || 0, tilt: .62, seed: a.seed, t: now / 1000, angry: a.angry > 0, flash: a.flash, stun: a.stun > .1, hold: !!a.carry, shadow: 1 });
-if (a.carry && s.k < .5)
-drawWorldItem(c, r123Show(a.carry), q.x + Math.cos(s.yaw) * R * 1.75, q.y - R * .7 + Math.sin(s.yaw) * R * 1.0, R * 1.5, {});
-if (a.pow && s.k < .5)
-bossDrawPowerTag(c, q.x, q.y + R * 1.1, a.pow);
+r123Draw(c, q.x + j, q.y, R, { k: s.k, yaw: s.yaw, roll: s.k > .02 ? (a.seed * .1) * s.k : 0, walk: s.walk, moving: a.mv || a.work, rear: a.work ? .35 + .35 * Math.sin(now / 90) : a.rear || 0, strike: a.strike || 0, tilt: .62, seed: a.seed, t: now / 1000, angry: a.angry > 0, flash: a.flash, stun: a.stun > .1, hold: !!a.carry, item: a.carry ? r123Show(a.carry) : null, shadow: 1 });
+r125Ward(c, a, q.x, q.y - R * .5, R);
 if (s.k < .6)
 r123Bar(c, q.x, q.y - R * 2.3, R * 2, a.en);
 });
@@ -97389,7 +97384,10 @@ bossSurfText(q.x, q.y - R * 2.6, m, m === "STUNNED" ? "#ffe45c" : "#8ff6ff");
 });
 r123G.spots.push({ key: a.id, x: q.x, y: q.y - R * .5, r: R * 1.1 });
 });
-queue.push({ z: 1e9, alpha: 1, draw: () => r123DrawFx(c, at, U, now, pid) });
+queue.push({ z: 1e9, alpha: 1, draw: () => {
+P.al.forEach(a => !a.in && r125Shots(c, a, z => at(z.lat, z.lon), U * 1.55, .58));
+r123DrawFx(c, at, U, now, pid);
+} });
 }
 function r123Show(d) {
 return d.k === "corpse" ? { k: "corpse", r: d.cp.id, cp: d.cp } : d;
@@ -97456,11 +97454,12 @@ const r = bossPetPowerCombat__r123.apply(this, arguments);
 try {
 const E = { "emp": [12, 2500], "nova-burst": [10, 900], "incinerator-beam": [26, 0], "ricochet-orb": [18, 300], "singularity": [24, 600], "solar-blade": [22, 0], "chrono-field": [4, 4000], "nebula-net": [18, 3000] }[kind], pid = selectedStartPlanet, P = r123P(pid);
 if (E && P && (!roomState || r124InNest()))
-(roomState ? r124.spots : r123G.spots || []).forEach(s => {
-if (!bossShapeHit(shape, s.x, s.y, s.r) || !bossThrottle("pet:" + kind + s.key, kind === "solar-blade" ? 350 : 500))
+r125Pick(P, roomState ? r124.spots : r123G.spots || [], shape).forEach(s => {
+if (!bossShapeHit(shape, s.x, s.y, s.r) || !bossThrottle("pet:" + kind + (s.nest ? "nest" : s.key), kind === "solar-blade" ? 350 : 500))
 return;
 r123Strike(pid, P, s.key, E[0], E[1], false);
-roomState ? r124Say({ x: s.x, y: s.y - s.r * 1.4 }, "−" + E[0]) : bossSurfText(s.x, s.y - s.r * 1.4, "−" + E[0], "#ff9de6");
+const n = "−" + Math.round(E[0] * (s.nest ? 2.6 : 1));
+roomState ? r124Say({ x: s.x, y: s.y - s.r * (s.nest ? .5 : 1.4) }, n) : bossSurfText(s.x, s.y - s.r * 1.4, n, "#ff9de6");
 });
 }
 catch (error) { }
@@ -97470,7 +97469,7 @@ function r123NestBubble(pid, P, x, y) {
 const N = P.nest, n = Object.keys(N.cells).length, k = P.al.length, q = P.queen && P.al.find(a => a.id === P.queen);
 worldShowBubble({ x, y, iconHtml: MATERIAL_ICON_HTML[R123_BLOOD], title: R123_NAME + " nest",
 meta: n + (n === 1 ? " chamber · " : " chambers · ") + k + (k === 1 ? " " + R123_NAME : " " + R123_NAME + "s") + (q ? q.q >= 1 ? " · Queen" : " · Queen growing" : ""),
-text: "What they take from you ends up in here. Walk a pet in quietly while they're curled up, or bring the place down with power-ups.",
+text: "What they take from you ends up in here. Walk a pet in quietly while they're curled up, or bring it down a chamber at a time with power-ups, starting from the outside.",
 buttons: !roamingActive && N.cells[R123_BASE] && N.cells[R123_BASE].prog >= 1 ? [{ label: "Look inside", primary: true, action: () => r124Look(R124_NEST) }] : [] });
 }
 function r123BushBubble(pid, P, b, x, y) {
@@ -97857,7 +97856,7 @@ function r74Measure() {
 return r124InNest() ? [] : r74Measure__r124.apply(this, arguments);
 }
 function r72PetPx(W) {
-return r124InNest() ? r124Unit(W || innerWidth, innerHeight) * .2 / .98 : r72PetPx__r124.apply(this, arguments);
+return r124InNest() ? r124Unit(W || innerWidth, innerHeight) / R125_K * .2 / .98 : r72PetPx__r124.apply(this, arguments);
 }
 function r73Body() {
 if (r124InNest())
@@ -97865,7 +97864,7 @@ return { x0: -R124_EXT, x1: R124_EXT, y0: -R124_EXT, y1: R124_EXT, zf: 0, z1: .5
 return r73Body__r124.apply(this, arguments);
 }
 function r124Unit(W, H) {
-return Math.min(W * .8, H * .42);
+return Math.min(W * .8, H * .42) * R125_K;
 }
 function r124Camera(W, H, body, dpr) {
 const A = r74PlanetA(), sa = Math.max(.25, Math.min(.9, -A[1][1])), ca = Math.sqrt(1 - sa * sa), at = r124Xy(roomState.u, roomState.v), P = r123P(selectedStartPlanet), N = P && P.nest;
@@ -97892,7 +97891,7 @@ K.t = now;
 K.U += (U - K.U) * f;
 K.fx += (fx - K.fx) * f;
 K.fy += (fy - K.fy) * f;
-const q = r74Real({ Ox: 0, Oy: 0, B: [1, 0, 0, 1], unit: K.U, A }, [K.fx, K.fy, .12]), ox = W / 2 - q[0], oy = H * .5 - q[1];
+const q = r74Real({ Ox: 0, Oy: 0, B: [1, 0, 0, 1], unit: K.U, A }, [K.fx, K.fy, .12 / R125_K]), ox = W / 2 - q[0], oy = H * .5 - q[1];
 return { Ox: ox * dpr, Oy: oy * dpr, B: [dpr, 0, 0, dpr], unit: K.U, A, U: K.U, sa, ca, ox, oy, body };
 }
 function r73Camera(W, H, body, dpr) {
@@ -97929,7 +97928,7 @@ c.ellipse = e;
 }
 }
 function r124At(x, y, z) {
-const q = r74Real(r73.cam, [x / R123_D, y / R123_D, z || 0]);
+const q = r74Real(r73.cam, [x / R123_D, y / R123_D, (z || 0) / R125_K]);
 return { x: q[0], y: q[1] };
 }
 function r124Hit(x, y, r, fn, z) {
@@ -97984,7 +97983,7 @@ r72Backdrop(c, E, r72Map(E, 1, W, H), 0, 1);
 c.restore();
 if (!N)
 return;
-const G = r124Geo(N, f), down = f ? f * R124_H : .07, all = G.I.concat(G.T);
+const G = r124Geo(N, f), down = (f ? f * R124_H : .07) / R125_K * 1.2, all = G.I.concat(G.T);
 G.L.filter(s => s.ny < .1).sort((a, b) => a.y1 - b.y1).forEach(s => {
 const l = clamp(.5 + s.nx * .3, .1, 1);
 r124Face(c, [[s.x1 / D, s.y1 / D, 0], [s.x2 / D, s.y2 / D, 0], [s.x2 / D * 1.0, s.y2 / D + .01, -down], [s.x1 / D, s.y1 / D + .01, -down]], r124Rgb([8, 20, 44], [30, 72, 122], l), "rgba(84,230,255,.3)");
@@ -98011,7 +98010,7 @@ const dx = q.b.x - q.a.x, dy = q.b.y - q.a.y, d = Math.hypot(dx, dy), ox = -dy /
 quad([[q.a.x - ox, q.a.y - oy], [q.b.x - ox, q.b.y - oy], [q.b.x + ox, q.b.y + oy], [q.a.x + ox, q.a.y + oy]]);
 });
 if (!f)
-quad([[-R124_GATE, R123_R - 10], [R124_GATE, R123_R - 10], [R124_GATE, R123_R + 30], [-R124_GATE, R123_R + 30]]);
+quad([[-R124_GATE, R123_R - 10], [R124_GATE, R123_R - 10], [R124_GATE, R123_R + R125_PORCH], [-R124_GATE, R123_R + R125_PORCH]]);
 };
 path();
 const o = r124At(0, 0), g = c.createRadialGradient(o.x, o.y, 10, o.x, o.y, cam.U * 2.6);
@@ -98027,8 +98026,9 @@ c.lineWidth = 1.1;
 c.globalAlpha = .17;
 c.beginPath();
 const mid = r124Xy(roomState.u, roomState.v);
-for (let j = -13; j < 14; j++)
-for (let i = -10; i < 11; i++) {
+const wide = roomState.viewOnly ? 2 : 1;
+for (let j = -13 * wide; j < 14 * wide; j++)
+for (let i = -10 * wide; i < 11 * wide; i++) {
 const gy = j + Math.round(mid.y / 34), gx = i + Math.round(mid.x / 40), q = (a, b) => r124At((a + (b & 1) * .5 + (r123Hash(a * 7 + b * 13) - .5) * .5) * 40, (b + (r123Hash(a * 3 + b * 17) - .5) * .5) * 34), A = q(gx, gy), B = q(gx + 1, gy), C = q(gx, gy + 1);
 c.moveTo(B.x, B.y);
 c.lineTo(A.x, A.y);
@@ -98055,15 +98055,15 @@ h.addColorStop(1, "rgba(0,0,0,0)");
 c.fillStyle = h;
 c.fillRect(q.x - r, q.y - r, r * 2, r * 2);
 if (t === "garden")
-spot(p.x, p.y + 4, 42, "#3a2434", "#a86bd0");
+spot(p.x, p.y + 6, 68, "#3a2434", "#a86bd0");
 if (t === "rest" || t === "nursery")
-for (let i = 0; i < 4; i++)
-spot(p.x + Math.cos(i * 2.4) * 30, p.y + Math.sin(i * 2.4) * 24, 16, "rgba(3,8,22,.5)", t === "rest" ? "rgba(138,150,255,.5)" : "rgba(255,155,232,.55)");
+for (let i = 0; i < 5; i++)
+spot(p.x + Math.cos(i * 2.4) * 50, p.y + Math.sin(i * 2.4) * 42, 19, "rgba(3,8,22,.5)", t === "rest" ? "rgba(138,150,255,.5)" : "rgba(255,155,232,.55)");
 });
 if (!f && N.tall)
-spot(0, -2, 54, "rgba(120,50,130,.45)", "#ff9be8");
+spot(0, -2, 72, "rgba(120,50,130,.45)", "#ff9be8");
 if (!f) {
-const a = r124At(0, R123_R + 30), b = r124At(0, R123_R - 30), L = c.createLinearGradient(0, a.y, 0, b.y);
+const a = r124At(0, R123_R + R125_PORCH), b = r124At(0, R123_R - 34), L = c.createLinearGradient(0, a.y, 0, b.y);
 L.addColorStop(0, "rgba(200,245,255,.8)");
 L.addColorStop(1, "rgba(200,245,255,0)");
 const S = cam.U / D * R124_GATE;
@@ -98089,9 +98089,9 @@ c.restore();
 }
 }
 }
-const R124_GATE = 27;
+const R124_GATE = 40;
 function r124WallDraw(c, N, s, f) {
-const D = R123_D, back = s.ny > -.18, H = !s.room ? .07 : back ? s.m === R123_BASE && N.tall && !f ? .78 : .4 : .08, h1 = H + (s.room && back ? (r123Hash(s.i * 3 + Math.round(s.x1)) - .5) * .05 : 0), h2 = H + (s.room && back ? (r123Hash(s.i * 3 + 1 + Math.round(s.x1)) - .5) * .05 : 0), l = clamp(.45 + s.nx * .3 + s.ny * .3 + (r123Hash(Math.round(s.x1 + s.y1)) - .5) * .14, .08, 1), t = .055, ox = -s.nx * t, oy = -s.ny * t, a = [s.x1 / D, s.y1 / D], b = [s.x2 / D, s.y2 / D], col = r124Rgb([10, 24, 54], [62, 122, 186], l);
+const D = R123_D, back = s.ny > -.18, H = !s.room ? .05 : back ? s.m === R123_BASE && N.tall && !f ? .62 : .32 : .06, h1 = H + (s.room && back ? (r123Hash(s.i * 3 + Math.round(s.x1)) - .5) * .05 : 0), h2 = H + (s.room && back ? (r123Hash(s.i * 3 + 1 + Math.round(s.x1)) - .5) * .05 : 0), l = clamp(.45 + s.nx * .3 + s.ny * .3 + (r123Hash(Math.round(s.x1 + s.y1)) - .5) * .14, .08, 1), t = .042, ox = -s.nx * t, oy = -s.ny * t, a = [s.x1 / D, s.y1 / D], b = [s.x2 / D, s.y2 / D], C = N.cells[s.k], hot = C ? clamp(1 - (Date.now() - (C.hu || 0)) / 420, 0, 1) : 0, ill = C ? clamp(1 - C.hp / 100, 0, 1) * .7 : 0, col = r124Rgb([10, 24, 54].map((v, i) => v + ([64, 20, 34][i] - v) * ill + hot * 90), [62, 122, 186].map((v, i) => v + ([214, 96, 92][i] - v) * ill + hot * 60), l);
 if (back)
 r124Face(c, [[a[0], a[1], h1], [b[0], b[1], h2], [b[0], b[1], 0], [a[0], a[1], 0]], col, "rgba(84,230,255,.28)");
 else
@@ -98124,7 +98124,7 @@ return C[up] = G;
 function r124Paint(c, G, x, y, z, S, flash) {
 const q = r124At(x, y, z || 0);
 G.lw = .0045;
-G.paint(c, q.x, q.y, S || r73.cam.U, R124_I, r124Tilt(), 0, R123_NPAL, flash || 0);
+G.paint(c, q.x, q.y, S || r73.cam.U / R125_K, R124_I, r124Tilt(), 0, R123_NPAL, flash || 0);
 }
 function r124Near(x, y, d) {
 if (!roamingActive || roomState.viewOnly)
@@ -98182,7 +98182,7 @@ return { k: "snack", r: "berry", n: 1 };
 return null;
 }
 function r124Fixtures(c, time) {
-const list = [], pid = selectedStartPlanet, P = r123P(pid), N = P && P.nest, f = r124Floor(), now = performance.now(), dt = Math.min(.1, (now - (r124.at || now)) / 1000), cam = r73.cam, S = cam.U / R123_D;
+const list = [], pid = selectedStartPlanet, P = r123P(pid), N = P && P.nest, f = r124Floor(), now = performance.now(), dt = Math.min(.1, (now - (r124.at || now)) / 1000), cam = r73.cam, S = cam.U / R123_D, V = cam.U / R125_K;
 r124.at = now;
 r124.spots = [];
 if (!N)
@@ -98198,7 +98198,12 @@ r124.ky *= q;
 const pet = !roomState.viewOnly && getRoamingPet();
 if (pet) {
 const q = r124At(mine.x, mine.y);
-world.roamHead = { pet, x: q.x, y: q.y - 26 - cam.U * .08 };
+world.roamHead = { pet, x: q.x, y: q.y - 26 - V * .08 };
+if (!r123Inside({ N, f }, mine.x, mine.y)) {
+showShipToast("That chamber collapsed!");
+leaveRoom();
+return list;
+}
 }
 G.L.forEach(s => {
 const y = (s.y1 + s.y2) / 2, q = r124At((s.x1 + s.x2) / 2, y);
@@ -98221,7 +98226,7 @@ r124Paint(c, r124Steps(up ? 1 : 0), x, y, 0);
 arrow(x + (up ? 21 : 0), y - (up ? 6 : 0), up ? .56 : .16, up);
 });
 const q = r124At(x, y, up ? .2 : 0);
-r124Hit(q.x, q.y, cam.U * .13, () => {
+r124Hit(q.x, q.y, V * .13, () => {
 if (roomState.viewOnly)
 r124Go(f + (up ? 1 : -1));
 else
@@ -98248,44 +98253,55 @@ c.setLineDash([]);
 r123Bar(c, q.x, q.y, 56, o.prog * 100);
 });
 });
+if (!f)
+raw(R123_R + R125_PORCH, () => {
+const hid = pet && Math.abs(mine.x) < 78 && mine.y > -30 && mine.y < R123_R - 6;
+r124.veil = (r124.veil === undefined ? 1 : r124.veil) + ((hid ? .35 : 1) - (r124.veil === undefined ? 1 : r124.veil)) * Math.min(1, dt * 8);
+c.globalAlpha = r124.veil;
+r124Paint(c, r125Gate(), 0, R123_R + R125_PORCH - 9, 0);
+c.globalAlpha = 1;
+});
 G.I.forEach(k => {
-const o = N.cells[k], p = r123Pos(k);
+const o = N.cells[k], p = r123Pos(k), top = r124At(p.x, p.y - R123_R * .62, .42), mid = r124At(p.x, p.y);
+r124.spots.push({ key: "cell:" + k, nest: 1, x: mid.x, y: mid.y, r: R123_R * S * .8 });
+if (o.hp < 99.5)
+list.push({ v: 1.05, own: true, draw: () => r124Base(c, () => r125Bar(c, k, o, top.x, top.y, V * .4)) });
 if (/larder|hall/.test(o.type)) {
 const q = r123ShelfAt(N, k), rows = 8 / q.cols, L = (o.shelf || []).slice(0, 8);
 raw(q.sy, () => {
 r124Paint(c, r124ShelfGeo(q.cols), q.sx, q.sy, 0);
 L.forEach((d, i) => {
 const z = r124At(q.sx + (i % q.cols - (q.cols - 1) / 2) * 14.2, q.sy + 4, .018 + .105 * (rows - 1 - Math.floor(i / q.cols)) + .045);
-drawWorldItem(c, r123Show(d), z.x, z.y, cam.U * .085, {});
+drawWorldItem(c, r123Show(d), z.x, z.y, V * .085, {});
 });
 });
 L.forEach((d, i) => {
 const x = q.sx + (i % q.cols - (q.cols - 1) / 2) * 14.2, z = r124At(x, q.sy + 4, .018 + .105 * (rows - 1 - Math.floor(i / q.cols)) + .045);
-r124Hit(z.x, z.y, Math.max(16, cam.U * .05), () => r124Take("shelf", k, d, x, q.sy + 16, z));
+r124Hit(z.x, z.y, Math.max(16, V * .05), () => r124Take("shelf", k, d, x, q.sy + 16, z));
 });
 }
 (o.plants || []).forEach((b, i) => {
 const z = r124At(b.x, b.y);
-raw(b.y, () => r123Bush(c, z.x, z.y, cam.U * .17, b, r124Tilt()));
-r124Hit(z.x, z.y - cam.U * .08, cam.U * .1, () => b.en >= 45 ? r124Take("plant", k + "#" + i, { k: "snack", r: "berry", n: 1 }, b.x, b.y, z) : r124Say(z, "NOT RIPE YET"));
+raw(b.y, () => r125BushIn(c, b, z, V * .27));
+r124Hit(z.x, z.y - V * .08, V * .1, () => b.en >= 45 ? r124Take("plant", k + "#" + i, { k: "snack", r: "berry", n: 1 }, b.x, b.y, z) : r124Say(z, "NOT RIPE YET"));
 });
 if (o.type === "hall")
-raw(p.y - 34, () => {
+raw(p.y - 44, () => {
 const g = r124.cry = r124.cry || (() => {
 const z = new R123Geo();
 [[0, 0, .26], [.09, .03, .16], [-.08, .03, .19], [.03, .08, .12]].forEach((q, i) => z.limb([q[0], q[1], 0], [q[0] * 1.4, q[1] * 1.4, q[2]], [[0, .045], [.7, .036], [1, .003]], "egg", .9, i, 5));
 return z;
 })();
-r124Paint(c, g, p.x + 42, p.y - 34, 0, 0, .15 + .1 * Math.sin(time * 2));
+r124Paint(c, g, p.x + 66, p.y - 44, 0, 0, .15 + .1 * Math.sin(time * 2));
 });
 });
 P.eggs.forEach(e => {
 if (r123Cut(e.c)[3] !== f)
 return;
 const z = r124At(e.x, e.y);
-raw(e.y, () => r123Egg(c, z.x, z.y, cam.U * .08, e.t, 2 + Math.round(Math.abs(e.x)) % 9));
-r124Hit(z.x, z.y - cam.U * .05, Math.max(17, cam.U * .07), () => r124Take("egg", e.id, { k: "extra", r: "alienegg", n: 1 }, e.x, e.y, z));
-r124.spots.push({ key: "egg:" + e.id, x: z.x, y: z.y - cam.U * .04, r: cam.U * .05 });
+raw(e.y, () => r123Egg(c, z.x, z.y, V * .08, e.t, 2 + Math.round(Math.abs(e.x)) % 9));
+r124Hit(z.x, z.y - V * .05, Math.max(17, V * .07), () => r124Take("egg", e.id, { k: "extra", r: "alienegg", n: 1 }, e.x, e.y, z));
+r124.spots.push({ key: "egg:" + e.id, x: z.x, y: z.y - V * .04, r: V * .05 });
 });
 P.al.forEach(a => {
 if (!a.in || r123Cut(a.in.k)[3] !== f)
@@ -98306,9 +98322,8 @@ r123Larva(c, z.x, z.y, R, Object.assign({}, a, { yaw: s.yaw }));
 return;
 }
 const j = a.wob ? Math.sin(now / 18) * 3 * a.wob : stir ? Math.sin(now / 21 + a.seed) * R * .23 * stir : 0;
-r123Draw(c, z.x + j, z.y - (stir ? Math.abs(Math.sin(now / 34)) * R * .17 * stir : 0), R, { k: s.k, yaw: s.yaw, roll: s.k * .4 + (stir ? Math.sin(now / 27) * .27 * stir : 0), walk: s.walk, moving: a.mv, rear: a.work ? .35 + .35 * Math.sin(now / 90) : a.rear || 0, strike: a.strike || 0, tilt: r124Tilt(), seed: a.seed, t: time, angry: a.angry > 0, flash: a.flash, stun: a.stun > .1, hold: !!a.carry, shadow: 1, q: big ? a.q || 0 : 0 });
-if (a.carry && s.k < .5)
-drawWorldItem(c, r123Show(a.carry), z.x + Math.cos(s.yaw) * R * 1.75, z.y - R * .7 + Math.sin(s.yaw) * R, R * 1.4, {});
+r123Draw(c, z.x + j, z.y - (stir ? Math.abs(Math.sin(now / 34)) * R * .17 * stir : 0), R, { k: s.k, yaw: s.yaw, roll: s.k * .4 + (stir ? Math.sin(now / 27) * .27 * stir : 0), walk: s.walk, moving: a.mv, rear: a.work ? .35 + .35 * Math.sin(now / 90) : a.rear || 0, strike: a.strike || 0, tilt: r124Tilt(), seed: a.seed, t: time, angry: a.angry > 0, flash: a.flash, stun: a.stun > .1, hold: !!a.carry, item: a.carry ? r123Show(a.carry) : null, shadow: 1, q: big ? a.q || 0 : 0 });
+r125Ward(c, a, z.x, z.y - R * .5, R);
 if (a.en < 99 || a.angry > 0)
 r123Bar(c, z.x, z.y - R * 2.2, Math.max(26, R * 1.7), a.en, big);
 });
@@ -98325,6 +98340,7 @@ if (m)
 r124Say(w, m);
 }, 22);
 });
+list.push({ v: 1.04, own: true, draw: () => r124Base(c, () => P.al.forEach(a => a.in && r123Cut(a.in.k)[3] === f && r125Shots(c, a, z => r124At(z.x, z.y, .06), 105 * S, cam.sa))) });
 return list;
 }
 function roomSpecialFixtures(c, list, planetId, st, time) {
@@ -98341,7 +98357,7 @@ if (!r124InNest())
 return r74Exit__r124.apply(this, arguments);
 if (r124Floor())
 return;
-const q = r124At(0, R123_R + 30, -.07), pulse = .6 + .4 * Math.sin(time * 3), y = q.y + 14;
+const q = r124At(0, R123_R + R125_PORCH, -.07), pulse = .6 + .4 * Math.sin(time * 3), y = q.y + 14;
 c.save();
 c.fillStyle = "rgba(6,30,20,.95)";
 c.beginPath();
@@ -98392,7 +98408,7 @@ const pace = 138 * speed * dt, q = r124Shove(dirX * pace, dirY * pace * 1.15), f
 if (!q)
 return leaveRoom();
 r124.noise = clamp(r124.noise + Math.max(0, roamingSpeedFraction - .42) * 1.9 * dt, 0, 1);
-if (!f && Math.abs(q.x) < R124_GATE + 3 && q.y > R123_R + 20)
+if (!f && Math.abs(q.x) < R124_GATE + 3 && q.y > R123_R + R125_PORCH - 12)
 return leaveRoom();
 const s = r123Pos(R123_STAIR + "," + f), up = r123Stairs(q.N, f) && Math.hypot(q.x - s.x - R123_UP.x, q.y - s.y - R123_UP.y) < 14, dn = f > 0 && r123Stairs(q.N, f - 1) && Math.hypot(q.x - s.x - R123_DOWN.x, q.y - s.y - R123_DOWN.y) < 14;
 if (!up && !dn)
@@ -98449,7 +98465,7 @@ world.hits.push({ x: h[0], y: h[1], r: cam.U * .24, z: 20, r74: 1, onTap: () => 
 [[.12, .72, 70], [.88, .72, 92], [.9, .2, 55]].forEach((q, i) => {
 raw(q[1], () => {
 const w = pt(b.x0 + (b.x1 - b.x0) * q[0], b.y0 + (b.y1 - b.y0) * q[1], b.zf);
-r123Bush(c, w[0], w[1], cam.U * .13, { en: q[2], seed: i + 4 }, Math.asin(cam.sa));
+r125BushIn(c, (r124.pots = r124.pots || [70, 92, 55].map((en, j) => ({ en, seed: j + 4 })))[i], { x: w[0], y: w[1] }, cam.U * .2);
 });
 });
 raw(.22, () => {
@@ -98520,8 +98536,8 @@ L.push({ who: id, id, pet: q.petId, f, in: { x: z.x, y: z.y, k: r123Inside({ N: 
 });
 return L;
 }
-function r124Blow(w, a, big) {
-const d = w.in && a.in ? [w.in.x - a.in.x, w.in.y - a.in.y] : [0, 0], l = Math.hypot(d[0], d[1]) || 1, v = [Math.round(d[0] / l * 230), Math.round(d[1] / l * 230)], kind = a.pow && a.pow !== "ghost-shield" && Math.random() < .3 ? a.pow : "ricochet-orb";
+function r124Blow(w, a, big, pow) {
+const d = w.in && a.in ? [w.in.x - a.in.x, w.in.y - a.in.y] : [0, 0], l = Math.hypot(d[0], d[1]) || 1, v = [Math.round(d[0] / l * 230), Math.round(d[1] / l * 230)], kind = pow || "ricochet-orb";
 if (w.me)
 r124Struck(kind, v, big);
 else
@@ -98573,10 +98589,10 @@ function r123SceneLoot(a, n) {
 const f = r123Cut(a.in.k)[3], q = r124Uv(a.in.x, a.in.y + 8), pid = selectedStartPlanet, at = { t: "room", room: r124RoomKey(f), u: q.u, v: q.v };
 if (n)
 worldPlacePut(pid, { t: "ground", at }, { k: "mat", r: R123_BLOOD, n });
-if (a.pow)
-worldPlacePut(pid, { t: "ground", at: Object.assign({}, at, { u: q.u + .02 }) }, { k: "item", r: a.pow, n: 1 });
+if (r123IsPow(a.carry))
+worldPlacePut(pid, { t: "ground", at: Object.assign({}, at, { u: q.u + .02 }) }, { k: "item", r: a.carry.r, n: 1 });
 }
-const R123_UP = { x: 0, y: -42 }, R123_DOWN = { x: 36, y: 20 };
+const R123_UP = { x: 0, y: -66 }, R123_DOWN = { x: 56, y: 30 };
 function r123Walls(N, f) {
 const L = [], I = r123Built(N).filter(k => r123Cut(k)[3] === f && r123Node(N, k) === "in"), T = [];
 Object.keys(N.cells).forEach(k => {
@@ -98587,7 +98603,7 @@ T.push(u);
 const all = I.concat(T), H = [];
 all.forEach(k => r123Near(k).forEach(z => {
 if (k < z && all.includes(z))
-H.push({ a: r123Pos(k), b: r123Pos(z), w: r123HallW(N, k, z), in: I.includes(k) && I.includes(z) });
+H.push({ a: r123Pos(k), b: r123Pos(z), w: r123HallW(N, k, z), ka: k, kb: z, in: I.includes(k) && I.includes(z) });
 }));
 const inC = (x, y, not) => all.some(k => k !== not && Math.hypot(x - r123Pos(k).x, y - r123Pos(k).y) < R123_R - 1), inH = (x, y, not) => H.some(h => {
 if (h === not)
@@ -98601,9 +98617,16 @@ for (let i = 0; i < n; i++) {
 const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, m = (a + b) / 2, mx = p.x + Math.cos(m) * R123_R, my = p.y + Math.sin(m) * R123_R;
 if (inC(mx, my, k) || inH(mx, my) || f === 0 && k === R123_BASE && Math.abs(m - Math.PI / 2) < .44)
 continue;
-L.push({ x1: p.x + Math.cos(a) * R123_R, y1: p.y + Math.sin(a) * R123_R, x2: p.x + Math.cos(b) * R123_R, y2: p.y + Math.sin(b) * R123_R, ny: -Math.sin(m), nx: -Math.cos(m), room, m: N.cells[k] && N.cells[k].m, i });
+L.push({ x1: p.x + Math.cos(a) * R123_R, y1: p.y + Math.sin(a) * R123_R, x2: p.x + Math.cos(b) * R123_R, y2: p.y + Math.sin(b) * R123_R, ny: -Math.sin(m), nx: -Math.cos(m), room, k, m: N.cells[k] && N.cells[k].m, i });
 }
 });
+if (f === 0 && I.includes(R123_BASE))
+for (const s of [-1, 1])
+for (let i = 0; i < 9; i++) {
+const y = R123_R - 12 + i * 6.4;
+if (!inC(s * (R124_GATE + 2), y + 3) && !inH(s * (R124_GATE + 2), y + 3))
+L.push({ x1: s * R124_GATE, y1: y, x2: s * R124_GATE, y2: y + 6.4, nx: -s, ny: 0, room: true, k: R123_BASE, i: 0 });
+}
 H.forEach(h => {
 const dx = h.b.x - h.a.x, dy = h.b.y - h.a.y, D = Math.hypot(dx, dy), ux = dx / D, uy = dy / D, n = 10;
 for (const s of [-1, 1])
@@ -98611,7 +98634,16 @@ for (let i = 0; i < n; i++) {
 const t1 = i / n * D, t2 = (i + 1) / n * D, ox = -uy * h.w * s, oy = ux * h.w * s, q = { x1: h.a.x + ux * t1 + ox, y1: h.a.y + uy * t1 + oy, x2: h.a.x + ux * t2 + ox, y2: h.a.y + uy * t2 + oy }, mx = (q.x1 + q.x2) / 2, my = (q.y1 + q.y2) / 2;
 if (inC(mx, my) || inH(mx, my, h))
 continue;
-L.push(Object.assign(q, { nx: uy * s, ny: -ux * s, room: h.in, i }));
+if (f === 0 && my > 0 && my < R123_R + R125_PORCH && (h.ka === R123_BASE || h.kb === R123_BASE)) {
+if (Math.abs(q.x1) < R124_GATE && Math.abs(q.x2) < R124_GATE || q.x1 * q.x2 < 0)
+continue;
+const g = Math.sign(mx) * R124_GATE;
+if ((Math.abs(q.x1) - R124_GATE) * (Math.abs(q.x2) - R124_GATE) < 0) {
+const y = q.y1 + (q.y2 - q.y1) * (g - q.x1) / (q.x2 - q.x1);
+Math.abs(q.x1) < R124_GATE ? (q.x1 = g, q.y1 = y) : (q.x2 = g, q.y2 = y);
+}
+}
+L.push(Object.assign(q, { nx: uy * s, ny: -ux * s, room: h.in, i, k: i < n / 2 ? h.ka : h.kb }));
 }
 });
 return { L, I, T, H };
@@ -98638,7 +98670,7 @@ best = k;
 }
 if (d < R123_R - 9)
 ok = true;
-if (k === R123_BASE && Math.abs(x) < R124_GATE - 3 && y > 0 && y < R123_R + 26)
+if (k === R123_BASE && Math.abs(x) < R124_GATE - 3 && y > 0 && y < R123_R + R125_PORCH - 6)
 ok = true;
 r123Near(k).forEach(z => {
 if (z < k || !L.includes(z))
@@ -98652,7 +98684,349 @@ return ok ? best : null;
 }
 function r123HallW(N, a, b) {
 const A = N.cells[a], B = N.cells[b];
-return A && B && A.m && A.m === B.m ? R123_R * .9 : A && B && r123Node(N, a) === "in" && r123Node(N, b) === "in" ? 30 : r123Node(N, a) === "roof" && r123Node(N, b) === "roof" ? 36 : 26;
+return A && B && A.m && A.m === B.m ? R123_R * .9 : A && B && r123Node(N, a) === "in" && r123Node(N, b) === "in" ? 46 : r123Node(N, a) === "roof" && r123Node(N, b) === "roof" ? 52 : 40;
+}
+function r125Move(pid, P) {
+P.v125 = 1;
+const q = z => {
+z.x *= R125_K;
+z.y *= R125_K;
+};
+P.al.forEach(a => {
+a.g = null;
+if (a.in)
+q(a.in);
+if (a.pow) {
+if (!a.carry)
+a.carry = { k: "item", r: a.pow, n: 1 };
+else {
+const s = P.nest && r123Shelves(P.nest, true)[0];
+if (s)
+(P.nest.cells[s].shelf = P.nest.cells[s].shelf || []).push({ k: "item", r: a.pow, n: 1 });
+}
+delete a.pow;
+}
+});
+(P.eggs || []).forEach(q);
+if (P.nest)
+Object.values(P.nest.cells).forEach(c => (c.plants || []).forEach(q));
+}
+function r125Crown(G, k) {
+const n = 10, cx = .42 * (1 - k), z0 = .7 + .24 * k, R = .44, p = (i, r, z) => {
+const a = i / n * Math.PI * 2;
+return [cx + Math.cos(a) * r, Math.sin(a) * r, z];
+}, both = (q, e) => {
+G.f.push({ p: q, col: "gold", edge: e }, { p: q.slice().reverse(), col: "gold", edge: e });
+};
+for (let i = 0; i < n; i++) {
+const h = i % 2 ? .2 : .5, h2 = i % 2 ? .5 : .2;
+both([p(i, R, z0), p(i + 1, R, z0), p(i + 1, R * (h2 > .3 ? 1.16 : 1.05), z0 + h2), p(i, R * (h > .3 ? 1.16 : 1.05), z0 + h)], .9);
+if (h > .3)
+G.dots.push({ p: p(i, R * 1.17, z0 + h), r: .055, col: "#fff6c8" });
+else
+G.dots.push({ p: p(i, R * 1.04, z0 + .09), r: .05, col: i % 4 === 1 ? "#ff5c9e" : "#54e6ff", b: .02 });
+}
+}
+const R125_LEAF = ["#2f9b63", "#3bb574", "#278453", "#48c985", "#328f5e"], R125_BUSH = new WeakMap();
+function r125BushFaces(b) {
+const k = .35 + .65 * Math.min(1, b.en / 70), ripe = b.en >= 45 ? 3 + Math.floor((b.en - 45) / 9) : 0, key = Math.round(k * 14) + "|" + ripe, was = R125_BUSH.get(b);
+if (was && was.key === key)
+return was.F;
+const F = [], sd = (b.seed || 1) % 97, n = b.en < 30 ? 3 : 6, lumps = [], ink = { stroke: "rgba(160,255,205,.4)", lw: .014 };
+for (let i = 0; i < 3; i++) {
+const a = i * 2.1 + sd;
+r124Bar(F, [Math.cos(a) * .05, Math.sin(a) * .05, -.02], [Math.cos(a) * .2 * k, Math.sin(a) * .2 * k, .42 * k], [[0, .05], [1, .03]], 5, ["#8a5a34", "#6b4522"], sd + i, {});
+}
+for (let i = 0; i < n; i++) {
+const a = i * 1.257 + sd, r = i ? .33 * k : .02, z = (i ? .27 + .07 * (i % 2) : .52) * k, s = (i ? .27 : .31) * k * (.92 + .2 * r123Hash(sd + i)), m = [Math.cos(a) * r, Math.sin(a) * r, z];
+lumps.push([m, s]);
+r124Bar(F, [m[0], m[1], m[2] - s * .8], [m[0] + Math.cos(a) * .04, m[1] + Math.sin(a) * .04, m[2] + s * .95], [[0, s * .5], [.3, s * .98], [.62, s * .92], [.88, s * .5], [1, s * .12]], 7, R125_LEAF, sd + i * 3, ink);
+}
+for (let i = 0; i < ripe; i++) {
+const [m, s] = lumps[i % lumps.length], a = i * 2.4 + sd, e = .15 + .75 * r123Hash(sd + i * 5), d = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)], q = m.map((v, j) => v + d[j] * s * 1.02), c = i % 3 ? ["#8fa0ff", "#a9b8ff", "#7486f0"] : ["#d9c8ff", "#c3adff", "#eadfff"];
+r124Bar(F, [q[0], q[1], q[2] - .062], [q[0], q[1], q[2] + .062], [[0, .02], [.3, .062], [.7, .062], [1, .02]], 6, c, 1, { stroke: "rgba(255,255,255,.55)", lw: .008, bias: .05 }, true);
+}
+R125_BUSH.set(b, { key, F });
+return F;
+}
+function r125BushModel(b) {
+return s => {
+const pts = [];
+for (let i = 0; i < 14; i++)
+pts.push([Math.cos(i * .4488) * .5, Math.sin(i * .4488) * .5, 0]);
+s.ground(pts, "rgba(0,0,0,.28)", {});
+r125BushFaces(b).forEach(f => s.F.push(f));
+};
+}
+function r125BushIn(c, b, q, S) {
+const cam = r73.cam, B = cam.B;
+c.save();
+c.setTransform(1, 0, 0, 1, 0, 0);
+try {
+r63Core(c, q.x * B[0], q.y * B[3], B, S, cam.A, r125BushModel(b), {});
+}
+catch (error) {
+r123G.err = String(error && error.stack || error);
+}
+c.restore();
+}
+function r125Gate() {
+if (r124.gate)
+return r124.gate;
+const G = new R123Geo(), w = R124_GATE / 150;
+[-1, 1].forEach(s => {
+G.limb([s * (w + .05), 0, -.05], [s * (w - .015), 0, .56], [[0, .085], [.4, .075], [.8, .062], [1, .05]], "roof", .9, s + 7, 6);
+G.limb([s * (w + .1), .03, -.05], [s * (w + .17), .03, .26], [[0, .055], [.7, .04], [1, .006]], "egg", .8, s + 3, 5);
+});
+G.limb([-w - .13, 0, .57], [w + .13, 0, .57], [[0, .035], [.12, .066], [.5, .082], [.88, .066], [1, .035]], "roof", .9, 4, 6);
+G.limb([0, .01, .6], [0, .01, .78], [[0, .05], [.6, .036], [1, .004]], "egg", .9, 5, 5);
+return r124.gate = G;
+}
+function r125CellAt(N, k) {
+const p = r123Pos(k), d = r124Rd();
+return { lat: N.lat - p.y / R123_D * d, lon: N.lon + p.x / R123_D * d / Math.max(.2, Math.cos(N.lat)) };
+}
+function r125Bar(c, k, o, x, y, w) {
+const M = r123G.lost = r123G.lost || {}, now = performance.now(), m = M[k] = M[k] && now - M[k].t < 900 ? M[k] : { v: Math.min(100, o.hp + (Date.now() - (o.hu || 0) < 900 ? 30 : 0)), t: now }, dt = (now - m.t) / 1000, hot = clamp(1 - (Date.now() - (o.hu || 0)) / 420, 0, 1), hp = clamp(o.hp, 0, 100), h = 8;
+m.t = now;
+m.v = Math.max(hp, m.v - dt * 45);
+w = Math.max(44, Math.min(92, w)) * (1 + hot * .12);
+c.save();
+c.fillStyle = "rgba(6,12,30,.88)";
+c.strokeStyle = hot ? "#ffffff" : "#8ff1ff";
+c.lineWidth = 1.4;
+c.beginPath();
+c.roundRect(x - w / 2 - 2, y - 2, w + 4, h + 4, 5);
+c.fill();
+c.stroke();
+c.beginPath();
+c.roundRect(x - w / 2, y, w, h, 3.5);
+c.clip();
+c.fillStyle = "#fff3e0";
+c.fillRect(x - w / 2, y, w * m.v / 100, h);
+c.fillStyle = hp > 60 ? "#54e6ff" : hp > 30 ? "#ffc94d" : "#ff5f7d";
+c.fillRect(x - w / 2, y, w * hp / 100, h);
+c.fillStyle = "rgba(255,255,255,.35)";
+c.fillRect(x - w / 2, y + 1, w * hp / 100, 2);
+c.fillStyle = "rgba(6,12,30,.7)";
+for (let i = 1; i < 4; i++)
+c.fillRect(x - w / 2 + w * i / 4 - .6, y, 1.2, h);
+c.restore();
+}
+function r125Cells(c, queue, p, N, q, D) {
+const dx = q.x - p.cx, dy = q.y - p.cy, l = Math.hypot(dx, dy), ul = Math.min(1, l / p.R), up = l > 1 ? [dx / l * (.6 + .4 * ul), dy / l * (.6 + .4 * ul)] : [0, -.6];
+Object.keys(N.cells).forEach(k => {
+const o = N.cells[k], g = r125CellAt(N, k), s = projectSphere(g.lat, g.lon, p.viewLat, p.viewLon, p.cx, p.cy, p.R), f = r123Cut(k)[3], tall = k === R123_BASE && N.tall;
+if (!s.visible)
+return;
+const z0 = f * R124_H, z1 = z0 + R124_H * (tall ? 2.05 : 1) * Math.max(.1, o.prog || 0), at = z => ({ x: s.x + up[0] * D * z, y: s.y + up[1] * D * z }), m = at((z0 + z1) / 2), t = at(z1 + .1);
+r123G.spots.push({ key: "cell:" + k, nest: 1, x: m.x, y: m.y, r: D * .46 });
+if (o.hp < 99.5)
+queue.push({ z: 9e8 + s.y, alpha: 1, draw: () => r125Bar(c, k, o, t.x, t.y - 8, D * .6) });
+});
+}
+function r125Pick(P, L, shape) {
+const N = P.nest, free = L.filter(s => !s.nest);
+if (!N)
+return free;
+const n = Object.keys(N.cells).length, C = L.filter(s => {
+if (!s.nest || !bossShapeHit(shape, s.x, s.y, s.r))
+return false;
+const k = s.key.slice(5), q = r123Cut(k);
+return !(k === R123_BASE && n > 1) && !N.cells[r123Key(q[0], q[1], q[2], q[3] + 1)];
+}).sort((a, b) => Math.hypot(a.x - shape.x, a.y - shape.y) - Math.hypot(b.x - shape.x, b.y - shape.y));
+return C.length ? free.concat(C[0]) : free;
+}
+const R125_SHAPE = { "incinerator-beam": "line", "ricochet-orb": "line", "singularity": "spot", "emp": "ring", "nova-burst": "ring", "chrono-field": "ring", "nebula-net": "ring", "solar-blade": "ring" };
+function r125Held(a) {
+return r123IsPow(a.carry) ? a.carry.r : null;
+}
+function r125Kind(id) {
+return powerupParts(id).find(k => R125_SHAPE[k]) || null;
+}
+function r125Target(pid) {
+const S = r123Spots(pid), L = Object.keys(STRUCTURES).filter(id => hasStructure(pid, id) && S[id] && r29Damageable(id));
+return L[Math.floor(Math.random() * L.length)] || null;
+}
+function r125Self(a) {
+const id = r125Held(a);
+if (powerupParts(id).includes("ghost-shield"))
+a.ward = 6;
+else
+a.en = Math.min(100, a.en + 35);
+a.carry = null;
+a.flash = 1;
+r123Say("eat");
+}
+function r125Mind(pid, P, a, Q, G) {
+const N = P.nest, now = Date.now(), k = r125Kind(r125Held(a)), s = N && r123Shelves(N, true)[0];
+if (!k && a.en < 45)
+return r125Self(a);
+if (k && !Q && a.en > 50 && now - P.sab > 120000 / r123Diff() && Math.random() < .45) {
+const id = r125Target(pid), z = id && r123Spots(pid)[id];
+if (z) {
+P.sab = now;
+return G("smash", { lat: z.lat - .3 * R53C, lon: z.lon, id, n: 0, reach: .05, fc: { lat: z.lat, lon: z.lon } });
+}
+}
+if (s && (a.en < 50 || Math.random() < (a.in ? .6 : .35)))
+return G("store", Object.assign({ c: s }, r123ShelfAt(N, s)));
+if (!s && (a.en < 50 || Math.random() < .5))
+return G("drop");
+if (a.en < 24 || Math.random() < .4)
+return G("sleep", r123Bed(P, a));
+const o = N ? { lat: N.lat, lon: N.lon } : a, z = Math.random() * 6.28, r = (.3 + Math.random() * .6) * R53C;
+return G("roam", { lat: clamp(o.lat + Math.sin(z) * r, -1.25, 1.25), lon: r28Wrap(o.lon + Math.cos(z) * r), reach: .03 });
+}
+function r125Hunt(P, a, w, dt, done) {
+const k = r125Kind(r125Held(a)), s = R125_SHAPE[k];
+if (!k)
+return void r125Self(a);
+if (w.in) {
+const S = w.in, d = Math.hypot(S.x - a.in.x, S.y - a.in.y), clear = r123Cut(S.k)[3] === r123Cut(a.in.k)[3] && (S.k === a.in.k || r123Near(a.in.k).includes(S.k));
+if (!clear || d > (s === "ring" ? 78 : 150)) {
+if (r123Go(P, a, { c: S.k, x: S.x, y: S.y }, dt, .95) === null)
+done();
+return;
+}
+a.yaw = Math.atan2(S.y - a.in.y, S.x - a.in.x);
+a.mv = 0;
+if (!(a.pcd > 0) && r123Turn(a))
+a.aim = { k, s, t: 0, d: 1.15, x: S.x, y: S.y };
+return;
+}
+if (a.in || r29Dist(a, w) > (s === "ring" ? .27 : .5) * R53C)
+return void r123Go(P, a, { lat: w.lat, lon: w.lon, reach: .05 }, dt, 1);
+a.mv = 0;
+a.fc = { lat: w.lat, lon: w.lon };
+if (!(a.pcd > 0) && r123Turn(a))
+a.aim = { k, s, t: 0, d: 1.25, lat: w.lat, lon: w.lon };
+}
+function r125Caught(a, A, w) {
+let dx, dy, ex, ey, u;
+if (a.in) {
+if (!w.in || r123Cut(w.in.k)[3] !== r123Cut(a.in.k)[3])
+return false;
+dx = w.in.x - a.in.x;
+dy = w.in.y - a.in.y;
+ex = A.x - a.in.x;
+ey = A.y - a.in.y;
+u = 105;
+}
+else {
+if (w.in)
+return false;
+const c = Math.max(.2, Math.cos(a.lat));
+dx = r28Wrap(w.lon - a.lon) * c;
+dy = w.lat - a.lat;
+ex = r28Wrap(A.lon - a.lon) * c;
+ey = A.lat - a.lat;
+u = .42 * R53C;
+}
+if (A.s === "ring")
+return Math.hypot(dx, dy) < u;
+if (A.s === "spot")
+return Math.hypot(dx - ex, dy - ey) < u * .42;
+if (Math.hypot(dx, dy) < u * .12)
+return true;
+const l = Math.hypot(ex, ey) || 1, f = (dx * ex + dy * ey) / l;
+return f > 0 && f < l * 1.35 + u * .2 && Math.abs(dx * ey - dy * ex) / l < u * .2;
+}
+function r125Tick(pid, P, a, dt, Q) {
+a.pcd = Math.max(0, (a.pcd || 0) - dt);
+a.ward = Math.max(0, (a.ward || 0) - dt);
+if (a.shot && (a.shot.t += dt) > .5)
+a.shot = null;
+const A = a.aim;
+if (!A)
+return false;
+if (!r125Held(a) || a.stun > 0 || a.shut || (A.x === undefined) === !!a.in) {
+a.aim = null;
+return false;
+}
+A.t += dt;
+if (A.t < A.d)
+return true;
+a.aim = null;
+a.strike = 1;
+a.pcd = (4.5 + Math.random() * 3) / r123Diff();
+a.shot = Object.assign({}, A, { t: 0 });
+r123Say("strike");
+if (Q)
+return true;
+if (A.id) {
+r29DamageStructure(pid, A.id, 9);
+r123Fx(pid, "hit", { lat: A.lat, lon: A.lon });
+}
+else
+r123Foes(pid).forEach(w => {
+if (r125Caught(a, A, w))
+r124Blow(w, a, a.id === P.queen, A.k);
+});
+return true;
+}
+function r125Shots(c, a, at, ring, flat) {
+const A = a.aim || a.shot;
+if (!A)
+return;
+const O = at(a.in || a), T = at(A), fire = !a.aim, f = fire ? 1 - A.t / .5 : A.t / A.d, now = performance.now(), col = POWERUP_COLOURS[A.k] || "#ff6082";
+if (!a.in) {
+const e = at({ lat: a.lat, lon: a.lon + .42 * R53C / Math.max(.2, Math.cos(a.lat)) });
+ring = Math.max(30, Math.hypot(e.x - O.x, e.y - O.y));
+}
+const l0 = Math.hypot(T.x - O.x, T.y - O.y) || 1, x0 = O.x + (T.x - O.x) / l0 * Math.min(24, l0 * .4), y0 = O.y - 9 + (T.y - O.y) / l0 * Math.min(14, l0 * .3), dx = T.x - O.x, dy = T.y - y0, ex = O.x + dx * (A.id ? 1 : 1.35), ey = y0 + dy * (A.id ? 1 : 1.35), oval = (x, y, r) => {
+c.beginPath();
+c.ellipse(x, y, r, r * flat, 0, 0, Math.PI * 2);
+};
+c.save();
+c.lineCap = "round";
+if (!fire) {
+c.strokeStyle = "rgba(255,96,130," + (.4 + .55 * f) + ")";
+c.setLineDash([9, 7]);
+c.lineDashOffset = -now / 22;
+c.lineWidth = 2 + 2 * f;
+if (A.s === "line") {
+c.beginPath();
+c.moveTo(x0, y0);
+c.lineTo(ex, ey);
+c.stroke();
+}
+else {
+A.s === "ring" ? oval(O.x, O.y, ring * (.4 + .6 * f)) : oval(T.x, T.y, ring * .42);
+c.stroke();
+}
+}
+else if (A.s === "line")
+for (const [w, s] of [[20 * f, col + "66"], [8 * f, "#fff4e6"]]) {
+c.strokeStyle = s;
+c.lineWidth = Math.max(.5, w);
+c.beginPath();
+c.moveTo(x0, y0);
+c.lineTo(ex, ey);
+c.stroke();
+}
+else {
+const P = A.s === "ring" ? O : T, r = (A.s === "ring" ? ring : ring * .42) * (1.05 - .4 * f);
+c.globalAlpha = f;
+oval(P.x, P.y, r);
+c.fillStyle = col + "44";
+c.fill();
+c.strokeStyle = col;
+c.lineWidth = 1 + 6 * f;
+c.stroke();
+}
+c.restore();
+}
+function r125Ward(c, a, x, y, R) {
+if (!(a.ward > 0))
+return;
+c.save();
+c.strokeStyle = "rgba(210,245,255,.85)";
+c.lineWidth = 2;
+c.beginPath();
+c.arc(x, y, R * 1.7, 0, Math.PI * 2);
+c.stroke();
+c.restore();
 }
 const FEATURE_ACTIONS = new Set(["r30-build", "r30-struct-hit", "trap-feed", "trap-collect", "revive-start", "revive-collect", "pet-combat", "open-star-map", "site-workers", "forge-powerup", "sat-build", "sat-load", "sat-unload", "pet-subtab", "ship-unload-all", "sell-ship-points", "feed-all-pets"]);
 function featureExecuteAction__r30(action, target, planetId) {
@@ -109072,7 +109446,7 @@ if (!pr.receivedAt || now - pr.receivedAt > MP_ROAM_PRESENCE_INTERVAL_MS * 4)
 return;
 list.push({ v: pr.rv, draw: () => {
 const p = roomFloorPt(pr.ru, pr.rv);
-const size = Math.max(36, roomGeo.W * .12) * p.s;
+const size = r72PetPx(roomGeo.W) * p.s;
 const theirPet = pr.petId && getPetByIdAtPlanet(selectedStartPlanet, pr.petId);
 if (theirPet && theirPet.carry)
 drawWorldItem(c, theirPet.carry, p.x, p.y - size * 1.28, Math.max(18, size * .62), {});
@@ -109082,7 +109456,7 @@ c.save();
 c.font = "700 9px sans-serif";
 c.textAlign = "center";
 c.fillStyle = info.colour || "#6ee7ff";
-c.fillText(info.name || "Player", p.x, p.y - size * 1.15);
+c.fillText(info.name || "Player", p.x, p.y - size * (theirPet && theirPet.carry ? 1.72 : 1.15));
 c.restore();
 } });
 });
